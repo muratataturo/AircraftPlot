@@ -96,6 +96,7 @@ export function scenario(draft: Draft, r?: Entry) {
     paint: draft.paint,
     inspiration: draft.inspiration,
     engineering: draft.engineering,
+    volume: draft.volume,
     reference: r?.check,
     source: r?.link,
     origin: r?.origin,

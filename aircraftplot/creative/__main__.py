@@ -100,6 +100,10 @@ def restore_identity(record, data):
         if data["engineering"] is None:
             raise ValueError("Expected an aero-study/1 object")
         record["engineering"] = validate_study(data["engineering"])
+    if "volume" in data:
+        from .volume import validate_volume
+
+        record["volume"] = validate_volume(data["volume"])
 
 
 def batch_rows(source=None, cases=None):

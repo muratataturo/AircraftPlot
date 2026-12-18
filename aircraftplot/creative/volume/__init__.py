@@ -1,0 +1,272 @@
+"""Three-dimensional whole-airframe solids, low-speed external flow and one-way loads.
+
+Use solve(design("bwb"), {"mode":"coupled"}) to run both fields. This module
+loads its optional WebAssembly runtime only when a solve is requested.
+"""
+
+from array import array
+from dataclasses import dataclass
+from math import ceil, cos, radians, sin
+
+from .. import analyze, validate
+from .engine import Kernel, SolverError, facets
+from .settings import (
+    BAND_COLUMNS,
+    CHOICES,
+    FEM_COLUMNS,
+    FLOW_COLUMNS,
+    HEAT_COLUMNS,
+    INTERVAL,
+    SCHEMA,
+    SPEED,
+    settings,
+    validate_volume,
+)
+from .surface import Surface
+
+__all__ = [
+    "SCHEMA",
+    "Result",
+    "SolverError",
+    "Surface",
+    "settings",
+    "simulate",
+    "solve",
+    "validate_volume",
+]
+
+
+@dataclass
+class Result:
+    """Lightweight data for comparisons, plus dense arrays only when requested."""
+
+    inputs: dict
+    stats: dict
+    history: dict
+    fields: dict[str, array]
+    sections: list[dict]
+
+    def summary(self):
+        return {"stats": self.stats, "history": self.history, "sections": self.sections}
+
+    def vtk(self, kind):
+        from .export import vtk
+
+        return vtk(self, kind)
+
+
+def record(info, columns):
+    return {k: info[k] for k in columns}
+
+
+def settled(rows):
+    if len(rows) < 4 or rows[-1]["flowTime"] < 1:
+        return False
+    for p, q in zip(rows[-4:-1], rows[-3:], strict=True):
+        if q["flowResidual"] > 1e-4:
+            return False
+        for k in ("cd", "cl", "cy"):
+            if abs(p[k] - q[k]) > 1e-3 * max(1, abs(q[k])):
+                return False
+    return True
+
+
+def flow_parameters(d, s, info, surface=None):
+    a, b = radians(s["angle"]), radians(s["sideslip"])
+    direction = (cos(a) * cos(b), sin(b), sin(a) * cos(b))
+    count = INTERVAL * ceil(s["lengths"] * s["resolution"] / (SPEED * INTERVAL))
+    mean = max(1, round(count / 8))
+    if surface is not None:
+        area = surface.area_m2 or info["frontArea"]
+    else:
+        area = d["area"] if analyze(d)["wing"] else info["frontArea"]
+    return (*direction, SPEED, s["reynolds"], area, count, mean)
+
+
+def solid_parameters(d, s, surface=None):
+    coupled = s["mode"] == "coupled"
+    kind = 4 if s["mode"] == "heat" else 2 if coupled else int(s["load"] == "wing")
+    if surface is not None and coupled and surface.pressure is not None:
+        kind = 5
+    mass = surface.mass_kg if surface is not None else d["mass"]
+    magnitude = s["pressurePa"] if coupled else 9.80665 * mass * s["gLoad"]
+    return (
+        s["youngGpa"] * 1e9,
+        s["poisson"],
+        s["mountPct"] / 100,
+        s["clampPct"] / 100,
+        magnitude,
+        s["biasPct"] / 100,
+        kind,
+        int(s["law"] == "neo"),
+        s["steps"],
+        s["tolerance"],
+    )
+
+
+def capture(m, info, solid, fluid):
+    n, e, v = map(int, (info["nodes"], info["solidCells"], info["gridCells"]))
+    spec = {"Mask": ("B", v), "Occupied": ("i", int(info["referenceCells"]) or e)}
+    if solid:
+        spec.update(
+            Points=("d", 3 * n),
+            Hex=("i", 8 * e),
+            Held=("B", n),
+            Disp=("d", 3 * n),
+            Stress=("d", 6 * e),
+            Mises=("d", e),
+            J=("d", e),
+            Load=("d", 3 * n),
+            Reaction=("d", 3 * n),
+        )
+        if info["ptrTetra"]:
+            del spec["Hex"]
+            spec.update(
+                Tets=("i", 4 * e), Boundary=("i", int(info["skinFaces"]) * 3), Volumes=("d", e)
+            )
+        if info["ptrPlastic"]:
+            spec["Plastic"] = ("d", e)
+    if info["ptrTemperature"]:
+        spec.update(Temperature=("d", e), HeatSource=("d", e), Cooling=("d", e))
+    if fluid:
+        spec.update(Flow=("f", 4 * v), FaceCp=("d", 6 * e), PressureLoad=("d", 6 * e))
+    return {
+        k: m.read(info["ptrTetra" if k == "Tets" else "ptr" + k], *values)
+        for k, values in spec.items()
+    }
+
+
+def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progress=None):
+    """Run a study. A callback receives independent progress dictionaries."""
+    surface = d if isinstance(d, Surface) else None
+    if surface is None:
+        validate(d)
+    s = settings(values, engineering)
+    if type(budget) is not int or not 16 <= budget <= 768:
+        raise ValueError("Memory budget must be 16..768 MiB")
+    m = Kernel(budget)
+    heat = s["mode"] == "heat"
+    solid = s["mode"] in ("solid", "coupled") or (heat and s["heatApply"] == "stress")
+    external = surface.pressure if surface is not None and s["mode"] == "coupled" else None
+    fluid = s["mode"] in ("flow", "coupled") and external is None
+    if external:
+        s["angle"] = external["angle"]
+        s["sideslip"] = external["sideslip"]
+    if surface is not None and (
+        s["blades"] != "omit" or s["source"] not in ("all", "body") or s["load"] != "upper"
+    ):
+        raise ValueError(
+            "Local STL is a single region. Use blades=omit, source=all and load=upper."
+        )
+    if surface is not None and s["mode"] == "solid" and not surface.mass_kg:
+        raise ValueError("Give the STL mass in kg to apply a distributed g-load")
+    body = surface.triangles if surface is not None else facets(d, s["blades"] == "fixed")
+    m.mesh(body, s["resolution"], s["margin"] if fluid else 0)
+    m.call("reference", s["mountPct"] / 100)
+    info = m.info()
+    trace = {"flow": [], "heat": [], "solid": []}
+    if progress:
+        progress("mesh", info.copy())
+    fitted = bool(external and s["pressureGrid"] == "tet4")
+    if s["mode"] == "coupled" and s["pressureGrid"] == "tet4" and not (fitted and surface.tetra):
+        raise ValueError("Supply a matching .tet file and pressure field to use TET4")
+    if solid and not fitted and info["components"] > 1:
+        raise SolverError(-4, info)
+    area = 0
+    if heat:
+        m.call(
+            "conduction",
+            s["heatKw"] * 1000,
+            s["ambientC"],
+            s["conductivity"],
+            s["film"],
+            CHOICES["source"].index(s["source"]),
+            s["alphaMicro"] * 1e-6,
+        )
+        info = m.info()
+        trace["heat"].append(record(info, HEAT_COLUMNS))
+        if progress:
+            progress("heat", info.copy())
+    if fluid:
+        params = flow_parameters(d, s, info, surface)
+        area = params[5]
+        m.call("flow_init", *params)
+        more = True
+        while more:
+            more = m.call("flow_next", INTERVAL)
+            info = m.info()
+            trace["flow"].append(record(info, FLOW_COLUMNS))
+            if progress:
+                progress("flow", info.copy())
+    if external:
+        a, b = radians(s["angle"]), radians(s["sideslip"])
+        area = surface.area_m2
+        cp = external["cp"]
+        m.call(
+            "skin_pressure", m.doubles(cp), len(cp), area, cos(a) * cos(b), sin(b), sin(a) * cos(b)
+        )
+        if fitted:
+            m.tetra_mesh(surface.tetra)
+    if solid:
+        m.call("fem_init", *solid_parameters(d, s, surface))
+        if s["law"] == "j2":
+            m.call(
+                "plastic_init",
+                s["yieldMpa"] * 1e6,
+                s["hardeningGpa"] * 1e9,
+                int(s["cycle"] == "unload"),
+            )
+        more = True
+        while more:
+            more = m.call("fem_next")
+            info = m.info()
+            trace["solid"].append(record(info, FEM_COLUMNS))
+            if progress:
+                progress("solid", info.copy())
+    m.call("sections", int(solid), int(fluid or bool(external)), int(heat))
+    info = m.info()
+    width = len(BAND_COLUMNS)
+    band_data = m.read(info["ptrBands"], "d", width * int(info["ny"]))
+    active = (
+        [True, True]
+        + [fluid or bool(external)] * 6
+        + [solid] * 2
+        + [solid and s["law"] == "j2"]
+        + [heat] * 3
+    )
+    bands = [
+        {name: band_data[i + j] for j, name in enumerate(BAND_COLUMNS) if active[j]}
+        for i in range(0, len(band_data), width)
+        if band_data[i + 1] or (external and any(band_data[i + 2 : i + 5]))
+    ]
+    data = capture(m, info, solid, fluid) if fields else {}
+    if fields and fitted:
+        data["Volumes"] = array("d", (v * info["h"] ** 3 for v in data["Volumes"]))
+    if fields and external:
+        data["SurfaceCp"] = array("d", external["cp"])
+        data["Triangles"] = surface.triangles
+    stats = {k: v for k, v in info.items() if not k.startswith("ptr")}
+    stats["chordCells"] = (
+        d["area"] / (d["span"] * info["h"] * (2 if d["layout"] in ("box", "bi") else 1))
+        if surface is None and analyze(d)["wing"]
+        else 0
+    )
+    stats.update(
+        areaM2=area,
+        heatState="converged" if heat else "off",
+        flowState=("settled" if settled(trace["flow"]) else "snapshot") if fluid else "off",
+        solidState="converged" if solid else "off",
+    )
+    if external:
+        stats.update(
+            flowState="external",
+            solverMach=external["mach"],
+            solverIterations=external["iterations"],
+            solverLogRho=external["logRho"],
+            solverCells=external["cells"],
+            solverDynamicPa=external["dynamicPa"],
+        )
+    return Result(s, stats, trace, data, bands)
+
+
+solve = simulate

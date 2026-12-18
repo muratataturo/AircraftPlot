@@ -114,7 +114,7 @@ p  ← p + Δp
 - 自動の翼根板厚は全桁の薄肉近似質量を総質量の8%と仮定し、基準の断面比と密度で計算します。翼根翼弦の2%を上限とし、入力範囲に制限します。桁質量が総質量を自動で変更することはありません。
 - 節点の曲げ応力は外縁で `|M|h/(2I)` です。変位が半翼長の10%を超える場合や半翼長と桁高さの比が10未満の場合は近似に注意してください。10%と10はモデル上の警告基準です。降伏後も梁自体は線形弾性のままです。
 - 最大曲げ応力位置の断面について、半断面32積分点とその鏡像で曲げモーメントの釣り合いを解きます。外縁の応力は別途記録します。曲率からひずみを求め、荷重履歴の各段階でNewton法と区間の二分を併用します。倍率はその断面にだけ適用します。塑性を経験した面積は積分点での推定です。`cutoff` はひずみ上限内で解が得られなかった状態で、最終成功点までを出力します。
-- 全機の3次元有限要素、翼間の結合、接合部、ねじり、せん断変形、座屈、空力弾性、疲労・損傷は扱いません。3Dの外形は解析メッシュではありません。
+- このページの梁モデルは翼間の結合、接合部、ねじり、せん断変形、座屈、空力弾性、疲労・損傷を扱いません。別の[全機3D解析](VOLUME.md)では外形から立体格子を作成し、全体の変形や圧力、温度分布を調べられます。
 
 ### 3D表示とVTK
 
@@ -180,4 +180,4 @@ Open [IAEA](https://muratataturo.github.io/IAEA/?creative=evlift&lang=en&show=en
 - **Battery sizing** searches integer series and parallel counts under current, bus voltage, capacity, cell temperature, mass and volume limits. Identical constant-voltage, constant-resistance cells allow a monotone search per series count. The optional mass iteration recomputes demand from a user-supplied non-pack mass. Applying a converged solution preserves the thermal, section and integration assumptions.
 - For Python 3.11+, run `python -m iaea.creative.engineering --list` or use `aircraftplot.creative.engineering`. Pass `--module` repeatedly for independent chains, `--segments` for a custom duty array or `--batch results.csv` to screen the catalog. The [worked examples](examples/engineering/) include a duty file. Blank values are unavailable. Check the corresponding `*_state`.
 
-All materials, boundary conditions and cells are illustrative. These models omit nonlinear whole-aircraft response, 3D flow and heat transfer, detailed electrochemistry and safety systems. Do not use them for fabrication, flight, certification or safety decisions.
+All materials, boundary conditions and cells are illustrative. The reduced models here omit detailed electrochemistry and safety systems. See the separate [3D module](VOLUME.md#english-guide) for nonlinear whole-body deformation, flow and heat transfer. Do not use them for fabrication, flight, certification or safety decisions.

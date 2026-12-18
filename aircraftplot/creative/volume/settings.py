@@ -1,0 +1,84 @@
+"""Input contract shared with the browser. Units are explicit in the public names."""
+
+from math import isfinite
+
+SCHEMA = "aero-volume/1"
+SPEED = 0.075
+INTERVAL = 16
+# Default, minimum, maximum, web maximum.
+FIELDS = {
+    "resolution": (32, 16, 160, 64),
+    "margin": (0.375, 0.25, 1.5, 0.75),
+    "angle": (5, -20, 20, 20),
+    "sideslip": (0, -15, 15, 15),
+    "reynolds": (100, 10, 250, 250),
+    "lengths": (2.5, 0.25, 12, 8),
+    "pressurePa": (500, 0.01, 100000, 100000),
+    "gLoad": (2, -10, 10, 10),
+    "biasPct": (0, -90, 90, 90),
+    "mountPct": (42, 5, 95, 95),
+    "clampPct": (12, 2, 45, 45),
+    "youngGpa": (70, 0.001, 1000, 1000),
+    "poisson": (0.3, 0, 0.48, 0.48),
+    "yieldMpa": (280, 0.001, 5000, 5000),
+    "hardeningGpa": (1, 0, 1000, 1000),
+    "heatKw": (5, 0.001, 1000, 1000),
+    "ambientC": (20, -100, 150, 150),
+    "film": (25, 0.1, 5000, 5000),
+    "conductivity": (150, 0.01, 2000, 2000),
+    "alphaMicro": (23, -50, 200, 200),
+    "steps": (3, 1, 32, 12),
+    "tolerance": (1e-6, 1e-9, 1e-3, 1e-3),
+}
+CHOICES = {
+    "mode": ("solid", "flow", "coupled", "heat"),
+    "source": ("all", "body", "wing", "motor"),
+    "heatApply": ("stress", "temperature"),
+    "law": ("neo", "linear", "j2"),
+    "cycle": ("hold", "unload"),
+    "load": ("upper", "wing"),
+    "pressureGrid": ("hex8", "tet4"),
+    "blades": ("omit", "fixed"),
+}
+DEFAULTS = {k: v[0] for k, v in (FIELDS | CHOICES).items()}
+INTEGER = ("steps", "resolution")
+FLOW_COLUMNS = ["stepFlow", "flowTime", "flowResidual", "cd", "cl", "cy", "cpDrag", "cpLift", "cpSide", "cmX", "cmY", "cmZ", "cpMx", "cpMy", "cpMz", "maxSpeedRatio", "maxMach", "minDensity", "maxDensity", "meanDensity", "maxDensityChange", "cpMin", "cpMax"]
+BAND_COLUMNS = ["yM", "solidCells", "dCD", "dCL", "dCY", "pressureDCD", "pressureDCL", "pressureDCY", "maxMisesMPa", "maxDispMm", "maxPlasticPct", "maxC", "inputW", "rejectedW"]
+HEAT_COLUMNS = ["heatedCells", "minC", "maxC", "meanC", "inputW", "rejectedW", "heatBalance", "conductionIterations", "heatResidual"]
+FEM_COLUMNS = ["step", "loadFactor", "iteration", "newton", "relative", "minJ", "maxJ", "lineScale", "maxDispMm", "maxMisesMPa", "strainEnergyJ", "rx", "ry", "rz", "balanceNm", "maxPlasticPct", "plasticVolumePct", "dissipatedJ", "gradient"]
+
+
+def settings(values=None, engineering=None):
+    data = DEFAULTS.copy()
+    if engineering is not None:
+        for k in ("gLoad", "youngGpa", "yieldMpa", "hardeningGpa", "alphaMicro"):
+            if k in engineering.get("settings", {}):
+                data[k] = engineering["settings"][k]
+    if values is not None:
+        if not isinstance(values, dict) or not set(values) <= set(DEFAULTS):
+            raise ValueError("Unknown full-airframe setting")
+        data.update(values)
+    for k, (_, lo, hi, _) in FIELDS.items():
+        x = data[k]
+        if type(x) not in (int, float) or not lo <= x <= hi or not isfinite(x):
+            raise ValueError(f"{k} must be a number in {lo}..{hi}")
+        if k in INTEGER:
+            if int(x) != x:
+                raise ValueError(f"{k} must be integral")
+            data[k] = int(x)
+    for k, options in CHOICES.items():
+        if data[k] not in options:
+            raise ValueError(f"Unknown {k} option")
+    return data
+
+
+def validate_volume(value):
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"schema", "settings"}
+        or value["schema"] != SCHEMA
+        or not isinstance(value["settings"], dict)
+    ):
+        raise ValueError("Expected aero-volume/1 inputs")
+    settings(value["settings"])
+    return {"schema": SCHEMA, "settings": dict(value["settings"])}

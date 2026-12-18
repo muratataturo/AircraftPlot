@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aircraftplot"
-version = "1.2.0"
-description = "Parametric aircraft meshes, 3D plots and modular engineering studies"
+version = "1.3.0"
+description = "Parametric aircraft geometry, 3D plots, nonlinear solid mechanics and flow analysis"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT AND Apache-2.0 AND CC-BY-SA-4.0 AND GPL-3.0-only"
@@ -15,8 +15,10 @@ dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8", "pillow>=10"]
-web = ["pscript==0.8.1"]
-dev = ["pscript==0.8.1", "pytest>=8", "ruff>=0.11", "build>=1.2", "matplotlib>=3.8", "pillow>=10"]
+volume = ["wasmtime>=35"]
+su2 = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12", "gmsh>=4.13,<5", "scikit-image>=0.25,<0.27", "manifold3d>=3.4,<4"]
+web = ["pscript==0.8.1", "wasmtime==51.0.0"]
+dev = ["pscript==0.8.1", "wasmtime==51.0.0", "pytest>=8", "ruff>=0.11", "build>=1.2", "matplotlib>=3.8", "pillow>=10"]
 
 [project.urls]
 Homepage = "https://muratataturo.github.io/AircraftPlot/"
@@ -32,7 +34,7 @@ packages = ["aircraftplot"]
 "AircraftData" = "aircraftplot/data"
 
 [tool.hatch.build.targets.sdist]
-include = ["/aircraftplot", "/AircraftData", "/tests", "/scripts", "/examples", "/README.md", "/CREATIVE.md", "/ENGINEERING.md", "/LICENSE", "/pyproject.toml", "/view.py", "/arguments.py", "/helper.py", "/component.py", "/main_*.py"]
+include = ["/aircraftplot", "/AircraftData", "/tests", "/scripts", "/examples", "/README.md", "/CREATIVE.md", "/ENGINEERING.md", "/VOLUME.md", "/LICENSE", "/pyproject.toml", "/view.py", "/arguments.py", "/helper.py", "/component.py", "/main_*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -7,6 +7,7 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Box,
+  Boxes,
   ChartSpline,
   ChevronRight,
   CircleHelp,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react'
 import { Dialog, IconButton, Tools, query, useLanguage } from '../common'
 import { preset as engineeringPreset } from './engineering/study'
+import { fromLink } from './volume/inputs'
 import { ExampleLink } from './ExampleLink'
 import { app, destination, meshActions, Stage, start } from '../creativeHost'
 import {
@@ -60,9 +62,13 @@ import './creative.css'
 const Layouts = lazy(() => import('./Layouts'))
 const Papers = lazy(() => import('./Papers'))
 const Explorer = lazy(() => import('./Explorer'))
+const VolumeBatch = lazy(() => import('./volume/Batch'))
+const VolumeLab = lazy(() => import('./volume/VolumeLab'))
 const Engineering = lazy(() => import('./engineering/Engineering'))
 const storage = 'muratataturo.aero.1'
 type Modal =
+  | 'volume'
+  | 'volume-data'
   | 'engineering'
   | 'layouts'
   | 'papers'
@@ -148,6 +154,7 @@ function initial(atlas: Atlas, id: string) {
       return { draft, pins, invalid: false }
     }
     const draft = query.has('draft') ? asKnown(decode(query.get('draft')!), atlas) : fallback
+    if (query.get('show') === 'volume' && !draft.volume) draft.volume = fromLink(draft.id, query)
     if (query.get('preset') === draft.id && !draft.engineering)
       draft.engineering = engineeringPreset(draft.id)
     const pins = query
@@ -237,6 +244,8 @@ function Bench({
       value === 'data' ||
       value === 'layouts' ||
       value === 'guide' ||
+      value === 'volume-data' ||
+      value === 'volume' ||
       value === 'engineering' ||
       value === 'explore'
       ? value
@@ -363,7 +372,8 @@ function Bench({
         return
       }
       pick(p)
-      if (p.engineering) show('engineering')
+      if (p.volume) show('volume')
+      else if (p.engineering) show('engineering')
       report(
         p.id !== refFor(p, atlas.entries).id
           ? t(
@@ -652,6 +662,17 @@ function Bench({
                 <Activity />
                 {t('解析', 'Analysis')}
               </button>
+              <button
+                type="button"
+                className="cr-volume"
+                data-volume
+                aria-haspopup="dialog"
+                onClick={() => show('volume')}
+                title={t('全機の3D非線形FEMとCFD', 'Full-airframe nonlinear FEM and CFD')}
+              >
+                <Boxes />
+                <span>{t('全機3D', '3D lab')}</span>
+              </button>
             </div>
             <button
               className="cr-edit-phone"
@@ -857,6 +878,38 @@ function Bench({
       {modal === 'data' && (
         <Browser atlas={atlas} t={t} pick={pick} close={close} report={report} />
       )}
+      {modal === 'volume-data' && (
+        <Suspense
+          fallback={
+            <div className="cr-toast" role="status">
+              {t('一括計算の結果を読込中…', 'Loading 3D results…')}
+            </div>
+          }
+        >
+          <VolumeBatch atlas={atlas} t={t} lang={lang} close={close} />
+        </Suspense>
+      )}
+      {modal === 'volume' && (
+        <Suspense
+          fallback={
+            <div role="status" className="cr-toast">
+              {t('全機解析を準備中…', 'Preparing 3D lab…')}
+            </div>
+          }
+        >
+          <VolumeLab
+            draft={draft}
+            record={record}
+            lang={lang}
+            pins={pins}
+            view={view}
+            t={t}
+            close={close}
+            engineering={() => show('engineering')}
+            change={(next, group) => change(next, group)}
+          />
+        </Suspense>
+      )}
       {modal === 'engineering' && (
         <Suspense
           fallback={
@@ -866,6 +919,7 @@ function Bench({
           }
         >
           <Engineering
+            openVolume={() => show('volume')}
             draft={draft}
             record={record}
             pins={pins}

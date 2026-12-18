@@ -4,6 +4,8 @@
 
 [工学解析の手順](https://github.com/muratataturo/IAEA/tree/master/examples/engineering) · [熱・熱応力・構造・弾塑性・電池の実験用ZIP](https://muratataturo.github.io/IAEA/examples/engineering/engineering-examples.zip) · [4案の構造を比較](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=engineering&module=structure&compare=table6)
 
+[全機3D解析の9つの実験](volume/) · [FEM・CFD・熱伝導の入力と結果を保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [3次元の圧力と変形を比較](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure)
+
 ## Creative Modeで試してほしい設計
 
 機体を選び、スライダーで1つの条件を変えてください。変更後に「Creative Mode で開く」と初期案も比較用に残ります。現在の案はJSONで保存し、両アプリで再度開けます。

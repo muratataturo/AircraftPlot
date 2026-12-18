@@ -1,0 +1,501 @@
+import { useEffect, useState } from 'react'
+import { RotateCcw, Play, Square, BookOpen, SlidersHorizontal } from 'lucide-react'
+import meta from '../../generated/volume.json'
+import { app } from '../../creativeHost'
+import type { Draft, T } from '../types'
+import type { SurfaceControls } from './stl'
+import { SurfacePanel } from './SurfacePanel'
+import { cases, hasFlow, hasSolid, stepsFor, webLimit, type Field, type Inputs } from './inputs'
+
+const labels: Record<Field, [string, string, string, number | 'any']> = {
+  resolution: ['最長辺の分割数', 'Cells on longest axis', '', 1],
+  margin: ['外側の余白 / 最長辺', 'Margin / extent', '', 0.025],
+  angle: ['迎角', 'Angle of attack', '°', 0.5],
+  sideslip: ['横滑り角', 'Sideslip', '°', 0.5],
+  reynolds: ['レイノルズ数', 'Reynolds number', '', 1],
+  lengths: ['流れが進む距離 / 最長辺', 'Convective lengths', '', 0.25],
+  pressurePa: ['圧力に換算する動圧', 'Pressure scale', 'Pa', 'any'],
+  gLoad: ['荷重倍数', 'Load factor', 'g', 'any'],
+  biasPct: ['右側への偏り', 'Right-side bias', '%', 'any'],
+  mountPct: ['支持・基準点の前後位置', 'Mount / reference x', '%', 'any'],
+  clampPct: ['支持幅 / 最長辺', 'Clamp width / extent', '%', 'any'],
+  youngGpa: ['ヤング率 E', 'Young’s modulus', 'GPa', 'any'],
+  poisson: ['ポアソン比 ν', 'Poisson ratio', '', 0.01],
+  yieldMpa: ['初期降伏応力', 'Initial yield stress', 'MPa', 'any'],
+  hardeningGpa: ['硬化係数 H', 'Hardening modulus H', 'GPa', 'any'],
+  heatKw: ['総発熱量', 'Heat input', 'kW', 'any'],
+  ambientC: ['外気・基準温度', 'Ambient / reference', '°C', 'any'],
+  conductivity: ['熱伝導率', 'Thermal conductivity', 'W/mK', 'any'],
+  film: ['熱伝達率', 'Film coefficient', 'W/m²K', 'any'],
+  alphaMicro: ['線膨張係数', 'Thermal expansion', 'µm/mK', 'any'],
+  steps: ['荷重の分割数', 'Load steps', '', 1],
+  tolerance: ['相対残差の許容値', 'Relative tolerance', '', 'any'],
+}
+export const fieldTitle = (k: Field, t: T) => t(labels[k][0], labels[k][1])
+
+function Numeric({
+  field,
+  value,
+  update,
+  t,
+}: {
+  field: Field
+  value: number
+  update: (v: number) => void
+  t: T
+}) {
+  const [raw, edit] = useState(String(value))
+  useEffect(() => {
+    edit((s) => (s.trim() && Number(s) === value ? s : String(value)))
+  }, [value])
+  const [, min, , max] = meta.fields[field],
+    integer = meta.integer.includes(field)
+  const bad =
+    !raw.trim() ||
+    !Number.isFinite(+raw) ||
+    +raw < min ||
+    +raw > max ||
+    (integer && !Number.isInteger(+raw))
+  const text = fieldTitle(field, t),
+    unit = labels[field][2]
+  return (
+    <label className="vl-input" data-volume-field={field}>
+      <span>{text}</span>
+      <span className="vl-num">
+        <input
+          aria-label={text + (unit ? ' (' + unit + ')' : '')}
+          type="number"
+          required
+          step={integer ? 1 : 'any'}
+          min={min}
+          max={max}
+          value={raw}
+          aria-invalid={bad}
+          onChange={(e) => {
+            const v = e.currentTarget.valueAsNumber
+            edit(e.currentTarget.value)
+            if (Number.isFinite(v) && v >= min && v <= max && (!integer || Number.isInteger(v)))
+              update(v)
+          }}
+        />
+        {unit && <small>{unit}</small>}
+      </span>
+      {bad && (
+        <small className="vl-bad">
+          {min} – {max}
+          {integer ? t(' の整数', ' · integer') : ''}
+        </small>
+      )}
+    </label>
+  )
+}
+type Props = {
+  s: Inputs
+  t: T
+  draft: Draft
+  busy: boolean
+  patch: (data: Partial<Inputs>) => void
+  reset: (example?: string) => void
+  run: () => void
+  cancel: () => void
+  version: number
+  surface: SurfaceControls
+}
+export function Controls({
+  s,
+  t,
+  draft,
+  busy,
+  run,
+  cancel,
+  patch,
+  reset,
+  version,
+  surface,
+}: Props) {
+  const local = surface.local
+  const num = (k: Field) => (
+    <Numeric key={k} field={k} value={s[k]} update={(x) => patch({ [k]: x })} t={t} />
+  )
+  const external = local?.pressure && s.mode === 'coupled'
+  const fitted = external && s.pressureGrid === 'tet4'
+  const solid = hasSolid(s),
+    flow = hasFlow(s) && !external,
+    heat = s.mode === 'heat'
+  const issue = webLimit(s)
+  const available = Object.hasOwn(cases, draft.id)
+  return (
+    <form
+      className="vl-controls"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!busy && !issue) run()
+      }}
+    >
+      <div className="vl-input-body">
+        <div className="vl-settings">
+          <b>
+            <SlidersHorizontal />
+            {t('計算条件', 'Inputs')}
+          </b>
+          <button type="button" onClick={() => reset()} disabled={busy}>
+            <RotateCcw />
+            {t('初期値', 'Reset')}
+          </button>
+        </div>
+        <p>
+          {local
+            ? t(
+                'STL全体を単一の均質な中実体と仮定します。',
+                'The entire STL is treated as one homogeneous, filled solid.',
+              )
+            : t(
+                'カタログ形状の概算です。内部は中実、構造は均質材と仮定します。',
+                'Illustrative outer shape. Structure assumes a homogeneous solid.',
+              )}
+        </p>
+        {!local && available && (
+          <button
+            className="vl-preset"
+            type="button"
+            onClick={() => reset(draft.id)}
+            disabled={busy}
+          >
+            {t('この機体の実験例を使う', 'Load worked example')}
+          </button>
+        )}
+        {!local && draft.id === 'box' && (
+          <button
+            data-volume-plastic
+            className="vl-preset"
+            type="button"
+            onClick={() => reset('plastic')}
+            disabled={busy}
+          >
+            {t('弾塑性と除荷の実験例', 'Try plasticity and unloading')}
+          </button>
+        )}
+        {!local && draft.id === 'evlift' && (
+          <button
+            data-volume-heat
+            className="vl-preset"
+            type="button"
+            onClick={() => reset('heat')}
+            disabled={busy}
+          >
+            {t('モーターの発熱と熱応力', 'Try motor heating and stress')}
+          </button>
+        )}
+        <SurfacePanel
+          controls={surface}
+          busy={busy}
+          t={t}
+          key={local?.geometry.sha256 ?? 'catalog'}
+        />
+        <fieldset key={version} disabled={busy}>
+          <div className="vl-group">
+            <h4>{t('計算格子', 'Grid')}</h4>
+            {external && local.tetra && (
+              <label className="vl-input">
+                {t('構造要素', 'Solid mesh')}
+                <select
+                  data-volume-choice="pressureGrid"
+                  value={s.pressureGrid}
+                  onChange={(e) =>
+                    patch({ pressureGrid: e.target.value as Inputs['pressureGrid'] })
+                  }
+                >
+                  <option value="tet4">{t('四面体', 'TET4')}</option>
+                  <option value="hex8">{t('六面体', 'HEX8')}</option>
+                </select>
+              </label>
+            )}
+            {fitted ? (
+              <p>
+                {t(
+                  '外形の三角形と節点を共有する四面体格子です。分割の変更はPythonで格子を再生成してください。',
+                  'Fitted tetrahedra share the pressure mesh vertices. Regenerate the mesh in Python to refine it.',
+                )}
+              </p>
+            ) : (
+              <>
+                {num('resolution')}
+                <div className="vl-chips">
+                  {[24, 32, 40, 48].map((n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      aria-pressed={s.resolution === n}
+                      onClick={() => patch({ resolution: n })}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                {!local && (
+                  <label className="vl-input">
+                    {t('プロペラ・ローター', 'Blades')}
+                    <select
+                      data-volume-choice="blades"
+                      value={s.blades}
+                      onChange={(e) => patch({ blades: e.target.value as Inputs['blades'] })}
+                    >
+                      <option value="omit">{t('省略', 'Omit')}</option>
+                      <option value="fixed">{t('静止状態', 'Frozen')}</option>
+                    </select>
+                  </label>
+                )}
+                <p>
+                  {t(
+                    '薄い部材も格子1個以上の厚さになります。回転や推力は計算しません。',
+                    'Thin parts occupy at least one cell. No rotation or thrust.',
+                  )}
+                </p>
+              </>
+            )}
+          </div>
+          {heat && (
+            <div className="vl-group">
+              <h4>
+                {t('定常熱伝導', 'Steady conduction')}
+                <span>FVM</span>
+              </h4>
+              {!local && (
+                <label className="vl-input">
+                  {t('発熱領域', 'Heat source')}
+                  <select
+                    data-volume-choice="source"
+                    value={s.source}
+                    onChange={(e) => patch({ source: e.target.value as Inputs['source'] })}
+                  >
+                    <option value="all">{t('全域', 'All cells')}</option>
+                    <option value="body">{t('胴体・内部', 'Body / core')}</option>
+                    <option value="wing">{t('主翼', 'Wings')}</option>
+                    <option value="motor">{t('動力部', 'Motors')}</option>
+                  </select>
+                </label>
+              )}
+              {num('heatKw')}
+              {num('ambientC')}
+              {num('conductivity')}
+              {num('film')}
+              <p>
+                {t(
+                  '発熱量は指定した領域に等分します。外表面から一様な熱伝達率で放熱し、放射と過渡変化は省略します。',
+                  'Heat is shared across the selected cells. All exterior faces see the same convection coefficient. Radiation and transients are excluded.',
+                )}
+              </p>
+              <label className="vl-input">
+                {t('熱応力の計算', 'Expansion')}
+                <select
+                  data-volume-choice="heatApply"
+                  value={s.heatApply}
+                  onChange={(e) => patch({ heatApply: e.target.value as Inputs['heatApply'] })}
+                >
+                  <option value="stress">{t('温度と応力', 'Stress too')}</option>
+                  <option value="temperature">{t('温度のみ', 'Heat only')}</option>
+                </select>
+              </label>
+              {solid && (
+                <>
+                  {num('alphaMicro')}
+                  <p>
+                    {t(
+                      '外気温からの温度上昇を段階的に与えます。圧力や自重は加えません。',
+                      'Ramp the temperature rise from ambient. No pressure or gravity loads.',
+                    )}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+          {flow && (
+            <div className="vl-group">
+              <h4>
+                {t('流れの条件', 'Flow conditions')}
+                <span>D3Q19</span>
+              </h4>
+              {num('angle')}
+              {num('sideslip')}
+              {num('reynolds')}
+              {num('margin')}
+              {num('lengths')}
+              {!solid && (
+                <>
+                  {num('mountPct')}
+                  <p>
+                    {t(
+                      '流体力のモーメント基準に使います。',
+                      'Used as the streamwise moment reference.',
+                    )}
+                  </p>
+                </>
+              )}
+              <p>
+                {t(
+                  '低速・低Reの模型流れです。最長辺を基準に粘性を設定します。',
+                  'Low-speed, low-Re model flow. Viscosity is set from the longest dimension.',
+                )}
+              </p>
+              <p>
+                {t('計算ステップ', 'Lattice steps')} <b>{stepsFor(s).toLocaleString('en-US')}</b> ·
+                Ma {(Math.sqrt(3) * meta.speed).toFixed(3)}
+              </p>
+            </div>
+          )}
+          {solid && (
+            <div className="vl-group">
+              <h4>{heat ? t('支持条件', 'Supports') : t('荷重と支持', 'Loads and supports')}</h4>
+              {heat ? null : s.mode === 'coupled' ? (
+                <>
+                  {num('pressurePa')}
+                  {external ? (
+                    <p>
+                      {t(
+                        'SU2で計算済みの圧力係数を使用。動圧を変えると荷重だけを比例変更します。CFDタブからは別の低Re解析を実行できます。',
+                        'Uses a precomputed SU2 pressure field. Dynamic pressure scales only the load. The Flow tab runs a separate low-Re study.',
+                      )}
+                    </p>
+                  ) : (
+                    <p>
+                      {t(
+                        '終盤の平均表面Cpにこの動圧を掛けます。流れから圧力のみを片方向に転送します。',
+                        'Late-time mean surface Cp × this dynamic pressure. One-way, pressure only.',
+                      )}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  {!local && (
+                    <label className="vl-input">
+                      {t('上向きの荷重', 'Lift distribution')}
+                      <select
+                        data-volume-choice="load"
+                        value={s.load}
+                        onChange={(e) => patch({ load: e.target.value as Inputs['load'] })}
+                      >
+                        <option value="upper">{t('全上面', 'All upper faces')}</option>
+                        <option value="wing">{t('主翼上面', 'Main wings')}</option>
+                      </select>
+                    </label>
+                  )}
+                  {num('gLoad')}
+                  {num('biasPct')}
+                  <p>
+                    {t(
+                      '総質量から計算した力を各上面に配分。負なら下向きです。',
+                      'Force from gross mass is distributed across upward faces. Negative reverses it.',
+                    )}
+                  </p>
+                </>
+              )}
+              {num('mountPct')}
+              {num('clampPct')}
+              <p>
+                {t(
+                  '中央の指定範囲を完全固定します。',
+                  'The central mount blocks all three displacements.',
+                )}
+              </p>
+            </div>
+          )}
+          {solid && (
+            <div className="vl-group">
+              <h4>
+                {t('構成則と解法', 'Material and solver')}
+                <span>{fitted ? 'TET4' : 'HEX8'}</span>
+              </h4>
+              <label className="vl-input">
+                {t('変形モデル', 'Model')}
+                <select
+                  data-volume-choice="law"
+                  value={s.law}
+                  onChange={(e) => patch({ law: e.target.value as Inputs['law'] })}
+                >
+                  <option value="neo">{t('非線形', 'Large strain')}</option>
+                  <option value="j2">{t('弾塑性 J2', 'J2 plasticity')}</option>
+                  <option value="linear">{t('線形', 'Linear')}</option>
+                </select>
+              </label>
+              {num('youngGpa')}
+              {num('poisson')}
+              {s.law === 'j2' && (
+                <>
+                  {num('yieldMpa')}
+                  {num('hardeningGpa')}
+                  <label className="vl-input">
+                    {t('最大荷重の後', 'After peak load')}
+                    <select
+                      data-volume-choice="cycle"
+                      value={s.cycle}
+                      onChange={(e) => patch({ cycle: e.target.value as Inputs['cycle'] })}
+                    >
+                      <option value="hold">{t('そのまま', 'Hold')}</option>
+                      <option value="unload">{t('除荷する', 'Unload')}</option>
+                    </select>
+                  </label>
+                  {s.cycle === 'unload' && (
+                    <p>
+                      {heat
+                        ? t(
+                            '温度を外気温まで戻します。変位と応力は冷却後、温度図は加熱時の状態です。',
+                            'Return to ambient temperature. Displacement and stress are after cooling. The temperature map is the heated state.',
+                          )
+                        : t(
+                            '同じ分割数で荷重をゼロまで戻します。図は除荷後の状態を示します。',
+                            'Return to zero load with the same step count. The plots show the unloaded state.',
+                          )}
+                    </p>
+                  )}
+                </>
+              )}
+              {num('steps')}
+              {num('tolerance')}
+              <p>
+                {s.law === 'neo'
+                  ? t(
+                      '圧縮性Neo-Hookean超弾性体。塑性や破壊を扱いません。',
+                      'Compressible neo-Hookean solid. Plasticity and fracture excluded.',
+                    )
+                  : s.law === 'j2'
+                    ? t(
+                        '微小ひずみのJ2塑性と線形等方硬化。大回転や破断は扱いません。',
+                        'Small-strain J2 plasticity with linear isotropic hardening. No large rotations or fracture.',
+                      )
+                    : t('微小変形の線形弾性体。', 'Small-strain linear elasticity.')}
+              </p>
+            </div>
+          )}
+        </fieldset>
+        <a
+          href={'https://github.com/muratataturo/' + app + '/blob/master/VOLUME.md'}
+          target="_blank"
+          rel="noreferrer"
+          className="vl-doc"
+        >
+          <BookOpen />
+          {t('計算式・検証・適用範囲', 'Equations, checks and limits')}
+        </a>
+      </div>
+      <div className="vl-run">
+        {issue && (
+          <p className="vl-bad">
+            {fieldTitle(issue, t)} · {t('Web上限', 'Web max')} {meta.fields[issue][3]}
+          </p>
+        )}
+        {busy ? (
+          <button type="button" data-volume-cancel onClick={cancel}>
+            <Square />
+            {t('計算を停止', 'Stop solving')}
+          </button>
+        ) : (
+          <button type="submit" data-volume-run disabled={!!issue}>
+            <Play />
+            {t('計算を実行', 'Run analysis')}
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}

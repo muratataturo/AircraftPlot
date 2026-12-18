@@ -838,7 +838,7 @@
   }
 }
 
-.ex-engineering {
+:is(.ex-engineering, .ex-volume) {
   display: flex;
   gap: 12px;
   background: var(--pale);
@@ -848,29 +848,29 @@
   margin-top: 13px;
   color: var(--accent);
 }
-.ex-engineering:hover {
+:is(.ex-engineering, .ex-volume):hover {
   background: var(--tint);
 }
-.ex-engineering span {
+:is(.ex-engineering, .ex-volume) span {
   flex: 1;
   text-align: left;
   white-space: normal;
   font-size: 13px;
   line-height: 1.55;
 }
-.ex-engineering b {
+:is(.ex-engineering, .ex-volume) b {
   margin-right: 14px;
   color: var(--ink);
   font-weight: 680;
 }
 @media (max-width: 620px) {
-  .ex-engineering {
+  :is(.ex-engineering, .ex-volume) {
     padding: 8px 10px;
   }
-  .ex-engineering b {
+  :is(.ex-engineering, .ex-volume) b {
     display: block;
   }
-  .ex-engineering span {
+  :is(.ex-engineering, .ex-volume) span {
     font-size: 12px;
   }
 }

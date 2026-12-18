@@ -1,0 +1,19 @@
+{
+  "schema": "aero-surface/1",
+  "geometry": {
+    "unit": "mm",
+    "areaM2": 27.237921,
+    "massKg": 1700,
+    "sha256": "0097627cd93e5b523a153611fdaa5ddaca3a2915001129544a50190c1bb8143a"
+  },
+  "volume": {
+    "schema": "aero-volume/1",
+    "settings": {
+      "mode": "coupled",
+      "resolution": 32,
+      "angle": 6,
+      "sideslip": 3,
+      "pressurePa": 450
+    }
+  }
+}

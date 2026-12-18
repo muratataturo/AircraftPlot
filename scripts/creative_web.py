@@ -16,6 +16,7 @@ import pscript
 
 from scripts.engineering_web import build_engineering
 from scripts.sources.literature import EXCLUDE, RULES
+from scripts.volume_web import build_volume
 
 BASE = Path(__file__).resolve().parents[1]
 DIST = BASE / "web/src/generated"
@@ -111,6 +112,7 @@ def build(lib):
     DIST.mkdir(parents=True, exist_ok=True)
     publish_examples(lib)
     build_engineering(lib, BASE, DIST, PUBLIC)
+    build_volume(lib, BASE, DIST, PUBLIC)
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))
@@ -137,7 +139,7 @@ export function lifting_line(b: number,s: number,taper: number,twist: number,cl:
         ["surfaces"],
         """import type {Design} from '../creative/types'
 export type Bundle=[string,string,number,number[],number[]]
-export function surfaces(d: Design, detailed?: boolean):Bundle[]""",
+export function surfaces(d: Design, detailed?: boolean, seal?: boolean):Bundle[]""",
     )
     catalog = lib.catalog()
     files = {}

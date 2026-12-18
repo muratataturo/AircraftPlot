@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   BatteryCharging,
   BookOpen,
+  Boxes,
   BookmarkPlus,
   BookmarkCheck,
   Columns3,
@@ -57,6 +58,7 @@ const panels = {
   battery: BatteryPanel,
 }
 type Props = {
+  openVolume: () => void
   draft: Draft
   record: Entry
   lookup: Map<string, Entry>
@@ -73,6 +75,7 @@ type Props = {
 }
 
 export default function Engineering({
+  openVolume,
   draft,
   record,
   pins,
@@ -225,6 +228,16 @@ export default function Engineering({
             <h2 id="en-title">{draft.name}</h2>
           </div>
           <div className="en-actions">
+            <button
+              type="button"
+              className="en-volume"
+              data-open-volume
+              onClick={openVolume}
+              aria-label={t('全機3DのFEMとCFD', '3D lab for full-airframe FEM and CFD')}
+            >
+              <Boxes />
+              <span>{t('全機3D', '3D lab')}</span>
+            </button>
             <button
               type="button"
               data-study-json

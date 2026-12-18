@@ -7,7 +7,7 @@ dimensions are diagrammatic, not digitized manufacturer geometry.
 import math as Math
 
 
-def surfaces(d, detailed=True):
+def surfaces(d, detailed=True, seal=False):
     pi = 3.141592653589793
     rad = pi / 180
     length = d["length"]
@@ -35,6 +35,11 @@ def surfaces(d, detailed=True):
     prop = d["drive"] == "prop"
 
     def skin(g, mat, side, rings, closed, flip):
+        # Analysis uses the union of closed lofts. Exclude paint, glazing
+        # overlays and the open fan vanes. Close both section planes of each
+        # strip, including at material boundaries and the end of thin foils.
+        if seal and not closed:
+            return
         key = g + "_" + mat + "_" + str(side)
         if key not in bins:
             bins[key] = [g, mat, side, [], []]
@@ -57,6 +62,22 @@ def surfaces(d, detailed=True):
                     ids.extend([a, a + count, b, b, a + count, b + count])
                 else:
                     ids.extend([a, b, a + count, b, b + count, a + count])
+
+        if seal:
+            for end in [0, len(rings) - 1]:
+                mid = [0.0, 0.0, 0.0]
+                for p in rings[end]:
+                    for k in range(3):
+                        mid[k] += p[k] / count
+                center = len(pts) // 3
+                pts.extend(mid)
+                for j in range(count):
+                    a = start + count * end + j
+                    b = start + count * end + (j + 1) % count
+                    if (end == 0) == flip:
+                        ids.extend([center, a, b])
+                    else:
+                        ids.extend([center, b, a])
 
     def oval(g, mat, side, profile, y, z, scale, steps):
         rows = []

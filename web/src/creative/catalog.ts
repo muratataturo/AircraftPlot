@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import config from '../generated/creative.json'
+import { checkedVolume } from './volume/inputs'
 import { checkedStudy } from './engineering/study'
 import {
   type Draft,
@@ -176,6 +177,7 @@ export const encode = (a: Draft) =>
     ...config.fields.map((k) => a.d[k as keyof Design]),
     ...(a.inspiration ? [a.inspiration] : []),
     ...(a.engineering ? [a.engineering] : []),
+    ...(a.volume ? [a.volume] : []),
   ])
 export function valid(x: unknown): x is Design {
   if (!(x && typeof x === 'object')) return false
@@ -224,6 +226,10 @@ function unpack(id: unknown, name: unknown, paint: unknown, d: unknown, paper?: 
 }
 export function decode(a: string) {
   const list = JSON.parse(a)
+  const volume =
+    Array.isArray(list) && list.at(-1)?.schema === 'aero-volume/1'
+      ? checkedVolume(list.pop())
+      : undefined
   const engineering =
     Array.isArray(list) && list.length > config.fields.length + 3 && typeof list.at(-1) === 'object'
       ? checkedStudy(list.pop())
@@ -240,12 +246,14 @@ export function decode(a: string) {
     Object.fromEntries(config.fields.map((k, i) => [k, list[i + 3]])),
     list[config.fields.length + 3],
   )
+  if (volume) draft.volume = volume
   return engineering ? { ...draft, engineering } : draft
 }
 export function parseJSON(text: string) {
   const a = JSON.parse(text)
   if (a?.schema !== 'aero-design/1') throw Error('schema')
   const draft = unpack(a.id, a.name, a.paint, a.design, a.inspiration)
+  if (a.volume !== undefined) draft.volume = checkedVolume(a.volume)
   return a.engineering === undefined
     ? draft
     : { ...draft, engineering: checkedStudy(a.engineering) }

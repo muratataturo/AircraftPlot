@@ -1,0 +1,6 @@
+﻿mesh,flowCells,warnings,scheme,muscl,iter,logRho,CL,CD,status
+bf35135cc6126c4eae973a2322c43f3e824a8798a3836a8a663a186ba2cbbfa0,18733,18 ill-shaped tets are still in the mesh,JST,n/a,177,-9.026263727,0.08350912975,-0.1227437203,rejected
+bf35135cc6126c4eae973a2322c43f3e824a8798a3836a8a663a186ba2cbbfa0,18733,18 ill-shaped tets are still in the mesh,ROE,YES,500,-4.604065381,0.1590329115,-0.1015556148,rejected
+30bbd3907a5e07863fe30efca63c399faadec6ff82eefb7a6f3d45decc25f8c9,62596,8 elements remain invalid in surface 6 / 1 ill-shaped tets are still in the mesh,JST,n/a,279,-9.00136587,0.2832366414,-0.03405711115,rejected
+30bbd3907a5e07863fe30efca63c399faadec6ff82eefb7a6f3d45decc25f8c9,62596,8 elements remain invalid in surface 6 / 1 ill-shaped tets are still in the mesh,ROE,NO,58,-9.006258073,0.3369351474,0.05444503386,exploratory
+9525dad84065cd2ce4611217fb17629385b0a7a040b9f2c220fa6f5f0de22a05,56956,,ROE,NO,56,-9.181469708,0.3769992758,0.080777548,published

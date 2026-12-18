@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Box,
+  Boxes,
   Check,
   ChevronRight,
   Download,
@@ -279,8 +280,62 @@ function Experiment({
           </span>
           <ArrowRight />
         </a>
+        <a
+          className="ex-volume"
+          href={
+            editor(lang, draft, baseline) +
+            '&show=volume&case=' +
+            id +
+            (id === 'bwb' ? '&plot=pressure' : '')
+          }
+        >
+          <Boxes />
+          <span>
+            <b>{t('全機3D', '3D lab')}</b>
+            {id === 'box'
+              ? t('非線形FEMで左右の変形を比較', 'Compare asymmetric loading with FEM')
+              : id === 'solar'
+                ? t('CFDで翼の後流を調べる', 'Inspect the wake in CFD')
+                : t('CFDの圧力をFEMへ転送', 'Transfer CFD pressure to FEM')}
+          </span>
+          <ArrowRight />
+        </a>
+        {id === 'evlift' && (
+          <a
+            className="ex-volume ex-heat"
+            href={editor(lang, draft, baseline) + '&show=volume&case=heat'}
+          >
+            <Activity />
+            <span>
+              <b>{t('3D熱応力', 'Thermoelasticity')}</b>
+              {t('モーターの発熱と機体の膨張', 'Motor heating and airframe expansion')}
+            </span>
+            <ArrowRight />
+          </a>
+        )}
+        {id === 'box' && (
+          <a
+            className="ex-volume ex-plastic"
+            href={editor(lang, draft, baseline) + '&show=volume&case=plastic'}
+          >
+            <Boxes />
+            <span>
+              <b>{t('3D弾塑性', '3D plasticity')}</b>
+              {t('除荷後に残る変形を調べる', 'Inspect permanent set after unloading')}
+            </span>
+            <ArrowRight />
+          </a>
+        )}
         {id === 'box' && (
           <div className="ex-sweep">
+            <a
+              href={editor(lang, start) + '&show=volume-data&batch=table6'}
+              className="ex-box-volume"
+            >
+              <Boxes />
+              {t('600案の全機FEMとCFDを比較', 'Compare 3D FEM and CFD for 600 variants')}
+              <ChevronRight />
+            </a>
             <a href={explore} className="ex-explore">
               <SlidersHorizontal />
               {t('600案を生成・比較', 'Explore 600 designs')}
@@ -507,6 +562,25 @@ function Gallery() {
           rel="noreferrer"
         >
           GitHub · examples <ArrowUpRight />
+        </a>
+        <a href={'../?creative=bwb&show=volume-data&lang=' + lang}>
+          <Table2 />
+          {t('全機3Dの結果を検索', 'Browse 3D results')}
+        </a>
+        <a
+          href={'../?creative=bwb&show=volume&case=stl&plot=pressure&lang=' + lang}
+          data-example-stl
+        >
+          <Boxes />
+          {t('全翼機のSTLを試す', 'Try a lifting-body STL')}
+        </a>
+        <a href={'../?creative=bwb&show=volume&case=su2&plot=stress&lang=' + lang} data-example-su2>
+          <Boxes />
+          {t('SU2の圧力と四面体FEM', 'SU2 and fitted FEM')}
+        </a>
+        <a href="./volume/volume-examples.zip" download>
+          <Download />
+          {t('全機3Dの9例', '3D lab · 9 studies')} · ZIP
         </a>
         <a href="./engineering/engineering-examples.zip" download>
           <Download />

@@ -23,6 +23,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install ".[dev]"
+      - name: Verify the bundled WebAssembly against the C source
+        if: matrix.python-version == '3.11'
+        run: |
+          python -m pip install ziglang==0.14.1
+          python -m scripts.build_volume --check
       - run: ruff check .
       - run: python -m pytest
         env:
@@ -40,6 +45,11 @@ jobs:
           python -m aircraftplot.creative.engineering --read engineering.json --module restraint --save restrained.json
           python -m aircraftplot.creative.engineering --source studies --batch studies.csv
           test -s trace.csv && test -s restrained.json && test -s studies.csv
+          python -m aircraftplot.creative.volume bwb --mode coupled --grid 16 --set lengths=0.5 --save airframe.json --vtk airframe --span bands.csv
+          test -s airframe-solid.vtk && test -s airframe-skin.vtk && test -s airframe-flow.vtk
+          test -s airframe.json && test -s bands.csv
+          python -m aircraftplot.creative.volume --read airframe.json --mode solid --set law=j2 --set cycle=unload --save unloaded.json
+          test -s unloaded.json
 
   web:
     runs-on: ubuntu-latest

@@ -2,6 +2,8 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
+[**全機3D解析を開く**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力で四面体FEMを解く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [12,288案の結果](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume-data) · [9つの実験](examples/volume/) · [数値解法と検証](VOLUME.md)
+
 [**Examples · Creative Modeで試してほしい5つの設計**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [設計ファイルと出典](examples/) · [English examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=en)
 
 [**工学解析を開く**](https://muratataturo.github.io/AircraftPlot/?creative=evlift&lang=ja&show=engineering&module=battery&preset=evlift) · [4案の構造比較](https://muratataturo.github.io/AircraftPlot/?creative=box&show=engineering&module=structure&compare=table6&lang=ja) · [5機の解析手順](examples/engineering/) · [計算方法・Python API](ENGINEERING.md) · [全12,288案の工学解析ZIP](https://github.com/muratataturo/AircraftPlot/releases/download/v1.2.0/aircraft-engineering-1.2.0.zip)
@@ -15,6 +17,16 @@
 公開諸元12,242件、研究例18件、基本形状28件を収録。資料の重複、派生型、試作・計画機を含みます。文献索引の1,304件はDOIと書誌情報で、数値を検討した研究例は別に用意しています。実機の完全な再現、製造、運航、安全判断には使えません。
 
 [Creative Mode in English](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en) supports parametric concept studies, comparison, and links between the two apps. See the [guide](CREATIVE.md#english-guide) and [data credits](aircraftplot/creative/data/SOURCES.md) for the scope of the models and the licenses of the individual tables.
+
+## 全機3D解析
+
+[翼胴一体機](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=bwb&lang=ja&plot=pressure)では、圧力・流線・速度断面を確認し、格子分割や迎角を変えて、圧力で生じる変位と応力を比較できます。ほかにも[ボックス翼の除荷](https://muratataturo.github.io/AircraftPlot/?creative=box&show=volume&case=plastic&lang=ja)、[発熱による機体の変形](https://muratataturo.github.io/AircraftPlot/?creative=evlift&show=volume&case=heat&lang=ja)、[STLの読み込み](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=stl&lang=ja)を試せます。
+
+[![翼胴一体機の3次元流れ場、表面圧力と応力の計算画面](web/public/volume.jpg)](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure)
+
+ブラウザとPythonは共通の計算コードを使います。機体を均質な中実体と仮定し、低レイノルズ数の格子ボルツマン法、有限変形の超弾性、微小ひずみのJ2塑性、定常熱伝導を扱います。SU2の例では外部で計算した非粘性流の圧力を読み込み、構造を解き直します。形状・支持・格子に敏感な教育用の計算です。
+
+[3D FEM and CFD guide](VOLUME.md#english-guide) · [Download nine experiments with results, CSV and VTK](https://muratataturo.github.io/AircraftPlot/examples/volume/volume-examples.zip)
 
 ## 工学解析
 

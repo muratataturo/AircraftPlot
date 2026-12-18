@@ -6,6 +6,10 @@
 
 [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja) と [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) のどちらでも、ボックス翼、翼胴一体機、eVTOL、太陽電池機、水素機を試せます。スライダーで条件を変えてから Creative Mode で開くと、元の案と比較できます。[初期案のJSONと資料](examples/)も用意しています。
 
+## 全機3D解析
+
+[機体全体のCFDと変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力を四面体に転送](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [全案の一覧](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume-data) · [操作手順・数値解法・限界](VOLUME.md)
+
 ## 工学解析
 
 どの案でも「解析」を開き、飛行区間・熱・熱応力・構造・弾塑性・電池を調べられます。対象外のモデルには理由が表示されます。[手順とモジュールの計算式](ENGINEERING.md)、[5機の条件](examples/engineering/)、[テーパー比4通りの構造比較](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=engineering&module=structure&compare=table6) を収録しています。

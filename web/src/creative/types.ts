@@ -114,6 +114,7 @@ export type Entry = Facts & {
   search: string
 }
 export type Draft = {
+  volume?: import('./volume/inputs').Volume
   engineering?: import('./engineering/types').Study
   inspiration?: string
   id: string
