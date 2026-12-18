@@ -593,6 +593,7 @@ export default function VolumeLab({
                   angle: s.angle,
                   sideslip: s.sideslip,
                   young: s.youngGpa,
+                  structure: s,
                 }
           }
           surface={local && (!local.demo || local.demo === 'stl') ? local : undefined}

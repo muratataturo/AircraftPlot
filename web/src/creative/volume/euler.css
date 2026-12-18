@@ -651,3 +651,37 @@
   border-radius: 4px;
   line-height: 1.6;
 }
+
+.el-setup .el-parameters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+.el-setup .el-parameters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.el-setup .el-parameters input[aria-invalid='true'] {
+  border-color: var(--danger, #af493b);
+}
+.el-setup details {
+  margin: 14px 0;
+  padding: 9px 0;
+  border-block: var(--outline);
+}
+.el-setup summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+}
+.el-inertia,
+.el-setup .el-warn {
+  padding: 12px;
+  font-size: 12px;
+  background: var(--tint);
+  border-radius: 10px;
+  margin-block: 10px;
+  overflow-wrap: anywhere;
+}
+.el-inertia p:last-child {
+  margin-bottom: 0;
+}

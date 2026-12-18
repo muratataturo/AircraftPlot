@@ -574,7 +574,7 @@ export function Figure({
             <select
               data-cfd-station
               aria-label={t('切断位置の例', 'Section presets')}
-              value={[50, 67, 80].includes(percent) ? percent : -1}
+              value={[20, 33, 50, 67, 80].includes(percent) ? percent : -1}
               onChange={(e) => {
                 position(+e.target.value)
                 reset()
@@ -583,9 +583,19 @@ export function Figure({
               <option value={-1} disabled>
                 {t('任意位置', 'Custom')}
               </option>
+              <option value={20}>{t('左外翼', 'Left outer wing')}</option>
+              <option value={33}>
+                {source.cellType === 'HEX8'
+                  ? t('左内翼', 'Left inner wing')
+                  : t('左ナセル', 'Left nacelle')}
+              </option>
               <option value={50}>{t('胴体中心', 'Centerline')}</option>
-              <option value={67}>{t('ナセル', 'Nacelle')}</option>
-              <option value={80}>{t('外翼', 'Outer wing')}</option>
+              <option value={67}>
+                {source.cellType === 'HEX8'
+                  ? t('右内翼', 'Right inner wing')
+                  : t('右ナセル', 'Right nacelle')}
+              </option>
+              <option value={80}>{t('右外翼', 'Right outer wing')}</option>
             </select>
           )}
           {source && plot === 'speed' && source.maxMach > 1 && (

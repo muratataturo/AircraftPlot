@@ -1,30 +1,29 @@
-import { useState } from 'react'
+import { SolidSetup } from './SolidSetup'
+import type { Setup } from './structure'
 import { ArrowRightLeft, Download, Square } from 'lucide-react'
 import { csv, download } from '../../common'
 import type { T } from '../types'
 import type { Run } from './euler'
 import type { Stage, Phase } from './elasticLoop'
 
-export type Outer = {
+export type Outer = Setup & {
   base: Run
   steps: Stage[]
   phase?: Phase
   index: number
-  young: number
-  relaxation: number
 }
 type Props = {
   t: T
   state: Outer
   stale: boolean
-  begin: (e: number, relax: number) => void
+  setup: Setup
+  configure: (s: Setup) => void
+  begin: () => void
   reset: () => void
   stop: () => void
 }
 
-export function ElasticPanel({ state, t, begin, stale, reset, stop }: Props) {
-  const [young, material] = useState(state.young)
-  const [relax, fraction] = useState(1)
+export function ElasticPanel({ state, t, setup, configure, begin, stale, reset, stop }: Props) {
   const { steps, base, phase, index } = state
   const active = !!phase
   const last = steps.at(-1)
@@ -51,9 +50,12 @@ export function ElasticPanel({ state, t, begin, stale, reset, stop }: Props) {
       youngGpa: state.young,
       relaxation: state.relaxation,
       structuralModel: 'TET4 neo-Hookean',
-      poisson: 0.3,
-      mountPct: 42,
-      clampPct: 12,
+      structure: state.structure,
+      support: state.structure.support,
+      poisson: state.structure.poisson,
+      ...(state.structure.support === 'clamp'
+        ? { mountPct: state.structure.mountPct, clampPct: state.structure.clampPct }
+        : {}),
       settled: ready,
       steps,
     }
@@ -88,41 +90,7 @@ export function ElasticPanel({ state, t, begin, stale, reset, stop }: Props) {
         )}
       </p>
       {!active && !ready && (
-        <div className="el-parameters">
-          <label>
-            {t('ヤング率', 'Young’s modulus')} (GPa)
-            <input
-              aria-label={t('連成のヤング率', 'Coupled modulus')}
-              type="number"
-              min=".001"
-              max="1000"
-              step="any"
-              value={Number.isNaN(young) ? '' : young}
-              onChange={(e) => material(e.target.valueAsNumber)}
-              data-outer-young
-            />
-          </label>
-          <label>
-            {t('緩和係数', 'Relaxation')}
-            <select
-              aria-label={t('緩和係数', 'Relaxation')}
-              value={relax}
-              onChange={(e) => fraction(+e.target.value)}
-            >
-              <option value={1}>1</option>
-              <option value={0.75}>0.75</option>
-              <option value={0.5}>0.5</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            data-outer-run
-            disabled={stale || !(young >= 0.001 && young <= 1000)}
-            onClick={() => begin(young, relax)}
-          >
-            {t('双方向連成を実行', 'Run two-way coupling')}
-          </button>
-        </div>
+        <SolidSetup t={t} setup={setup} configure={configure} begin={begin} stale={stale} />
       )}
       {active && (
         <button type="button" data-outer-stop onClick={stop}>
@@ -133,9 +101,40 @@ export function ElasticPanel({ state, t, begin, stale, reset, stop }: Props) {
       {last && (
         <>
           <p>
-            {state.young} GPa · ν = 0.30 · {t('緩和係数', 'Relaxation')} {state.relaxation} ·{' '}
-            {t('表面の相対差', 'Wall relative L₂')} {last.relativeL2.toExponential(2)}
+            {state.structure.support === 'inertia'
+              ? t('慣性リリーフ', 'Inertia relief')
+              : t('中央固定', 'Centre clamp')}{' '}
+            · {state.young} GPa · ν = {state.structure.poisson} · {t('緩和係数', 'Relaxation')}{' '}
+            {state.relaxation} · {t('表面の相対差', 'Wall relative L₂')}{' '}
+            {last.relativeL2.toExponential(2)}
           </p>
+          {last.skinMassKg !== undefined && (
+            <p data-outer-skin>
+              {t('密着外板', 'Bonded skin')} {state.structure.skinThicknessMm} mm ·{' '}
+              {last.skinMassKg.toFixed(2)} kg · {last.skinMisesMPa?.toFixed(3)} MPa
+            </p>
+          )}
+          {last.inertialMassKg !== undefined && (
+            <div className="el-inertia" data-outer-frame>
+              <b>{t('機体と共に加速する座標系', 'Accelerating reference frame')}</b>
+              <p>
+                {t('総質量', 'Mass')} {last.inertialMassKg.toFixed(2)} kg · {t('搭載物', 'Payload')}{' '}
+                {last.payloadKg?.toFixed(2)} kg · {t('重心', 'CG')} (
+                {[last.cgX, last.cgY, last.cgZ].map((x) => x?.toFixed(3)).join(', ')}) m
+              </p>
+              <p>
+                {t('並進加速度', 'Acceleration')} (
+                {[last.accelX, last.accelY, last.accelZ].map((x) => x?.toFixed(4)).join(', ')}) m/s²
+                · {t('角加速度', 'Angular acceleration')} (
+                {[last.alphaX, last.alphaY, last.alphaZ].map((x) => x?.toExponential(3)).join(', ')}
+                ) rad/s²
+              </p>
+              <p>
+                {t('合力・モーメントの残差', 'Force and moment imbalance')}{' '}
+                {last.balanceN?.toExponential(2)} N · {last.balanceNm?.toExponential(2)} N·m
+              </p>
+            </div>
+          )}
           <div className="el-table">
             <table>
               <thead>

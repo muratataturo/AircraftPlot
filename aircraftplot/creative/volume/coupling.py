@@ -16,22 +16,12 @@ from pathlib import Path
 from .. import design
 from ..engineering.__main__ import load_input, override
 from . import SolverError, Surface, settings, su2, validate_volume
+from .settings import CHOICES, ELASTIC_OPTIONS, elastic_options
 from .surface import MODEL_SCHEMA, UNITS
 
 # Only these settings affect the TET4 structural model. Never inherit flow
 # conditions from a saved pressure field or the low-Re lattice simulation.
-MECHANICS = (
-    "mountPct",
-    "clampPct",
-    "youngGpa",
-    "poisson",
-    "skinThicknessMm",
-    "skinYoungGpa",
-    "skinPoisson",
-    "skinDensity",
-    "steps",
-    "tolerance",
-)
+MECHANICS = ("youngGpa", *ELASTIC_OPTIONS)
 COLUMNS = (
     "iteration",
     "CL",
@@ -44,6 +34,25 @@ COLUMNS = (
     "misesP99MPa",
     "minJ",
     "minFluidJ",
+    "fixedNodes",
+    "inertialMassKg",
+    "coreMassKg",
+    "payloadKg",
+    "skinMassKg",
+    "skinMisesMPa",
+    "balanceN",
+    "balanceNm",
+    "cgX",
+    "cgY",
+    "cgZ",
+    "accelX",
+    "accelY",
+    "accelZ",
+    "alphaX",
+    "alphaY",
+    "alphaZ",
+    "frameShiftM",
+    "frameTwistRad",
     "interfaceMm",
     "relativeL2",
     "deltaCL",
@@ -75,7 +84,7 @@ def parser():
         "--set",
         action="append",
         default=[],
-        metavar="FIELD=NUMBER",
+        metavar="FIELD=VALUE",
         help="Structural inputs: " + ", ".join(MECHANICS),
     )
     p.add_argument("--relaxation", type=float, default=1.0)
@@ -137,7 +146,9 @@ def inputs(args):
     saved = validate_volume(raw["volume"])["settings"] if "volume" in raw else {}
     values = settings(saved, engineering)
     structure = {k: values[k] for k in MECHANICS}
-    override(args.set, structure, {})
+    override(args.set, structure, {k: CHOICES[k] for k in MECHANICS if k in CHOICES})
+    if structure["support"] == "inertia" and structure["inertiaKg"] == 0 and body.mass_kg:
+        structure["inertiaKg"] = body.mass_kg
     for k in ("angle", "sideslip"):
         entered = getattr(args, k)
         structure[k] = values[k] if entered is None else entered
@@ -149,6 +160,7 @@ def inputs(args):
         pressurePa=su2.dynamic_pressure(args.static_pa, args.mach),
     )
     checked = settings(structure)
+    elastic_options({k: checked[k] for k in ELASTIC_OPTIONS})
     return body, source, {k: checked[k] for k in structure}
 
 

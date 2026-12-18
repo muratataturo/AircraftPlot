@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Download } from 'lucide-react'
 import { csv } from '../../common'
 import type { T } from '../types'
@@ -116,6 +116,11 @@ export function SectionChart({ t, cuts }: { t: T; cuts: Cut[] }) {
         <input
           type="range"
           data-cut-station
+          style={
+            {
+              '--pct': 100 * (index / Math.max(1, sides[0].rows.length - 1)) + '%',
+            } as CSSProperties
+          }
           min="0"
           max={sides[0].rows.length - 1}
           value={index}

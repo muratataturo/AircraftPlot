@@ -610,6 +610,9 @@ test('NASA CRM pressure, Mach cuts, integrity check, two load cases and equal q'
   await expect(page.locator('.vl-bar')).toContainText('Mach')
   expect(intercepted).toBe(2)
   await expect(page.locator('[data-cfd-station]')).toHaveValue('67')
+  await expect(page.locator('[data-cfd-station] option[value="67"]')).toContainText(
+    /nacelle|ナセル/i,
+  )
   await page.locator('[data-cfd-station]').selectOption('50')
   await expect(page.locator('.vl-mark')).toContainText('y = 0 m')
   const box = await canvas.boundingBox()
@@ -768,7 +771,14 @@ test('viscous WB · transfer shear, inspect the half-domain, replay pressure onl
     page.locator('[data-cfd-slice=ready] canvas,canvas[data-cfd-slice=ready]').first(),
   ).toBeVisible({ timeout: 60000 })
   await expect(page.locator('canvas[data-drawn=speed]')).toBeVisible()
-  await page.locator('[data-cfd-station]').selectOption('50')
+  const stations = page.locator('[data-cfd-station]')
+  await expect(stations).not.toContainText('ナセル')
+  await expect(stations.locator('option[value="67"]')).toHaveText('右内翼')
+  await stations.selectOption('33')
+  await expect(page.locator('.vl-mark')).toContainText('y = -')
+  await stations.selectOption('67')
+  await expect(page.locator('.vl-mark')).toContainText(/y = [1-9]/)
+  await stations.selectOption('50')
   await expect(page.locator('.vl-mark')).toContainText('y = 0 m')
   await page.locator('[data-plot-tab=movement]').click()
   await page.locator('[data-switch-load]').click()
@@ -1322,4 +1332,103 @@ test('finite-strain material chart opens the selected nonlinear load cycle', asy
   expect(data.volumeResult.stats.maxDispMm).toBeCloseTo(309.001759, 4)
   await expect(page.locator('.vl-view canvas')).toHaveAttribute('data-drawn', 'plastic')
   await expect(page.locator('[data-plastic-curve]')).toBeVisible()
+})
+
+test('free Euler wall carries inertia, paired payload and membrane through each iteration and FEM replay', async ({
+  page,
+}, info) => {
+  test.setTimeout(300000)
+  const mode = {
+    support: 'inertia',
+    inertiaKg: 6000,
+    skinThicknessMm: 0.4,
+    payloadKg: 100,
+    payloadLayout: 'pair',
+    payloadYPct: 25,
+    payloadRadiusPct: 20,
+  }
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }),
+  )
+  await page.goto(
+    './?creative=bwb&show=volume&case=euler&body=body&lang=ja&angle=6&sideslip=3&couple=' +
+      encodeURIComponent(JSON.stringify(mode)),
+  )
+  await page.locator('[data-euler-run]').click({ timeout: 60000 })
+  const start = page.locator('[data-outer-run]')
+  await expect(start).toBeEnabled({ timeout: 90000 })
+  const input = (k: string) => page.locator('[data-couple-field=' + k + ']')
+  await expect(page.locator('[data-couple-support]')).toHaveValue('inertia')
+  await expect(page.locator('[data-couple-layout]')).toHaveValue('pair')
+  await expect(input('inertiaKg')).toHaveValue('6000')
+  const original = JSON.parse((await download(page, '[data-euler-pressure]')).toString())
+  expect(original.pressure.motionM).toBeUndefined()
+  expect(original.volume.settings).toMatchObject(mode)
+  await input('inertiaKg').fill('100')
+  await expect(start).toBeDisabled()
+  await expect(page.locator('[data-euler-share]')).toBeDisabled()
+  await expect(page.locator('[data-euler-transfer]')).toBeDisabled()
+  await expect(page.locator('[data-euler-pressure]')).toBeDisabled()
+  await input('inertiaKg').fill('120')
+  await start.click()
+  await expect(page.locator('.el-bad')).toContainText('外板', { timeout: 60000 })
+  await expect(page.locator('[data-outer-audit]')).toHaveCount(0)
+  await input('inertiaKg').fill('6000')
+  await page.locator('[data-euler-share]').click()
+  const link = new URL(await page.locator('[data-euler-lab] input[readonly]').inputValue())
+  expect(JSON.parse(link.searchParams.get('couple')!)).toMatchObject(mode)
+  await start.click()
+  await expect(page.locator('[data-outer=settled],.el-bad').first()).toBeVisible({
+    timeout: 170000,
+  })
+  await expect(page.locator('.el-bad')).toHaveCount(0)
+  await expect(page.locator('[data-outer-frame]')).toContainText('6000.00')
+  await expect(page.locator('[data-outer-skin]')).toContainText('63.00')
+  const audit = JSON.parse((await download(page, '[data-outer-audit]')).toString())
+  expect(audit.structure).toMatchObject(mode)
+  expect(audit).not.toHaveProperty('clampPct')
+  expect(audit.steps).toHaveLength(3)
+  const end = audit.steps.at(-1)
+  expect(end.cl).toBeCloseTo(0.42782184906, 6)
+  expect(end.maxDispMm).toBeCloseTo(2.77944829788, 5)
+  expect(end.alphaY).toBeCloseTo(-2.364161232, 5)
+  expect(end.minFluidJ).toBeGreaterThan(0.99)
+  for (const a of audit.steps) {
+    expect(a.inertialMassKg).toBeCloseTo(6000, 7)
+    expect(a.skinMassKg + a.coreMassKg + a.payloadKg).toBeCloseTo(6000, 6)
+    expect(Math.max(a.balanceN, a.balanceNm)).toBeLessThan(1e-5)
+    expect(a.forceError).toBeLessThan(1e-9)
+  }
+  const record = JSON.parse((await download(page, '[data-euler-pressure]')).toString())
+  expect(record.volume.settings).toMatchObject(mode)
+  if (process.env.SAVE_PANELS === '1') {
+    await page.locator('[data-outer-frame]').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath('free-wall.png') })
+  }
+  await page.locator('[data-euler-transfer]').click()
+  await done(page)
+  const s = await snapshot(page)
+  expect(s.volume.settings).toMatchObject(mode)
+  expect(s.volumeResult.stats.fixedNodes).toBe(0)
+  expect(s.volumeResult.stats.maxDispMm).toBeCloseTo(end.maxDispMm, 5)
+  expect(s.volumeResult.stats.skinMisesMPa).toBeCloseTo(end.skinMisesMPa, 5)
+})
+
+test('invalid coupled settings warn before solving and never override the wall or material law', async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  const query = './?creative=box&show=volume&case=euler&body=body&lang=en&couple='
+  for (const params of [
+    { law: 'linear', support: 'inertia' },
+    { payloadLayout: 'both' },
+    { inertiaKg: 5, payloadKg: 10, support: 'inertia' },
+    { youngGpa: -1 },
+  ]) {
+    await page.goto(query + encodeURIComponent(JSON.stringify(params)))
+    await expect(page.locator('[data-coupling-warning]')).toContainText('Invalid structural link')
+    await expect(page.locator('[data-euler-run]')).toBeEnabled({ timeout: 45000 })
+  }
+  await page.locator('[data-euler-grid=bwb]').click()
+  await expect(page.locator('[data-coupling-warning]')).toHaveCount(0)
 })

@@ -1617,3 +1617,119 @@
   letter-spacing: 0;
   text-transform: none;
 }
+
+.ex-flow-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #c3d8e6;
+  align-items: center;
+  margin: 5px 0 16px;
+}
+.ex-flow-step input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  min-height: 22px;
+  accent-color: #ffc280;
+}
+.ex-flow-step b {
+  color: #ffc280;
+  font: 600 13px var(--mono, monospace);
+}
+.ex-flow-record {
+  margin-block: 14px;
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+.ex-flow-record p {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ex-crm[data-research='equilibrium'] .ex-study-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ex-study-chart .ex-flow-step input[type='range'],
+.ex-study-chart .ex-skin-input input[type='range'] {
+  --track: #7390a6;
+  --accent: #ffc280;
+}
+.ex-flow-checks summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+.ex-flow-checks p {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ex-flow-compare {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  font-size: 13px;
+  min-width: 0;
+}
+.ex-flow-compare summary {
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  color: var(--accent);
+}
+.ex-flow-compare table {
+  width: 100%;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+  border-spacing: 0;
+}
+.ex-flow-compare caption {
+  padding: 6px 0;
+  text-align: right;
+  font-size: 12px;
+}
+.ex-flow-compare th,
+.ex-flow-compare td {
+  font-size: clamp(11px, 1.6vw, 14px);
+  text-align: right;
+  border-top: 1px solid var(--border);
+  padding: 5px clamp(2px, 1.2vw, 12px);
+}
+.ex-flow-compare th:first-child {
+  text-align: left;
+  width: 31%;
+}
+.ex-flow-compare td i {
+  display: block;
+  margin-top: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: #227785;
+}
+.ex-flow-compare td:last-child i {
+  background: #5869a1;
+}
+.ex-flow-compare tr[data-selected='true'] {
+  background: var(--tint);
+}
+.ex-flow-compare button {
+  color: var(--accent);
+  background: none;
+  border: none;
+  text-align: left;
+  line-height: 1.25;
+  padding: 3px 1px;
+  font: inherit;
+  min-height: 33px;
+  overflow-wrap: anywhere;
+}
+.ex-flow-compare button:is([aria-pressed='true'], :hover) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

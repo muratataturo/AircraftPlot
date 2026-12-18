@@ -1,4 +1,5 @@
 import meta from '../../generated/euler.json'
+import type { Mechanics, Setup } from './structure'
 import { volume, type Stats } from './inputs'
 import { surfaceSchema, type Pressure } from './stl'
 import type { Flow } from './tetSlice'
@@ -33,7 +34,7 @@ export type Run = {
   grid: Grid
   inputs: Conditions
   frame: Frame
-  elastic?: { motion: number[]; young: number; reference: string }
+  elastic?: { motion: number[]; young: number; reference: string; structure: Mechanics }
 }
 export const pressurePa = (s: Conditions) => 0.7 * s.staticPa * s.mach ** 2
 export const basePath = './examples/volume/'
@@ -199,7 +200,8 @@ export const surfaceFiles = async (g: Grid, signal?: AbortSignal) => {
   return { stl: new File([stl], 'loads.stl'), tet: new File([tet], 'loads.tet') }
 }
 
-export async function wallFile(r: Run, tet?: File) {
+export async function wallFile(r: Run, tet?: File, setup?: Setup) {
+  const model = r.elastic ?? (tet ? setup : undefined)
   const { frame, grid: g, inputs: s } = r
   const a = frame.stats
   if (!a.settled || !frame.history) throw Error('Unsettled')
@@ -231,7 +233,8 @@ export async function wallFile(r: Run, tet?: File) {
       angle: s.angle,
       sideslip: s.sideslip,
       steps: 1,
-      youngGpa: r.elastic?.young ?? 70,
+      ...model?.structure,
+      youngGpa: model?.young ?? 70,
       pressurePa: pressure.dynamicPa,
       pressureGrid: tet ? 'tet4' : 'hex8',
     }),

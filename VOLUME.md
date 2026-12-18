@@ -8,7 +8,8 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 | --- | --- | --- |
 | [この設計で全機の連成を試す](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&grid=32&lang=ja) | 設計・STL、最長辺の分割数、遠方境界 | 流体と構造の自動格子、形状差、荷重、変形 |
 | [圧縮性CFDを自分で解く](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=euler&body=body&lang=ja) | マッハ数、迎角、横滑り角、主流静圧、解法 | 全機の壁面圧力、断面、残差、保存則 |
-| [変形した全機で再計算](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=euler&body=fin&lang=ja) | CFDの収束後にヤング率、緩和係数 | 流体格子を更新した双方向連成、最大差と応力 |
+| [搭載位置と連成後の変位を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=equilibrium&run=fin85p-pair) | 固定・自由、総質量に占める搭載物の配分 | 6条件の左右の翼端変位、15条件のCFDとFEMの反復履歴 |
+| [変形した全機で再計算](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=euler&body=fin&lang=ja) | CFDの収束後に材料、外板、支持、搭載質量、緩和係数 | 流体格子を更新した双方向連成、最大差と応力 |
 | [荷重を受けた全体の変形](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume&case=box) | 支持位置・幅、荷重倍数、左右差、材料 | 変位、ミーゼス応力、反力、最小J、残差 |
 | [有限ひずみの降伏と除荷](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume&case=finite&plot=plastic) | 弾性・塑性の乗算分解、降伏応力、硬化係数、段数 | 大変形、残留変位、相当塑性ひずみ、体積比 |
 | [微小ひずみの降伏と除荷](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume&case=plastic) | J2、降伏応力、硬化係数、負荷段数 | 相当塑性ひずみ、残留変位、散逸 |
@@ -71,7 +72,7 @@ Path("skin.vtk").write_bytes(r.vtk("skin"))
 ## 構造モデルと熱伝導
 
 - 外形の各面と立方体の交差を調べ、外側から到達できない部分を埋めて中実とみなします。薄い翼やローターは1セル以上の厚さになります。隙間が埋まる場合もあります。解析用の内部構造や部品間接触はありません。プロペラは省略または停止状態です。
-- 固定部は指定した前後位置と幅に入る胴体中央付近の節点群です。3方向の変位を拘束します。上面の分布荷重は合計 `質量 × 9.80665 × 荷重倍数` Nになるよう正規化します。翼のみの指定や左右差を試せます。釣り合いは固定部の反力で取ります。飛行中の慣性緩和やトリムは解きません。
+- 固定部は指定した前後位置と幅に入る胴体中央付近の節点群です。3方向の変位を拘束します。上面の分布荷重は合計 `質量 × 9.80665 × 荷重倍数` Nになるよう正規化します。翼のみの指定や左右差を試せます。中央固定では支持部の反力で釣り合いを取ります。機体を拘束せずに外力と慣性力を釣り合わせる場合は、[慣性リリーフ](examples/volume/relief/)を選びます。いずれも飛行トリムは解きません。
 - 通常は8節点六面体（HEX8、2×2×2点積分）、外部圧力では境界が一致した4節点四面体（TET4、要素内一定ひずみ）も使えます。剛性方程式は疎行列を並べ替えてLDLᵀ分解で解きます。
 - 有限変形では圧縮性Neo-Hookean材料を用います。変形勾配をF、J = det F、I₁ = tr(FᵀF)、Lamé定数をμとλとして、単位基準体積あたりのエネルギーは `W = μ(I₁ − 3)/2 − μ ln J + λ(ln J)²/2` です。整合接線を使ったNewton法に荷重増分と直線探索を組み合わせ、非正のJや未収束を検出します。
 - `law=linear` と `law=j2` は微小ひずみの弾性と弾塑性です。大回転は扱えません。`law=finiteJ2` では変形勾配の乗算分解、対数弾性ひずみ、Kirchhoff応力のリターンマッピングと指数写像を用います。両J2モデルでは等方線形硬化を仮定し、平衡に達した荷重段階で積分点履歴を更新します。破断・損傷は含みません。
@@ -88,11 +89,21 @@ Path("skin.vtk").write_bytes(r.vtk("skin"))
 |---|---|---|
 | マッハ数、迎角、横滑り角を指定して再計算 | [Euler 3Dの7条件・3解法](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=euler) | 定常、非粘性、推力なし。抗力は格子と壁の離散化に依存 |
 | 形状変更後すぐに低速の粘性流れを試す | 下記の格子ボルツマン法 | 低Re数の比較実験。主流のマッハ数を指定する機能はなし |
-| 高Re数の圧力と壁面摩擦を確認 | [主翼・胴体のRANS](examples/volume/rans/) | 流れは外部SU2。機体は左右対称で尾翼なし |
+| 高Re数の圧力と壁面摩擦を確認 | [主翼・胴体のRANS](examples/volume/rans/) | 流れは外部SU2。主翼と胴体のみ。全幅の横滑り条件はPythonで指定 |
 
 Euler 3Dは3次元の四面体格子に対してWebAssemblyで計算します。鏡映壁では離散的な反力と構造に渡す力を一致させます。速度投影法では両者の差 `ΔC` も示します。収束後の圧力を固定した一方向の計算と、流体格子を動かして圧力を更新する双方向の静的連成を区別します。結果を格子間で比較してください。フラッタ・失速・実機の燃費・安全性の評価はできません。
 
 垂直尾翼付き機体のマッハ0.85、迎角2.5°の例は流体343,828四面体、構造98,065四面体です。一次精度の鏡映壁での変位は175.68 mmから160.19 mmへ変わりました。後述のSU2の高次再構成と値が異なります。[計算条件・比較表・再現手順](examples/volume/euler/)と[21計算・SU2照合・4連成の場データ](https://github.com/muratataturo/IAEA/releases/download/v1.4.0/euler-fields-1.4.0.zip)で確認できます。
+
+#### 自由支持で搭載質量と空気力を釣り合わせる
+
+[搭載位置と変形を変えて流れを解き直す](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=equilibrium&run=fin85p-pair) · [AircraftPlotで箱翼機を試す](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=equilibrium&run=auto-box)
+
+同じ格子で初期の流れと連成後を比較できます。**流れを計算** の後に、中央固定か慣性リリーフを選び、必要に応じて外板、総質量と搭載位置を設定します。**双方向連成を実行** で表面圧力を更新し、収束後は **連成後の変形と応力を見る** で断面や節点力を調べられます。
+
+外板が正の厚さを持つときは基準形状で膜の質量とひずみエネルギーを評価します。圧力の面積ベクトルは各段階の流体格子から算出します。慣性リリーフでは、加速度と慣性荷重を現在の構造変位に合わせて更新します。飛行速度、迎角と横滑り角は指定値のままで、トリムは解きません。載荷・除荷を伴う塑性解析は圧力を固定した別の計算として実行してください。
+
+[15条件の手順と出力](examples/volume/equilibrium/)には、自動格子の6設計、揚力胴体、全翼機、CRM、垂直尾翼付き機体の搭載条件が含まれます。Pythonでは `iaea.creative.volume.equilibrium` と外部SU2用の `iaea.creative.volume.coupling` に `--set support=inertia --set inertiaKg=6000 --set skinThicknessMm=0.4` のように構造条件を渡せます。EG3ファイルは質量を保持しません。総質量を指定しないと、既知の設計質量、または体積と指定密度に基づく質量を使います。
 
 #### 編集した設計・手元のSTLをブラウザで解く
 
@@ -341,6 +352,8 @@ python -m scripts.verify_volume --refine refinement.csv --sphere sphere.csv
 - ソースからバイナリを照合する場合は `python -m pip install ziglang==0.14.1` と `python -m scripts.build_volume --check` を実行します。ブラウザ版の比較試験は `web` で `npm run build` 後に `npm test -- volume.spec.ts` です。
 
 ## English guide
+
+[Compare 15 moving-wall cases](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=equilibrium) including symmetric and asymmetric payloads. [Reproduce and validate the results](examples/volume/equilibrium/README.md#english). Each update solves pressure on the moved wall and recomputes the finite deformation from the reference solid. Inertia relief balances forces and moments in an accelerating frame at zero spin. No trajectory, trim, flutter or failure model is implied.
 
 [Inspect six finite-strain load histories](examples/volume/cycle/) on a separate transport with tails and nacelles. Select an accepted load step and cut through the internal solid by element. Python supports `--series DIR` for a complete ParaView series, `--sections span.csv` for a TET4 model, and `--cut y=14.5 --vtk result` for reference-plane CSV and VTK output on both TET4 and regular HEX8 grids. A smaller work gap with more increments is a discretization check. It provides no evidence of real aircraft performance or structural limits.
 

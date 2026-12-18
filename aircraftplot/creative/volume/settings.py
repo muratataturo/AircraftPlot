@@ -173,6 +173,45 @@ def settings(values=None, engineering=None):
     return data
 
 
+# Mechanical choices passed through to the reference solid at every
+# partitioned Euler/TET4 update. Pressure, material law and grid stay fixed.
+ELASTIC_OPTIONS = (
+    "mountPct",
+    "clampPct",
+    "poisson",
+    "steps",
+    "tolerance",
+    "skinThicknessMm",
+    "skinYoungGpa",
+    "skinPoisson",
+    "skinDensity",
+    "support",
+    "inertiaKg",
+    "solidDensity",
+    "payloadKg",
+    "payloadLayout",
+    "payloadXPct",
+    "payloadYPct",
+    "payloadZPct",
+    "payloadRadiusPct",
+)
+
+
+def elastic_options(changes):
+    if changes is None:
+        return {}
+    if not isinstance(changes, dict) or not set(changes).issubset(ELASTIC_OPTIONS):
+        raise ValueError("Unknown coupled solid input")
+    values = settings(changes)
+    if (
+        values["support"] == "inertia"
+        and values["inertiaKg"] > 0
+        and values["inertiaKg"] <= values["payloadKg"]
+    ):
+        raise ValueError("Payload must be smaller than the specified gross mass")
+    return {key: values[key] for key in ELASTIC_OPTIONS if key in changes}
+
+
 def validate_volume(value):
     if (
         not isinstance(value, dict)

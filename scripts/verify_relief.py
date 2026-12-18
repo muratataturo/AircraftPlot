@@ -25,6 +25,25 @@ def material(young, nu):
     return young * 1e9 / (2 + 2 * nu), young * 1e9 * nu / ((1 + nu) * (1 - 2 * nu))
 
 
+def strain_energy(stretches, mu, lam):
+    """Use principal stretches to avoid loss of precision near the identity.
+
+    Each contribution is lambda^2-1-log(lambda^2).  For small strains integrate
+    x/(1+x) in a convergent series, with x = lambda^2-1. No subtraction of
+    order-one invariants is needed even for very small strains.
+    """
+    v = np.asarray(stretches, dtype=float)
+    if not np.all(np.isfinite(v)) or np.any(v <= 0):
+        raise ValueError("Nonpositive principal stretch")
+    x = (v - 1) * (v + 1)
+    logj = np.log(v).sum(axis=1)
+    small = abs(x) < 1e-3
+    term = x - 2 * np.log(v)
+    z = x[small]
+    term[small] = z * z * (0.5 + z * (-1 / 3 + z * (0.25 + z * (-0.2 + z / 6))))
+    return 0.5 * (mu * term.sum(axis=1) + lam * logj**2)
+
+
 def body(x, u, ids, stress, s):
     edges = x[ids[:, 1:]] - x[ids[:, :1]]
     vol = np.linalg.det(edges) / 6
@@ -41,11 +60,7 @@ def body(x, u, ids, stress, s):
     P = tau @ np.linalg.inv(F).transpose(0, 2, 1)
     inner = np.zeros_like(x)
     np.add.at(inner, ids, (grad @ P.transpose(0, 2, 1)) * vol[:, None, None])
-    energy = (
-        0.5
-        * vol
-        @ (shear * (np.trace(B, axis1=1, axis2=2) - 3 - 2 * np.log(J)) + lam * np.log(J) ** 2)
-    )
+    energy = vol @ strain_energy(np.linalg.svd(F, compute_uv=False), shear, lam)
     return inner, vol, float(energy), err
 
 
@@ -82,11 +97,19 @@ def membrane(x, u, skin, s, inner):
     deriv = ((mu * inv + pressure[:, None, None] * np.linalg.inv(b)) @ e) * w[:, None, None]
     np.add.at(inner, face[:, 1:], deriv)
     np.add.at(inner, face[:, 0], -deriv.sum(axis=1))
-    trace = np.trace(inv @ b, axis1=1, axis2=2)
-    energy = 0.5 * w @ (mu * (trace + h * h - 3 - 2 * logj) + lam * logj * logj)
+    stretches = np.linalg.svd(np.linalg.solve(np.linalg.cholesky(c), e), compute_uv=False)
+    energy = w @ strain_energy(np.column_stack((stretches, h)), mu, lam)
     pressure = skin.point_data["external_Cp"].ravel() * s["pressurePa"]
     np.testing.assert_allclose(skin.point_data["gauge_pressure_Pa"].ravel(), pressure)
-    normal = np.cross(e0[:, 0], e0[:, 1]) / 6
+    # A moving flow mesh changes the area used to transfer pressure. The
+    # reference areas still set membrane mass and strain. Only the former
+    # includes the small fluid-to-STL coordinate correction.
+    wall = skin.point_data.get("CFD_wall_displacement_m")
+    edges = e0
+    if wall is not None:
+        xyz = (skin.points + wall)[skin.cells_dict["triangle"]]
+        edges = xyz[:, 1:] - xyz[:, :1]
+    normal = np.cross(edges[:, 0], edges[:, 1]) / 6
     external = np.zeros_like(x)
     np.add.at(external, face, -pressure.reshape(-1, 3, 1) * normal[:, None, :])
     return face, w * s["skinDensity"], external, float(energy)
@@ -94,6 +117,8 @@ def membrane(x, u, skin, s, inner):
 
 def mass_frame(pd, x, u, tets, vol, face, membrane_mass, external, s):
     nominal = s["inertiaKg"]
+    if not nominal:
+        nominal = s["solidDensity"] * vol.sum() + membrane_mass.sum() + s["payloadKg"]
     available = nominal - membrane_mass.sum() - s["payloadKg"]
     core = np.bincount(tets.ravel(), np.repeat(vol / 4, 4))
     core *= available / core.sum()
@@ -102,7 +127,7 @@ def mass_frame(pd, x, u, tets, vol, face, membrane_mass, external, s):
     z = np.array([s["payloadXPct"], (s["payloadYPct"] + 100) / 2, s["payloadZPct"]]) / 100
     rad = s["payloadRadiusPct"] * 0.01 * b.max()
     count = 2 if s["payloadLayout"] == "pair" else 1
-    for i in range(count):
+    for i in range(count if s["payloadKg"] else 0):
         if i:
             z[1] = 1 - z[1]
         weight = (
@@ -110,6 +135,8 @@ def mass_frame(pd, x, u, tets, vol, face, membrane_mass, external, s):
             * np.maximum(0, 1 - (np.linalg.norm(x - (x.min(axis=0) + b * z), axis=1) / rad) ** 2)
             ** 2
         )
+        if np.count_nonzero(weight) < 4:
+            raise ValueError("Empty or undersampled payload region")
         payload += s["payloadKg"] * weight / (count * weight.sum())
     m = (
         core

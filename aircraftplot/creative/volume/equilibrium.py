@@ -17,6 +17,7 @@ import numpy as np
 
 from . import Surface, euler, solve, su2
 from .aeroelastic import LIMITS, Mesh, metrics
+from .settings import CHOICES, DEFAULTS, ELASTIC_OPTIONS, elastic_options
 
 
 def _audit(mesh, solution, solid, previous, relaxation):
@@ -63,10 +64,39 @@ def _audit(mesh, solution, solid, previous, relaxation):
         minJ=solid.stats["minJ"],
         gridSHA256=solution.inputs["gridSHA256"],
     )
+    stats = solid.stats
+    if solid.inputs["support"] == "inertia":
+        if stats["fixedNodes"] or max(stats["frameShiftM"], stats["frameTwistRad"]) > 1e-8:
+            raise ValueError("Unbalanced free-body reference frame")
+        row.update(
+            {
+                key: stats[key]
+                for key in (
+                    "inertialMassKg",
+                    "coreMassKg",
+                    "payloadKg",
+                    "cgX",
+                    "cgY",
+                    "cgZ",
+                    "accelX",
+                    "accelY",
+                    "accelZ",
+                    "alphaX",
+                    "alphaY",
+                    "alphaZ",
+                    "frameShiftM",
+                    "frameTwistRad",
+                    "balanceN",
+                    "balanceNm",
+                )
+            }
+        )
+    if solid.inputs["skinThicknessMm"]:
+        row.update(skinMisesMPa=stats["skinMisesMPa"], skinMassKg=stats["skinMassKg"])
     return applied + relaxation * (estimate - applied), row, {"fluid": forces}
 
 
-def _step(base, grid, tetra, young_gpa, flow):
+def _step(base, grid, tetra, young_gpa, flow, structure):
     solution = euler.solve(grid, **flow)
     p = solution.pressure()
     body = Surface.load(
@@ -81,21 +111,36 @@ def _step(base, grid, tetra, young_gpa, flow):
         "steps": 1,
         "law": "neo",
         "youngGpa": young_gpa,
+        **structure,
     }
     solid = solve(body, settings, budget=384)
     return solution, solid
 
 
-def run(grid, tetra, *, output=None, young_gpa=70, relaxation=1, updates=10, progress=None, **flow):
+def run(
+    grid,
+    tetra,
+    *,
+    output=None,
+    young_gpa=70,
+    relaxation=1,
+    updates=10,
+    progress=None,
+    structure=None,
+    **flow,
+):
     """Return a coupling audit, retaining final fields only if all gates hold."""
     if (
-        not math.isfinite(young_gpa)
+        type(young_gpa) not in (int, float)
+        or type(relaxation) not in (int, float)
+        or not math.isfinite(young_gpa)
         or not 0.001 <= young_gpa <= 1000
         or not 0 < relaxation <= 1
         or type(updates) is not int
         or not 1 <= updates <= 10
     ):
         raise ValueError("Invalid material, relaxation or outer iteration limit")
+    structure = elastic_options(structure)
     base = euler.Grid.read(grid)
     mesh = Mesh(base.xyz, base.cells, base.faces, base.far)
     g = replace(base, reference_xyz=base.xyz)
@@ -106,7 +151,7 @@ def run(grid, tetra, *, output=None, young_gpa=70, relaxation=1, updates=10, pro
     if dest:
         dest.mkdir(parents=True, exist_ok=False)
     for i in range(updates + 1):
-        sol, solid = _step(base, g, tetra, young_gpa, flow)
+        sol, solid = _step(base, g, tetra, young_gpa, flow, structure)
         motion, info, previous = _audit(mesh, sol, solid, previous, relaxation)
         row = {"iteration": i, **info, **quality}
         rows.append(row)
@@ -118,9 +163,14 @@ def run(grid, tetra, *, output=None, young_gpa=70, relaxation=1, updates=10, pro
             "inputs": inputs,
             "limits": LIMITS,
             "youngGpa": young_gpa,
-            "poisson": 0.3,
-            "mountPct": 42,
-            "clampPct": 12,
+            "poisson": solid.inputs["poisson"],
+            "support": solid.inputs["support"],
+            **(
+                {k: solid.inputs[k] for k in ("mountPct", "clampPct")}
+                if solid.inputs["support"] == "clamp"
+                else {}
+            ),
+            "structure": {k: solid.inputs[k] for k in ELASTIC_OPTIONS},
             "relaxation": relaxation,
             "settled": row["settled"],
             "steps": rows,
@@ -134,7 +184,11 @@ def run(grid, tetra, *, output=None, young_gpa=70, relaxation=1, updates=10, pro
         if row["settled"] or i == updates:
             if dest and row["settled"]:
                 out = dest / "final"
-                sol.write(out, tetra=tetra, young_gpa=young_gpa)
+                sol.write(out, tetra=tetra, young_gpa=young_gpa, structure=structure)
+                su2.dump(out / "settings.json", solid.inputs)
+                su2.dump(out / "stats.json", solid.stats)
+                if "SkinMises" in solid.fields:
+                    (out / "skin.vtk").write_bytes(solid.vtk("skin"))
                 (out / "solid.vtk").write_bytes(solid.vtk("solid"))
                 # Preserve exact float64 CFD coordinates alongside float32 VTK.
                 np.save(out / "xyz.npy", g.xyz, allow_pickle=False)
@@ -160,7 +214,25 @@ def main():
     parser.add_argument("--young-gpa", type=float, default=70)
     parser.add_argument("--relaxation", type=float, default=1)
     parser.add_argument("--updates", type=int, default=10)
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="FIELD=VALUE",
+        help="Mechanical inputs include " + ", ".join(ELASTIC_OPTIONS),
+    )
     a = parser.parse_args()
+    from ..engineering.__main__ import override
+
+    patch = {k: DEFAULTS[k] for k in ELASTIC_OPTIONS}
+    edits = vars(a).pop("set")
+    try:
+        override(edits, patch, {k: CHOICES[k] for k in ELASTIC_OPTIONS if k in CHOICES})
+        a.structure = elastic_options(
+            {x.split("=", 1)[0]: patch[x.split("=", 1)[0]] for x in edits}
+        )
+    except (ValueError, TypeError) as exc:
+        parser.error(str(exc))
     result = run(
         **vars(a), progress=lambda row: print(json.dumps(row, allow_nan=False), flush=True)
     )

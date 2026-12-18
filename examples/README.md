@@ -4,6 +4,10 @@
 
 [工学解析の手順](https://github.com/muratataturo/IAEA/tree/master/examples/engineering) · [熱・熱応力・構造・弾塑性・電池の実験用ZIP](https://muratataturo.github.io/IAEA/examples/engineering/engineering-examples.zip) · [4案の構造を比較](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=engineering&module=structure&compare=table6)
 
+[搭載位置と変形を変えて流れを解き直す](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=equilibrium&run=fin85p-pair) · [AircraftPlotで箱翼機を試す](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=equilibrium&run=auto-box)
+
+同じ格子で初期の流れと連成後を比較できます。**流れを計算** の後に、中央固定か慣性リリーフを選び、必要に応じて外板、総質量と搭載位置を設定します。**双方向連成を実行** で表面圧力を更新し、収束後は **連成後の変形と応力を見る** で断面や節点力を調べられます。 [15条件と独立検算](volume/equilibrium/)
+
 [慣性リリーフと搭載位置を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=relief) · [荷重と除荷で残る変形](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=cycle) · [慣性リリーフの入力](volume/relief/) · [有限ひずみの入力](volume/cycle/)
 
 [この設計で全機CFD](volume/paired/)を選ぶと、例のスライダーで変えた形状をそのまま格子にできます。[分割数で変位と抗力がどう変わるか比較する](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=paired) · [18条件のCSV](volume/paired/comparison.csv)

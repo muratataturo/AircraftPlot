@@ -337,6 +337,7 @@ def advance(base, run, output, *, previous=None, relaxation=1.0, iterations=1100
     body = Surface.load(
         base / "loads.stl",
         area_m2=area,
+        mass_kg=record["geometry"].get("massKg", 0),
         expected=record["geometry"]["sha256"],
         pressure=p,
         tetra=base / "loads.tet",
@@ -362,10 +363,14 @@ def advance(base, run, output, *, previous=None, relaxation=1.0, iterations=1100
     u = displ[wall]
     estimate = np.asarray(fields["Disp"]).reshape(-1, 3)[solid]
     # Audit at the fluid coordinates. The kernel's internal balance test is
-    # performed independently on the undeformed structural nodes.
+    # performed independently on the structural state.
     result = np.r_[f.sum(0), np.cross(x[wall] - pole, f).sum(0) / length] / (q * area)
     if not np.allclose(coeff, result, rtol=0, atol=1e-10):
         raise ValueError("Wall force or moment transfer failed")
+    if r.inputs["support"] == "inertia" and (
+        r.stats["fixedNodes"] or max(r.stats["frameShiftM"], r.stats["frameTwistRad"]) > 1e-8
+    ):
+        raise ValueError("Unbalanced free-body reference frame")
     convergence = metrics(prev, u, estimate, last)
     audit = {
         "iteration": prev["iteration"] + 1 if prev else 0,
@@ -379,7 +384,33 @@ def advance(base, run, output, *, previous=None, relaxation=1.0, iterations=1100
         "transferError": float(abs(result - coeff).max()),
         "motionMaxMm": float(np.linalg.norm(u, axis=1).max() * 1e3),
         "solid": {
-            k: r.stats[k] for k in ("maxDispMm", "maxMisesMPa", "misesP99MPa", "relative", "minJ")
+            k: r.stats[k]
+            for k in (
+                "maxDispMm",
+                "maxMisesMPa",
+                "misesP99MPa",
+                "relative",
+                "minJ",
+                "fixedNodes",
+                "inertialMassKg",
+                "coreMassKg",
+                "payloadKg",
+                "cgX",
+                "cgY",
+                "cgZ",
+                "frameShiftM",
+                "frameTwistRad",
+                "skinMisesMPa",
+                "skinMassKg",
+                "balanceNm",
+                "balanceN",
+                "accelX",
+                "accelY",
+                "accelZ",
+                "alphaX",
+                "alphaY",
+                "alphaZ",
+            )
         },
         **quality,
         "referenceSHA256": origin,
@@ -400,6 +431,10 @@ def advance(base, run, output, *, previous=None, relaxation=1.0, iterations=1100
     for name in (MESH, CASE, "surface.csv", "history.csv", "flow.vtu"):
         if (run / name).is_file():
             copyfile(run / name, output / name)
+    if convergence["settled"]:
+        (output / "solid.vtk").write_bytes(r.vtk("solid"))
+        if "SkinMises" in r.fields:
+            (output / "skin.vtk").write_bytes(r.vtk("skin"))
     su2.dump(output / "loads.json", record)
     audit["recipeSHA256"] = digest(output / "loads.json")
     su2.dump(output / "iteration.json", audit)

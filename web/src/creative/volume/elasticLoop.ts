@@ -9,6 +9,7 @@ import {
 } from './euler'
 import type { EventData, Inputs, Result } from './inputs'
 import { localDefaults, type Surface } from './stl'
+import { validMechanics, type Mechanics } from './structure'
 import type { Motion, Quality } from './motion'
 
 export type Stage = {
@@ -27,6 +28,24 @@ export type Stage = {
   forceError: number
   minJ: number
   settled: boolean
+  skinMassKg?: number
+  skinMisesMPa?: number
+  inertialMassKg?: number
+  coreMassKg?: number
+  payloadKg?: number
+  cgX?: number
+  cgY?: number
+  cgZ?: number
+  accelX?: number
+  accelY?: number
+  accelZ?: number
+  alphaX?: number
+  alphaY?: number
+  alphaZ?: number
+  frameShiftM?: number
+  frameTwistRad?: number
+  balanceN?: number
+  balanceNm?: number
   gridSHA256: string
 } & Quality
 export type Phase = 'flow' | 'solid' | 'motion'
@@ -81,13 +100,13 @@ const coords = (grid: Grid) => new Float64Array(grid.raw, 96, grid.count * 3)
 // Each face references the original structural mesh, even when the fluid
 // mesh has moved. The STL rounds to float32. Include the offset in the
 // updated area vector so the loads use the CFD coordinates exactly.
-function moved(run: Run, base: Grid, young: number): Run {
+function moved(run: Run, base: Grid, young: number, structure: Mechanics): Run {
   const xyz = coords(run.grid)
   const ids = new Set(base.faces)
   const motion: number[] = []
   for (const i of ids)
     for (let k = 0; k < 3; k++) motion.push(xyz[3 * i + k] - base.points[3 * i + k])
-  return { ...run, elastic: { motion, young, reference: base.hash } }
+  return { ...run, elastic: { motion, young, reference: base.hash, structure } }
 }
 
 function audit(
@@ -199,6 +218,34 @@ function audit(
     ...quality,
     settled,
   }
+  const stats = solid.stats
+  if (solid.settings.support === 'inertia') {
+    if (stats.fixedNodes || Math.max(stats.frameShiftM, stats.frameTwistRad) > 1e-8)
+      throw Error('Free frame')
+    for (const name of [
+      'inertialMassKg',
+      'coreMassKg',
+      'payloadKg',
+      'cgX',
+      'cgY',
+      'cgZ',
+      'accelX',
+      'accelY',
+      'accelZ',
+      'alphaX',
+      'alphaY',
+      'alphaZ',
+      'frameShiftM',
+      'frameTwistRad',
+      'balanceN',
+      'balanceNm',
+    ] as const)
+      stage[name] = stats[name]
+  }
+  if (solid.settings.skinThicknessMm) {
+    stage.skinMisesMPa = stats.skinMisesMPa
+    stage.skinMassKg = stats.skinMassKg
+  }
   return { wall, stage }
 }
 
@@ -208,8 +255,10 @@ export async function couple(
   relax: number,
   signal: AbortSignal,
   report: Reporter,
+  structure: Mechanics,
 ) {
   if (
+    !validMechanics(structure) ||
     !first.frame.stats.settled ||
     !first.frame.history ||
     first.elastic ||
@@ -222,7 +271,7 @@ export async function couple(
   if (!stl || !tet) throw Error('Matching STL and TET required')
   let quality: Quality = { minFluidJ: 1, maxFluidJ: 1, harmonicResidual: 0, harmonicSteps: 0 }
   let previous: Stage | undefined
-  let r = moved(first, base, young)
+  let r = moved(first, base, young, structure)
   for (let index = 0; index <= 10; index++) {
     report({ phase: 'solid', index })
     const recipe = await wallFile(r, tet)
@@ -243,7 +292,14 @@ export async function couple(
       { surface: study, s: study.settings },
       (reply) => {
         const data = reply as EventData
-        if (data.kind === 'error') throw Error('Solid solve')
+        if (data.kind === 'error')
+          throw Error(
+            data.code === -17
+              ? 'Payload region'
+              : data.code === -18
+                ? 'Mass budget'
+                : 'Solid solve',
+          )
         if (data.kind === 'done') return data.result
       },
     )
@@ -282,7 +338,7 @@ export async function couple(
         report({ phase: 'flow', index: index + 1, run: { grid, frame, inputs: first.inputs } })
       },
     )
-    r = moved({ grid, frame, inputs: first.inputs }, base, young)
+    r = moved({ grid, frame, inputs: first.inputs }, base, young, structure)
   }
   throw Error('Outer limit')
 }

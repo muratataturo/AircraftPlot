@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { ArrowRight, Download } from 'lucide-react'
 import type { Locale, Translator } from '../common'
 import refs from '../generated/volume-comparisons.json'
@@ -118,6 +118,7 @@ export function CycleExample({ app, lang, t }: Props) {
             step="1"
             value={step}
             data-full-cycle-step
+            style={{ '--pct': 100 * ((step - 1) / (2 * n - 1)) + '%' } as CSSProperties}
             aria-label={t('全機の荷重段階', 'Airframe load step')}
             aria-valuetext={phase[Number(step > n)] + ' ' + step + ' / ' + 2 * n}
             onChange={(e) => inspect(e.target.valueAsNumber)}

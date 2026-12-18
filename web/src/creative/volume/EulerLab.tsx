@@ -20,7 +20,8 @@ import { href } from '../catalog'
 import type { LocalStudy } from './stl'
 import { GridReport } from './GridReport'
 import { pairedGrid, resolutions, scales, type MeshReport } from './paired'
-import type { Stats } from './inputs'
+import type { Stats, Inputs } from './inputs'
+import { mechanics, setupFromLink, shareSetup, type Setup } from './structure'
 import meta from '../../generated/euler.json'
 import {
   conditions,
@@ -141,12 +142,14 @@ function Convergence({ steps, t }: { steps: Stats[]; t: T }) {
 function Output({
   r,
   t,
+  setup,
   transfer,
   stale,
   busy,
 }: {
   r: Run
   t: T
+  setup?: Setup
   transfer: (files: File[]) => void
   stale: boolean
   busy: boolean
@@ -169,7 +172,7 @@ function Output({
     error(false)
     try {
       const { stl, tet } = await surfaceFiles(g)
-      const json = await wallFile(r, tet)
+      const json = await wallFile(r, tet, setup)
       if (!living.current) return
       if (save) download(json, 'loads.json')
       else if (stl) transfer(tet ? [stl, json, tet] : [stl, json])
@@ -340,7 +343,7 @@ function Output({
 type Props = {
   draft: Draft
   surface?: LocalStudy
-  direct?: { mach: number; angle: number; sideslip: number; young: number }
+  direct?: { mach: number; angle: number; sideslip: number; young: number; structure: Inputs }
   t: T
   lang: Locale
   close: () => void
@@ -382,6 +385,35 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
   const [s, set] = useState(start.s)
   const [busy, loading] = useState(false)
   const [outer, fsi] = useState<Outer>()
+  function initialSetup(source: Source) {
+    const entered = source === start.body ? direct : undefined
+    const mass =
+      source === 'design' ? draft.d.mass : source === 'surface' ? surface?.geometry.massKg : 0
+    const defaults = {
+      young: entered?.young ?? 70,
+      relaxation: 1,
+      structure: mechanics(entered?.structure, mass),
+    }
+    return source === start.body && !entered && source !== 'surface' && source !== 'local'
+      ? setupFromLink(defaults, new URLSearchParams(location.search))
+      : defaults
+  }
+  const [badSetup] = useState(() => {
+    if (direct || start.body === 'surface' || start.body === 'local') return false
+    const q = new URLSearchParams(location.search)
+    const test = { young: 70, relaxation: 1, structure: mechanics() }
+    return q.has('couple') && setupFromLink(test, q) === test
+  })
+  const [warnSetup, notify] = useState(badSetup)
+  const [setup, editSettings] = useState<Setup>(() => initialSetup(start.body))
+  function configure(next: Setup) {
+    notify(false)
+    editSettings(next)
+  }
+  function switchSource(source: Source) {
+    choose(source)
+    configure(initialSetup(source))
+  }
   const coupled = useRef<AbortController | null>(null)
   const [problem, fail] = useState(0)
   const [run, result] = useState<Run>()
@@ -433,7 +465,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
   useEffect(() => {
     shared(false)
     manual('')
-  }, [key, s, resolution, scale])
+  }, [key, s, resolution, scale, setup])
   function restore() {
     if (!outer) return
     result(outer.base)
@@ -451,7 +483,8 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
       draw(outer.base.frame.history ?? [])
     }
   }
-  async function loop(young: number, relaxation: number) {
+  async function loop() {
+    const { young, relaxation, structure } = setup
     if (!outer || worker.current || coupled.current || busy) return
     const controller = new AbortController()
     const { signal } = controller
@@ -460,7 +493,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
     fail(0)
     loading(true)
     result(base)
-    fsi({ base, young, relaxation, steps: [], index: 0, phase: 'solid' })
+    fsi({ base, ...setup, steps: [], index: 0, phase: 'solid' })
     try {
       const final = await couple(
         base,
@@ -481,6 +514,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
             )
           }
         },
+        structure,
       )
       if (signal.aborted) return
       result(final)
@@ -493,17 +527,23 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
         endCoupling()
         const msg = err instanceof Error ? err.message : ''
         fail(
-          msg === 'Force transfer' || msg.includes('interface')
-            ? 9
-            : msg === 'Solid solve'
-              ? 10
-              : msg === 'Invalid motion'
-                ? 11
-                : msg === 'Flow not settled'
-                  ? 12
-                  : msg === 'Outer limit'
-                    ? 13
-                    : 8,
+          msg === 'Payload region'
+            ? 18
+            : msg === 'Mass budget'
+              ? 19
+              : msg === 'Free frame'
+                ? 20
+                : msg === 'Force transfer' || msg.includes('interface')
+                  ? 9
+                  : msg === 'Solid solve'
+                    ? 10
+                    : msg === 'Invalid motion'
+                      ? 11
+                      : msg === 'Flow not settled'
+                        ? 12
+                        : msg === 'Outer limit'
+                          ? 13
+                          : 8,
         )
       }
     }
@@ -553,15 +593,15 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
             base: { grid, frame: f, inputs: s },
             steps: [],
             index: 0,
-            young: paired && direct ? direct.young : 70,
-            relaxation: 1,
+            ...setup,
           })
       }
     }
     w.postMessage({ raw: grid.raw, inputs: s })
   }
+  const parameters = shareSetup(setup)
   async function copy() {
-    if (key === 'local' || key === 'surface') return
+    if (key === 'local' || key === 'surface' || !parameters) return
     const url =
       key === 'design' ? new URL(href(draft, lang)) : new URL(location.pathname, location.origin)
     if (key !== 'design') {
@@ -571,6 +611,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
     url.searchParams.set('show', 'volume')
     url.searchParams.set('case', 'euler')
     url.searchParams.set('body', key)
+    url.searchParams.set('couple', parameters)
     if (key === 'design') {
       url.searchParams.set('grid', String(resolution))
       url.searchParams.set('domain', String(scale))
@@ -679,6 +720,18 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
       '格子の上限に達しました。分割数を減らしてください。',
       'Grid size limit reached. Choose a lower resolution.',
     ),
+    t(
+      '搭載位置に節点がありません。位置を機体に近づけるか、分布半径を広げてください。',
+      'No nodes in the payload region. Move it towards the airframe or increase its radius.',
+    ),
+    t(
+      '外板と搭載物の合計が総質量以上です。外板を薄くするか質量の配分を変更してください。',
+      'Skin and payload leave no mass for the core. Adjust the total or reduce their mass.',
+    ),
+    t(
+      '自由支持の座標系を確認できないため初期の流れに戻しました。',
+      'Free-body frame check failed. Restored the initial flow.',
+    ),
   ]
   return (
     <div className="vl-layout el-lab" data-euler-lab>
@@ -698,8 +751,9 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
             <button
               type="button"
               aria-label={t('条件を共有', 'Copy conditions')}
-              disabled={!valid}
+              disabled={!valid || !parameters}
               onClick={() => void copy()}
+              data-euler-share
             >
               {saved ? <Check /> : <Clipboard />}
               <span>{saved ? t('コピー済み', 'Copied') : t('条件を共有', 'Copy conditions')}</span>
@@ -724,7 +778,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
                   aria-pressed={key === k}
                   onClick={() => {
                     if (key !== k) {
-                      choose(k)
+                      switchSource(k)
                       pick(undefined)
                       set(concept())
                     } else if (!grid) reload((x) => x + 1)
@@ -800,7 +854,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
                   onClick={() => {
                     if (key !== k) {
                       pick(undefined)
-                      choose(k)
+                      switchSource(k)
                     } else if (!grid) reload((x) => x + 1)
                     set(conditions(k))
                   }}
@@ -820,7 +874,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? [])
                 if (files.length) {
-                  choose('local')
+                  switchSource('local')
                   pick(files)
                 }
                 e.target.value = ''
@@ -933,6 +987,15 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               {status} {run && ' · ' + run.frame.stats.iteration}
             </strong>
           </div>
+          {warnSetup && (
+            <div role="alert" className="el-bad" data-coupling-warning>
+              <TriangleAlert />
+              {t(
+                'リンクの構造条件が正しくないため、既定の中央固定と材料を読み込みました。計算前に条件を確認してください。',
+                'Invalid structural link. Loaded the default centre clamp and material. Review settings before solving.',
+              )}
+            </div>
+          )}
           {linkError && (
             <input
               aria-label={t('共有リンク', 'Share link')}
@@ -963,8 +1026,9 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               r={run}
               t={t}
               transfer={transfer}
+              setup={outer ? setup : undefined}
               busy={busy}
-              stale={!!stale}
+              stale={!!stale || (!!outer && !parameters)}
             />
           )}
           {outer && (
@@ -972,7 +1036,9 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               state={outer}
               t={t}
               stale={!!stale}
-              begin={(e, r) => void loop(e, r)}
+              setup={setup}
+              configure={configure}
+              begin={() => void loop()}
               reset={restore}
               stop={() => {
                 stop()

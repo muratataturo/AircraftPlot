@@ -471,6 +471,7 @@ function Gallery() {
     ['crm', t('機体表面の圧力', 'Surface pressure')],
     ['euler', t('全機CFDを解く', 'Run CFD')],
     ['paired', t('自動格子の比較', 'Mesh sensitivity')],
+    ['equilibrium', t('搭載物と双方向連成', 'Coupled loads')],
     ['elastic', t('静的空力弾性', 'Static aeroelasticity')],
     ['wingbox', t('翼箱の内部', 'Wingbox')],
     ['material', t('降伏と除荷', 'Yielding')],
@@ -510,7 +511,7 @@ function Gallery() {
   url.searchParams.set('lang', lang)
   url.hash = example.id + (value === start.d[field] ? '' : '?' + field + '=' + value)
   const activeURL = url.href
-  for (const key of ['study', 'load', 'law', 'field']) url.searchParams.delete(key)
+  for (const key of ['study', 'load', 'law', 'field', 'run']) url.searchParams.delete(key)
   const address = url.href
   const target = study ? activeURL : address
   useEffect(() => {

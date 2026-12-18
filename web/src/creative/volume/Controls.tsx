@@ -17,7 +17,7 @@ import {
   type Inputs,
 } from './inputs'
 
-const labels: Record<Field, [string, string, string, number | 'any']> = {
+export const labels: Record<Field, [string, string, string, number | 'any']> = {
   resolution: ['最長辺の分割数', 'Cells on longest axis', '', 1],
   margin: ['外側の余白 / 最長辺', 'Margin / extent', '', 0.025],
   angle: ['迎角', 'Angle of attack', '°', 0.5],

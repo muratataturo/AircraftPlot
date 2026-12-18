@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
+import coupled from '../src/generated/equilibrium.json' with { type: 'json' }
 import matrix from '../src/generated/relief.json' with { type: 'json' }
 
 async function file(page: Page, selector: string) {
@@ -144,3 +145,140 @@ test('inertia relief catches an inadmissible mass budget and an empty region', a
   expect(a.inertialMassKg).toBeCloseTo(1000, 8)
   expect(a.fixedNodes).toBe(0)
 })
+
+test('coupled example keeps matched flow, skin and payload inputs on a phone', async ({
+  page,
+}, info) => {
+  test.setTimeout(160000)
+  await page.goto('./examples/?study=equilibrium&lang=ja&run=fin85p-pair')
+  const card = page.locator('[data-research=equilibrium]')
+  await expect(card).toBeInViewport()
+  const shot = async (s: string) => {
+    if (process.env.SAVE_PANELS === '1')
+      await card.screenshot({ path: info.outputPath(s + '.png') })
+  }
+  await shot('coupled')
+  await page.setViewportSize({ width: 320, height: 740 })
+  await expect(card.locator('[data-equilibrium-case]')).toHaveValue('fin85p-pair')
+  await expect(card.locator('[data-equilibrium-endpoints]')).toContainText('142.800 mm')
+  await card.locator('[data-equilibrium-step]').press('Home')
+  await expect(card.locator('[data-equilibrium-value]')).toContainText('155.292 mm')
+  await card.locator('[data-equilibrium-metric]').selectOption('cl')
+  await expect(card.locator('[data-equilibrium-value]')).toContainText('0.327841')
+  await card.locator('[data-equilibrium-step]').press('End')
+  await expect(card.locator('[data-equilibrium-value]')).toContainText('0.319711')
+  const compare = card.locator('[data-equilibrium-comparison]')
+  await expect(compare.locator('tbody tr')).toHaveCount(6)
+  await compare.locator('[data-equilibrium-compare=fin85p-left]').click()
+  await expect(card.locator('[data-equilibrium-case]')).toHaveValue('fin85p-left')
+  await expect(compare.locator('tr[data-selected=true]')).toContainText('138.89')
+  await expect(card.locator('[data-equilibrium-record]')).toContainText('127.269 / 131.791 mm')
+  await expect(compare.locator('tr').filter({ hasText: '右側に10 t' })).toContainText('152.84')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  if (process.env.SAVE_PANELS === '1')
+    await compare.screenshot({ path: info.outputPath('tips.png') })
+  await scan(page)
+  for (const r of coupled) {
+    await card.locator('[data-equilibrium-case]').selectOption(r.case)
+    const url = new URL(
+      (await card.locator('[data-equilibrium-run]').getAttribute('href'))!,
+      page.url(),
+    )
+    expect(url.searchParams.get('body')).toBe(r.body)
+    expect(url.searchParams.get('creative')).toBe(r.creative)
+    expect(JSON.parse(url.searchParams.get('couple')!)).toEqual(r.structure)
+    expect(Number(url.searchParams.get('staticPa'))).toBe(r.flow.static_pa)
+    await expect(card.locator('[data-equilibrium-value]')).toContainText(
+      r.history.at(-1)!.cl.toFixed(6),
+    )
+  }
+  await card.locator('[data-equilibrium-preset=auto-box]').click()
+  await card.locator('[data-equilibrium-metric]').selectOption('gapMm')
+  await expect(compare).toHaveCount(0)
+  await shot('coupled-320')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await scan(page)
+  await card.locator('[data-equilibrium-permalink]').click()
+  await expect(card.locator('[data-equilibrium-case]')).toHaveValue('auto-box')
+  await card.locator('[data-equilibrium-run]').click()
+  await expect(page.locator('[data-euler-grid=design]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-euler-run]')).toBeEnabled({ timeout: 60000 })
+})
+test('mass editable on auto grid and density selection survives a copied link', async ({
+  page,
+}, info) => {
+  test.setTimeout(270000)
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }),
+  )
+  await page.goto('./examples/?study=equilibrium&lang=en&run=auto-box')
+  await page.locator('[data-equilibrium-run]').click()
+  const run = page.locator('[data-euler-run]')
+  await run.click({ timeout: 60000 })
+  const start = page.locator('[data-outer-run]')
+  await expect(start).toBeEnabled({ timeout: 110000 })
+  const input = page.locator('[data-couple-field=inertiaKg]')
+  await expect(input).toHaveValue('25620')
+  await expect(page.locator('[data-couple-field=payloadKg]')).toHaveValue('1281')
+  await expect(page.locator('[data-couple-layout]')).toHaveValue('pair')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await input.fill('0')
+  await page.locator('[data-couple-field=solidDensity]').fill('812')
+  await page.locator('[data-euler-share]').click()
+  const url = new URL(await page.getByRole('textbox', { name: 'Share link' }).inputValue())
+  expect(JSON.parse(url.searchParams.get('couple')!)).toMatchObject({
+    inertiaKg: 0,
+    solidDensity: 812,
+    payloadKg: 1281,
+  })
+  await input.fill('25620')
+  if (process.env.SAVE_PANELS === '1')
+    await page.locator('[data-outer=idle]').screenshot({ path: info.outputPath('setup-375.png') })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await start.click()
+  await expect(page.locator('[data-outer=settled],.el-bad').first()).toBeVisible({
+    timeout: 145000,
+  })
+  await expect(page.locator('.el-bad')).toHaveCount(0)
+  const data = JSON.parse((await file(page, '[data-outer-audit]')).toString())
+  expect(data.steps.at(-1).maxDispMm).toBeCloseTo(1.5283515214, 5)
+  await page.goto('./' + url.search)
+  await run.click({ timeout: 60000 })
+  await expect(input).toHaveValue('0', { timeout: 110000 })
+  await expect(page.locator('[data-couple-field=solidDensity]')).toHaveValue('812')
+})
+
+if (process.env.CHECK_EQUILIBRIUM === '1')
+  test('WBNPTV and redistributed mass settle on a deformed wall', async ({ page }, info) => {
+    test.setTimeout(1800000)
+    await page.goto('./examples/?study=equilibrium&lang=ja&run=fin85p-pair')
+    await page.locator('[data-equilibrium-run]').click()
+    await page.locator('[data-euler-run]').click({ timeout: 90000 })
+    await page.locator('[data-outer-run]').click({ timeout: 360000 })
+    await expect(page.locator('[data-outer=settled],.el-bad').first()).toBeVisible({
+      timeout: 1350000,
+    })
+    await expect(page.locator('.el-bad')).toHaveCount(0)
+    const data = JSON.parse((await file(page, '[data-outer-audit]')).toString())
+    const row = coupled.find((r) => r.case === 'fin85p-pair')!
+    expect(data.structure).toMatchObject(row.structure)
+    expect(data.steps).toHaveLength(row.history.length)
+    for (const [i, v] of row.history.entries()) {
+      const got = data.steps[i]
+      expect(got.maxDispMm).toBeCloseTo(v.maxDispMm, 4)
+      expect(got.cl).toBeCloseTo(v.cl, 6)
+      expect(got.balanceN).toBeLessThan(1e-4)
+      expect(got.forceError).toBeLessThan(1e-9)
+    }
+    await page
+      .locator('[data-outer=settled]')
+      .screenshot({ path: info.outputPath('fin-coupled.png') })
+    await page.locator('[data-euler-transfer]').click()
+    await expect(page.locator('[data-volume-ready],[data-volume-error]')).toBeVisible({
+      timeout: 290000,
+    })
+    await expect(page.locator('[data-volume-error]')).toHaveCount(0)
+    const stats = JSON.parse((await file(page, '[data-volume-json]')).toString()).volumeResult.stats
+    expect(stats.fixedNodes).toBe(0)
+    expect(stats.maxDispMm).toBeCloseTo(row.history.at(-1)!.maxDispMm, 4)
+  })

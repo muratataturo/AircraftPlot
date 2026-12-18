@@ -194,10 +194,96 @@ def relief_data(folder, dist):
     (dist / "relief.json").write_bytes(encode(results))
 
 
+def equilibrium_data(folder, dist, expected=15):
+    """Only display paired sets with matching equilibria and independent checks."""
+    recipes = json.loads((folder / "recipes.json").read_bytes())
+
+    def rows(name):
+        with (folder / name).open(encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    traces = {key: [] for key in recipes}
+    for step in rows("steps.csv"):
+        history = traces[step["case"]]
+        if int(step["iteration"]) != len(history):
+            raise ValueError("Missing outer iteration")
+        history.append(
+            {
+                **{
+                    k: float(step[k])
+                    for k in (
+                        "iteration",
+                        "cl",
+                        "cd",
+                        "cmy",
+                        "maxDispMm",
+                        "maxMisesMPa",
+                        "skinMisesMPa",
+                        "gapMm",
+                        "relativeL2",
+                        "minFluidJ",
+                        "forceError",
+                    )
+                },
+                "settled": step["settled"] == "True",
+            }
+        )
+    checks = {v["case"]: v for v in rows("checks.csv")}
+    examples = []
+    for row in rows("comparison.csv"):
+        name = row["case"]
+        check = checks[name]
+        history = traces[name]
+        first, last = history[0], history[-1]
+        if (
+            not last["settled"]
+            or last["gapMm"] > 0.05
+            or last["relativeL2"] > 1e-4
+            or len(history) != int(row["updates"]) + 1
+            or any(s["settled"] for s in history[:-1])
+            or any(s["minFluidJ"] < 0.2 or s["forceError"] > 1e-9 for s in history)
+            or abs(first["maxDispMm"] - float(row["initialDispMm"])) > 1e-7
+            or abs(last["maxDispMm"] - float(row["maxDispMm"])) > 1e-7
+            or abs(last["gapMm"] - float(check["gapMm"])) > 1e-9
+            or float(check["forceRelL2"]) > 1.1e-6
+            or float(check["coefficientError"]) > 1e-9
+        ):
+            raise ValueError("Unverified aeroelastic result " + name)
+        examples.append(
+            {
+                "case": name,
+                **recipes[name],
+                "history": history,
+                "forceRelL2": float(check["forceRelL2"]),
+                "coefficientError": float(check["coefficientError"]),
+                **{
+                    k: float(row[k])
+                    for k in (
+                        "cells",
+                        "solidCells",
+                        "leftZmm",
+                        "rightZmm",
+                        "skinMassKg",
+                        "fixedNodes",
+                    )
+                },
+            }
+        )
+    if (
+        len(examples) != expected
+        or set(checks) != set(recipes)
+        or len(recipes) != expected
+        or {e["case"] for e in examples} != set(recipes)
+    ):
+        raise ValueError("Incomplete equilibrium study")
+    (dist / "equilibrium.json").write_bytes(encode(examples))
+
+
 def validation_data(root, dist):
     """Keep the sensitivity view and downloadable numerical tables in sync."""
     source = root / "examples/volume"
     relief_data(source / "relief", dist)
+    equilibrium_data(source / "equilibrium", dist)
 
     def read(name, columns):
         with (source / name).open(encoding="utf-8-sig", newline="") as stream:
@@ -728,6 +814,12 @@ def build_volume(lib, root, dist, public):
             file = root / "examples/volume/relief" / name
             shutil.copyfile(file, relief / name)
             add(z, "relief/" + name, file.read_bytes())
+        coupled = output / "equilibrium"
+        coupled.mkdir(exist_ok=True, parents=True)
+        for name in ("README.md", "comparison.csv", "checks.csv", "steps.csv", "recipes.json"):
+            file = root / "examples/volume/equilibrium" / name
+            shutil.copyfile(file, coupled / name)
+            add(z, "equilibrium/" + name, file.read_bytes())
         cycle = output / "cycle"
         cycle.mkdir(exist_ok=True, parents=True)
         for name in ("README.md", "comparison.csv", "steps.csv", "checks.csv"):

@@ -2,6 +2,8 @@
 
 [まず揚力胴体で試す](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=euler&body=body&lang=ja) · [垂直尾翼付き全機](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=euler&body=fin&lang=ja) · [解法を比べる](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=euler)
 
+[全機の搭載条件を変える](../equilibrium/)では、外板、慣性リリーフと荷重増分を組み合わせて15条件を再現できます。本文の4例は、中央固定、外板厚さゼロでの以前の比較です。
+
 1. 機体・マッハ数・迎角・横滑り角・主流静圧と解法を選び、**流れを計算**を押します。ブラウザ内で各節点の密度・運動量・全エネルギーを更新します。格子だけを読み込んで開始できます。
 2. 全機の圧力係数、マッハ数・圧力係数の切断面、残差と力の履歴を確認します。**全機FEMで変形を解く**は、流れを固定して荷重を構造に渡す操作です。
 3. **双方向連成を実行**は、有限変形で変わった壁面に合わせて流体格子を動かし、流れと構造を再計算します。軽い例でも複数回解きます。途中で停止できます。収束後、**連成後の変形と応力を見る**で最終荷重を再読込できます。
@@ -58,7 +60,7 @@ python -m iaea.creative.volume.equilibrium "$d/euler/crm.eg3" "$d/crm/loads.tet"
 python -m scripts.benchmark_euler comparison.csv --output final
 ```
 
-Use `--young-gpa` or `--relaxation` to vary the modulus or outer update fraction. In `eq-*/final/`, `xyz.npy` is the exact deformed fluid mesh coordinate array. Its byte layout is float64 with one xyz triple per node. The unchanged topology comes from the matching EG3. The VTK visualization uses float32 points. Unsettled outer iterations retain a trace without reusable final loads.
+See the [free-airframe study](../equilibrium/README.md#english) for distributed payloads, skin stiffness, free acceleration and the `--set` options. Use `--young-gpa` or `--relaxation` to vary the modulus or outer update fraction. In `eq-*/final/`, `xyz.npy` is the exact deformed fluid mesh coordinate array. Its byte layout is float64 with one xyz triple per node. The unchanged topology comes from the matching EG3. The VTK visualization uses float32 points. Unsettled outer iterations retain a trace without reusable final loads.
 
 ### Custom grids
 

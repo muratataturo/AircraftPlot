@@ -1,0 +1,304 @@
+{
+  "body-one": {
+    "body": "body",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.35,
+      "angle": 6,
+      "sideslip": 3,
+      "static_pa": 101325
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 0.4,
+      "inertiaKg": 6000,
+      "payloadKg": 100,
+      "payloadYPct": 25,
+      "payloadRadiusPct": 20,
+      "payloadLayout": "pair"
+    }
+  },
+  "fin85p-pair": {
+    "body": "fin",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.85,
+      "angle": 2.5,
+      "sideslip": 3,
+      "static_pa": 101325
+    },
+    "structure": {
+      "steps": 2,
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 233000,
+      "payloadRadiusPct": 8,
+      "payloadKg": 10000,
+      "payloadXPct": 52,
+      "payloadYPct": 48,
+      "payloadZPct": 26,
+      "payloadLayout": "pair"
+    }
+  },
+  "auto-box": {
+    "body": "design",
+    "creative": "box",
+    "grid": 32,
+    "flow": {
+      "mach": 0.35,
+      "static_pa": 101325,
+      "angle": 5,
+      "sideslip": 0
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 1.2,
+      "inertiaKg": 25620,
+      "payloadKg": 1281.0,
+      "payloadLayout": "pair",
+      "payloadXPct": 50,
+      "payloadYPct": 27,
+      "payloadRadiusPct": 25
+    }
+  },
+  "auto-bwb": {
+    "body": "design",
+    "creative": "bwb",
+    "grid": 32,
+    "flow": {
+      "mach": 0.35,
+      "static_pa": 101325,
+      "angle": 5,
+      "sideslip": 0
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 379783.484,
+      "payloadKg": 18989.1742,
+      "payloadLayout": "pair",
+      "payloadXPct": 50,
+      "payloadYPct": 27,
+      "payloadRadiusPct": 25
+    }
+  },
+  "auto-evlift": {
+    "body": "design",
+    "creative": "evlift",
+    "grid": 32,
+    "flow": {
+      "mach": 0.25,
+      "static_pa": 101325,
+      "angle": 5,
+      "sideslip": 0
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 0.5,
+      "inertiaKg": 3843,
+      "payloadKg": 192.15,
+      "payloadLayout": "pair",
+      "payloadXPct": 50,
+      "payloadYPct": 27,
+      "payloadRadiusPct": 25
+    }
+  },
+  "auto-solar": {
+    "body": "design",
+    "creative": "solar",
+    "grid": 32,
+    "flow": {
+      "mach": 0.2,
+      "static_pa": 10000,
+      "angle": 5,
+      "sideslip": 0
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 0.02,
+      "inertiaKg": 6.7,
+      "payloadKg": 0.335,
+      "payloadLayout": "pair",
+      "payloadXPct": 50,
+      "payloadYPct": 27,
+      "payloadRadiusPct": 25
+    }
+  },
+  "auto-freya": {
+    "body": "design",
+    "creative": "freya",
+    "grid": 32,
+    "flow": {
+      "mach": 0.25,
+      "static_pa": 101325,
+      "angle": 5,
+      "sideslip": 0
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 0.5,
+      "inertiaKg": 3600,
+      "payloadKg": 180.0,
+      "payloadLayout": "pair",
+      "payloadXPct": 50,
+      "payloadYPct": 27,
+      "payloadRadiusPct": 25
+    }
+  },
+  "auto-oa-a320": {
+    "body": "design",
+    "creative": "oa-a320",
+    "grid": 32,
+    "flow": {
+      "mach": 0.35,
+      "static_pa": 101325,
+      "angle": 5,
+      "sideslip": 0
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 1.5,
+      "inertiaKg": 66300.0,
+      "payloadKg": 3315.0,
+      "payloadLayout": "pair",
+      "payloadXPct": 50,
+      "payloadYPct": 27,
+      "payloadRadiusPct": 25
+    }
+  },
+  "bwb-pair": {
+    "body": "bwb",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.35,
+      "angle": 5,
+      "sideslip": 0,
+      "static_pa": 101325
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 379783.484,
+      "payloadKg": 12000,
+      "payloadYPct": 30,
+      "payloadRadiusPct": 25,
+      "payloadLayout": "pair"
+    }
+  },
+  "crm-pair": {
+    "body": "crm",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.85,
+      "angle": 2.5,
+      "sideslip": 0,
+      "static_pa": 101325
+    },
+    "structure": {
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 233000,
+      "payloadKg": 10000,
+      "payloadYPct": 38,
+      "payloadRadiusPct": 24,
+      "payloadLayout": "pair"
+    }
+  },
+  "fin85p-uniform": {
+    "body": "fin",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.85,
+      "angle": 2.5,
+      "sideslip": 3,
+      "static_pa": 101325
+    },
+    "structure": {
+      "steps": 2,
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 233000,
+      "payloadRadiusPct": 8
+    }
+  },
+  "fin85p-held": {
+    "body": "fin",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.85,
+      "angle": 2.5,
+      "sideslip": 3,
+      "static_pa": 101325
+    },
+    "structure": {
+      "steps": 2,
+      "support": "clamp",
+      "skinThicknessMm": 2,
+      "inertiaKg": 233000,
+      "payloadRadiusPct": 8
+    }
+  },
+  "fin85p-body": {
+    "body": "fin",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.85,
+      "angle": 2.5,
+      "sideslip": 3,
+      "static_pa": 101325
+    },
+    "structure": {
+      "steps": 2,
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 233000,
+      "payloadRadiusPct": 8,
+      "payloadKg": 10000,
+      "payloadXPct": 48,
+      "payloadYPct": 0,
+      "payloadZPct": 30
+    }
+  },
+  "fin85p-left": {
+    "body": "fin",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.85,
+      "angle": 2.5,
+      "sideslip": 3,
+      "static_pa": 101325
+    },
+    "structure": {
+      "steps": 2,
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 233000,
+      "payloadRadiusPct": 8,
+      "payloadKg": 10000,
+      "payloadXPct": 52,
+      "payloadYPct": -48,
+      "payloadZPct": 26
+    }
+  },
+  "fin85p-right": {
+    "body": "fin",
+    "creative": "bwb",
+    "flow": {
+      "mach": 0.85,
+      "angle": 2.5,
+      "sideslip": 3,
+      "static_pa": 101325
+    },
+    "structure": {
+      "steps": 2,
+      "support": "inertia",
+      "skinThicknessMm": 2,
+      "inertiaKg": 233000,
+      "payloadRadiusPct": 8,
+      "payloadKg": 10000,
+      "payloadXPct": 52,
+      "payloadYPct": 48,
+      "payloadZPct": 26
+    }
+  }
+}

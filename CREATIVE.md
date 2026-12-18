@@ -8,6 +8,10 @@
 
 ## 全機3D解析
 
+[搭載位置と変形を変えて流れを解き直す](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=equilibrium&run=fin85p-pair) · [AircraftPlotで箱翼機を試す](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=equilibrium&run=auto-box)
+
+同じ格子で初期の流れと連成後を比較できます。**流れを計算** の後に、中央固定か慣性リリーフを選び、必要に応じて外板、総質量と搭載位置を設定します。**双方向連成を実行** で表面圧力を更新し、収束後は **連成後の変形と応力を見る** で断面や節点力を調べられます。 [15条件と独立検算](examples/volume/equilibrium/)
+
 [慣性リリーフと搭載位置を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=relief) · [荷重と除荷で残る変形](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=cycle)
 
 圧力を受けた左右の翼を82断面で比較し、全機の変形を確認できます。有限ひずみの弾塑性解析では、負荷と除荷の途中の状態を切り替え、内部断面の要素ごとの応力や塑性ひずみを表示できます。[搭載質量と支持の条件](examples/volume/relief/) · [荷重履歴と検算](examples/volume/cycle/)

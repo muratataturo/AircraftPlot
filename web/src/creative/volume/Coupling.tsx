@@ -98,10 +98,10 @@ export function Coupling({ t, draft, s, local, auto }: Props) {
         <>
           <p>
             {t(
-              '迎角、横滑り角、ヤング率を引き継ぎます。',
-              'Uses the current incidence, sideslip and modulus.',
+              '迎角、横滑り角、弾性定数、支持と荷重の分割を引き継ぎます。',
+              'Keeps the incidence, sideslip, elastic constants, support and load steps.',
             )}{' '}
-            · ν = 0.30 · 101,325 Pa
+            · ν = {s.poisson} · 101,325 Pa
           </p>
           <button
             type="button"
@@ -129,8 +129,8 @@ export function Coupling({ t, draft, s, local, auto }: Props) {
           <p>
             {browser
               ? t(
-                  '格子は形状のみを保存します。ブラウザではヤング率を指定し、ν = 0.30、支持位置42%、固定幅12%を使います。',
-                  'The grids carry geometry only. Set the modulus in the browser. ν = 0.30, support position 42%, clamp width 12%.',
+                  '格子ファイルは形状のみです。流れの収束後、ブラウザで材料・外板・支持・質量配分を指定してください。',
+                  'The grids carry geometry only. After the flow settles, set the material, skin, support and mass distribution in the browser.',
                 )
               : t(
                   '迎角・横滑り・材料定数と支持条件を引き継ぎます。',

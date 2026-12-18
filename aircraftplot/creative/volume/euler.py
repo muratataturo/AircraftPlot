@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import SCHEMA, Surface, su2
 from .engine import BASE
+from .settings import elastic_options, validate_volume
 from .surface import DISPLACED_SCHEMA, EULER_FIELDS, EULER_METHODS, MODEL_SCHEMA, PRESSURE_SCHEMA
 
 HEADER = struct.Struct("<8s4I5d32s")
@@ -239,7 +240,7 @@ class Solution:
         array(self.data[2:5].T)
         return bytes(buf)
 
-    def write(self, directory, *, tetra=None, young_gpa=None):
+    def write(self, directory, *, tetra=None, young_gpa=None, structure=None):
         g = self.grid
         dest = Path(directory)
         if dest.exists():
@@ -258,13 +259,17 @@ class Solution:
                 "steps": 1,
                 "pressureGrid": "tet4" if tetra else "hex8",
             }
+            if structure is not None:
+                if not tetra:
+                    raise ValueError("Mechanical coupling needs a fitted TET4 mesh")
+                settings.update(elastic_options(structure))
             if young_gpa is not None:
                 settings.update(law="neo", youngGpa=young_gpa)
             record = {
                 "schema": MODEL_SCHEMA,
                 "geometry": body.metadata(),
                 "pressure": p,
-                "volume": {"schema": SCHEMA, "settings": settings},
+                "volume": validate_volume({"schema": SCHEMA, "settings": settings}),
             }
             if tetra:
                 record["tetraSha256"] = sha256(body.tetra).hexdigest()
