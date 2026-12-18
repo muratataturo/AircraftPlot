@@ -1,1 +1,90 @@
 # AircraftPlot
+
+[**3Dビューアを開く**](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
+
+機体の寸法や色を変えながら、3Dで形状を確認できます。ブラウザとPythonで同じCSVと機体モデルを使っています。
+
+[![AircraftPlotで通常機の翼幅・後退角・上反角を調整する画面](web/public/preview.jpg)](https://muratataturo.github.io/AircraftPlot/)
+
+## モデルを選ぶ
+
+| モデル | 編集できる形状 | 元データ |
+| --- | --- | --- |
+| [A320 コンセプト](https://muratataturo.github.io/AircraftPlot/?lang=ja&model=a320) | 胴体長、翼幅、後退角、上反角、翼根弦長 | [a320.csv](AircraftData/a320.csv) |
+| [分散ファン機の分解表示](https://muratataturo.github.io/AircraftPlot/?lang=ja&model=a320_dist&explode=1&dark=1) | 通常機と同じ5項目。分散ファンを個別表示 | [a320_dist.csv](AircraftData/a320_dist.csv) |
+| [6ロータードローン](https://muratataturo.github.io/AircraftPlot/?lang=ja&model=drone&paint=orange) | 胴体長、アーム延長、ローター半径、取付高の差 | [drone.csv](AircraftData/drone.csv) |
+
+- ドラッグで回転、ホイールまたはピンチで拡大縮小。Shift＋ドラッグ、右ドラッグ、または2本指で移動できます。
+- キーボードはビューアにフォーカスして矢印キーで回転、＋と−で拡大縮小、Homeで初期位置に戻ります。
+- ソリッド、ワイヤー、点群を切り替えられます。部品名を押すと表示・非表示が変わります。
+- 共有リンクは機体、寸法、色、視点、部品の表示状態を再現します。書き出しは端末上で行います。
+
+通常機と分散ファン機では [IAEA](https://muratataturo.github.io/IAEA/) に翼幅と台形近似の翼面積を渡して、定常水平飛行の必要推力を試算できます。翼面積は翼幅 ×（翼根弦長 ＋ 翼端弦長）÷ 2 です。推進系の形状や分散ファンの効果は計算に含まれません。
+
+## Export
+
+| Format | Browser | Python | Contents |
+| --- | --- | --- | --- |
+| GLB | ✓ | | Colored surface meshes grouped by component, Y up |
+| OBJ | ✓ | ✓ | Triangles with named groups, Z up |
+| CSV | ✓ | ✓ | Component, material, X, Y and Z vertex positions in metres |
+| PNG | ✓ | ✓ | Browser viewport or transparent CPU-rendered Python image |
+| SVG / PDF | | ✓ | Matplotlib figure |
+
+The browser exports visible components in their current positions, including exploded offsets. Use the assembled view for nominal positions. CSV includes repeated vertices at seams. The native axes are X aft from the nose, Y across the span and Z up.
+
+**These are illustrative concept surfaces.** The provided dimensions are examples and can differ from actual aircraft. Panels, windows, radii, winglets and nacelles are stylized. Open seams and intersections are possible. These meshes have no structural, aerodynamic or manufacturing validation.
+
+## Python 3.11+
+
+```sh
+python -m pip install https://github.com/muratataturo/AircraftPlot/releases/download/v1.0.0/aircraftplot-1.0.0-py3-none-any.whl
+aircraftplot --cname a320
+aircraftplot --cname a320_dist --span 38 --sweep 30 -o concept.obj
+aircraftplot --cname drone --rotor 0.64 --component propeller -o rotors.csv
+```
+
+Core mesh generation requires NumPy. For snapshots, SVG, PDF and interactive Matplotlib, install the plot extra from a checkout with `python -m pip install '.[plot]'` or add `matplotlib>=3.8` and `pillow>=10` to the environment.
+
+```sh
+aircraftplot --cname a320 --view top -o plan.png
+aircraftplot --cname drone --show
+aircraftplot --cname AircraftData/a320.csv --component main_wing --component engine -o wing.obj
+```
+
+```python
+from aircraftplot import build, load
+
+jet = build("a320", length=36, span=34.1, sweep=25, dihedral=4, root=6.19)
+print(jet.groups)
+print(jet.points("engine").shape)
+jet.select("main_wing", "engine").save("assembly.obj")
+
+params = load("a320_dist").updated(dist_fan_settings="upper_mainwing")
+build(params).save("distributed.csv")
+```
+
+Use a single-record CSV with the appropriate original header to try custom geometry. Angles are in degrees. The reader recognizes `lower_mainwing`, `upper_mainwing` and `upper_cabin`. Distributed configurations mirror `nfan` pods on each side except at the centreline. Drone `txs` and `angles` contain matching slash-separated lists. Every entry is mirrored.
+
+## Development
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install '.[dev]'
+python -m pytest
+ruff check .
+python -m build
+cd web
+npm ci --ignore-scripts
+npm run build
+npx playwright install chromium --only-shell
+npm test
+npm run dev
+```
+
+The Node.js 24 build runs [scripts/webdata.py](scripts/webdata.py) with Python. It packs each preset into indexed surfaces and per-coordinate vertex displacements. Angles become physical wingtip offsets before interpolation. Tests compare edited coordinates against fresh Python geometry. The viewer renders with Three.js and falls back to a software depth buffer if WebGL 2 is unavailable. The [workflow](.github/workflows/ci.yml) publishes `web/dist` only after the Python and browser suites pass on `master`.
+
+The original `view.py`, `main_normal.py`, `main_dist_fan.py` and `main_drone.py` entry points in the checkout delegate to the new renderer. Component arrays now sample mesh vertices, so row counts and order differ. Earlier standalone plots are [archived examples](legacy/plots) with the [2020 tree](https://github.com/muratataturo/AircraftPlot/tree/79cf8e264797beddfd5d9cf9ddaf29526020b8d6) available for reference.
+
+[MIT License](LICENSE) · [Report an issue](https://github.com/muratataturo/AircraftPlot/issues)

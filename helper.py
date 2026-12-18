@@ -1,50 +1,35 @@
-import numpy as np
-import math
-import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
+"""Small mathematical helpers retained for the original plotting notebooks."""
 
-# create bezier curve for outer line of aircraft
+from math import comb
+
+import numpy as np
+
+
 def bernstein(n, i, t):
-    ncr = math.factorial(n) / (math.factorial(i) * math.factorial((n - i)))
-    return ncr * t**i * (1 - t)**(n-i)
+    return comb(n, i) * t**i * (1 - t) ** (n - i)
 
 
 def bezier(n, t, q):
-    p = np.zeros(2)
-    for i in range(n + 1):
-        p += bernstein(n, i, t) * q[i]
-    return p
+    return np.array([bernstein(n, i, t) for i in range(n + 1)]) @ np.asarray(q)
 
 
-# 3d turnover operation
 def turnover_3d(theta, n):
-
-    # theta has already finished converting radians
-    t_arr = np.array([[np.cos(theta) + n[0] ** 2 * (1 - np.cos(theta)),
-                       n[0] * n[1] * (1 - np.cos(theta)) - n[2] * np.sin(theta),
-                       n[2] * n[1] * (1 - np.cos(theta)) + n[1] * np.sin(theta)],
-                      [n[0] * n[1] * (1 - np.cos(theta)) + n[2] * np.sin(theta),
-                       np.cos(theta) + n[1] ** 2 * (1 - np.cos(theta)),
-                       n[1] * n[2] * (1 - np.cos(theta)) - n[0] * np.sin(theta)],
-                      [n[2] * n[0] * (1 - np.cos(theta)) - n[1] * np.sin(theta),
-                       n[1] * n[2] * (1 - np.cos(theta)) + n[0] * np.sin(theta),
-                       np.cos(theta) + n[2] ** 2 * (1 - np.cos(theta))]])
-
-    return t_arr
+    """Rodrigues rotation matrix, normalizing the input axis."""
+    axis = np.asarray(n, dtype=float)
+    norm = np.linalg.norm(axis)
+    if axis.shape != (3,) or not np.isfinite(norm) or norm == 0:
+        raise ValueError("Rotation requires a non-zero 3D axis")
+    x, y, z = axis / norm
+    skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + np.sin(theta) * skew + (1 - np.cos(theta)) * (skew @ skew)
 
 
-# draw function
 def draw_aircraft(component_dict, axis_bounds):
+    from matplotlib import pyplot as plt
 
-    fig = plt.figure()
-    ax = Axes3D(fig)
-
+    ax = plt.figure().add_subplot(projection="3d")
     for name, arr in component_dict.items():
-
-        ax.scatter(arr[:, 0], arr[:, 1], arr[:, 2])
-
-    ax.set_xlim(axis_bounds[0])
-    ax.set_ylim(axis_bounds[1])
-    ax.set_zlim(axis_bounds[2])
-
+        ax.scatter(*arr.T, label=name, s=1)
+    ax.set(xlim=axis_bounds[0], ylim=axis_bounds[1], zlim=axis_bounds[2])
+    ax.set_box_aspect(np.ptp(axis_bounds, axis=1))
     plt.show()
