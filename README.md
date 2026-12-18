@@ -2,6 +2,8 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
+[**Examples · Creative Modeで試してほしい5つの設計**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [設計ファイルと出典](examples/) · [English examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=en)
+
 [機体データ一覧](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=data) · [文献検索](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=papers) · [使い方と計算式](CREATIVE.md) · [全件の設計・試算](https://github.com/muratataturo/IAEA/releases/download/v1.1.0/aircraft-atlas-1.1.0.zip) · [全件の3Dモデル](https://github.com/muratataturo/AircraftPlot/releases/download/v1.1.0/aircraft-models-1.1.0.zip)
 
 [![翼胴一体機を3Dで編集して揚抗比を試算する画面](web/public/creative.jpg)](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja)

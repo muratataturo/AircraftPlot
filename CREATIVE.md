@@ -2,6 +2,10 @@
 
 [IAEA で試す](https://muratataturo.github.io/IAEA/?creative=box&lang=ja) · [AircraftPlot で編集](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [機体データ](https://muratataturo.github.io/IAEA/?creative=oa-a320&show=data&lang=ja) · [文献と研究例](https://muratataturo.github.io/IAEA/?creative=box&show=papers&lang=ja) · [English guide](#english-guide)
 
+## Examples
+
+[IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja) と [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) のどちらでも、ボックス翼、翼胴一体機、eVTOL、太陽電池機、水素機を試せます。スライダーで条件を変えてから Creative Mode で開くと、元の案と比較できます。[初期案のJSONと資料](examples/)も用意しています。
+
 ## 最初の実験
 
 1. [ボックス翼で600案を生成](https://muratataturo.github.io/IAEA/?creative=box&show=explore&lang=ja)します。[Xuらの論文](https://doi.org/10.3390/aerospace13111060)の表6に合わせて、翼面積6通り、翼幅5通り、翼面荷重5通り、先細り比4通りを組み合わせています。総質量も翼面積と翼面荷重に応じて変わります。

@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import { Dialog, IconButton, Tools, query, useLanguage } from '../common'
+import { ExampleLink } from './ExampleLink'
 import { app, destination, meshActions, Stage, start } from '../creativeHost'
 import {
   decode,
@@ -448,6 +449,7 @@ function Bench({
           </b>
         </div>
         <div className="cr-actions">
+          <ExampleLink lang={lang} current={draft.id} />
           <IconButton
             title={t('元に戻す', 'Undo')}
             disabled={!past.length}

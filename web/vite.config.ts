@@ -28,6 +28,7 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
+      input: { index: 'index.html', examples: 'examples/index.html' },
       output: {
         codeSplitting: {
           groups: [

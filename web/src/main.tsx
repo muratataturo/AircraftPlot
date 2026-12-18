@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ExampleLink } from './creative/ExampleLink'
 import {
   Sparkles,
   ArrowUpRight,
@@ -164,6 +165,7 @@ function Studio() {
           Creative <b>Mode</b>
         </span>
       </a>
+      <ExampleLink lang={lang} />
     </nav>
   )
   return (

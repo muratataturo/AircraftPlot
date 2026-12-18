@@ -10,6 +10,7 @@ import json
 import shutil
 from hashlib import sha256
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import pscript
 
@@ -77,8 +78,37 @@ def blocks(origin, rows, output):
     return sizes
 
 
+def publish_examples(lib):
+    """Keep the downloadable starting designs, models and sweep in sync."""
+    import importlib
+
+    cli = importlib.import_module(lib.__name__ + ".__main__")
+    glb = importlib.import_module(lib.__name__ + ".glb").glb
+    folder = BASE / "examples"
+    output = PUBLIC / "examples"
+    output.mkdir(parents=True, exist_ok=True)
+    sweep = output / "box-600.csv"
+    cases = (("box", d) for d in lib.explore(lib.design("box"), "table6"))
+    with sweep.open("w", encoding="utf-8-sig", newline="") as f:
+        cli.batch(f, cases=cases)
+    with ZipFile(output / "creative-examples.zip", "w", compression=ZIP_DEFLATED) as bundle:
+        bundle.write(folder / "README.md", "README.md")
+        bundle.write(sweep, sweep.name)
+        for key in ("box", "bwb", "evlift", "solar", "freya"):
+            data = folder / (key + ".json")
+            item = cli.report(key)
+            if json.loads(data.read_text(encoding="utf8"))["design"] != item["design"]:
+                raise ValueError(f"Outdated starting design in {data.name}")
+            shutil.copyfile(data, output / data.name)
+            bundle.write(data, data.name)
+            model = output / (key + ".glb")
+            model.write_bytes(glb(item["design"], item["paint"], item["name"], item["source"]))
+            bundle.write(model, model.name)
+
+
 def build(lib):
     DIST.mkdir(parents=True, exist_ok=True)
+    publish_examples(lib)
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))

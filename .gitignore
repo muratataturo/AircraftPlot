@@ -13,6 +13,7 @@ playwright-report/
 test-results/
 web/src/generated/
 web/public/models/
+web/public/examples/
 web/public/licenses/
 .env
 .env.*

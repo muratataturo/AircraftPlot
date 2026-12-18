@@ -1,0 +1,86 @@
+.examples-link {
+  align-self: center;
+  gap: 6px;
+  min-height: 35px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.examples-link svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.examples-link:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.cr-actions .examples-link {
+  margin-right: 8px;
+}
+@media (max-width: 1220px) {
+  .examples-link {
+    padding: 0 5px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .cr-actions .examples-link {
+    margin-right: 0;
+  }
+}
+@media (min-width: 681px) and (max-width: 900px), (min-width: 1051px) and (max-width: 1150px) {
+  .cr-actions .examples-link span {
+    display: none;
+  }
+}
+@media (min-width: 681px) and (max-width: 830px), (min-width: 926px) and (max-width: 1030px) {
+  .nav .examples-link svg.lucide {
+    display: none;
+  }
+}
+@media (min-width: 811px) and (max-width: 1010px), (min-width: 1101px) and (max-width: 1280px) {
+  .cases .examples-link svg.lucide {
+    display: none;
+  }
+}
+@media (max-width: 810px) {
+  .cases .examples-link {
+    align-self: flex-start;
+  }
+}
+@media (max-width: 680px) {
+  .nav .examples-link,
+  .cases .examples-link {
+    flex: 1;
+    padding: 0 3px;
+  }
+}
+@media (max-width: 535px) {
+  .examples-link {
+    font-size: 11px;
+    padding: 0 3px;
+  }
+  .nav .examples-link svg.lucide,
+  .cases .examples-link svg.lucide {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .cr-actions .cr-save span,
+  .cr-actions .examples-link svg.lucide {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .examples-link {
+    font-size: 10.5px;
+  }
+  .cr-top .cr-actions {
+    gap: 3px;
+  }
+  .cr-top .cr-actions .cr-generate {
+    padding: 0 7px;
+    margin-left: 1px;
+  }
+}

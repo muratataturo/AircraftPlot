@@ -1,0 +1,33 @@
+# Creative Mode · Examples
+
+[IAEA で試す](https://muratataturo.github.io/IAEA/examples/?lang=ja) · [AircraftPlot で試す](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [English gallery](https://muratataturo.github.io/AircraftPlot/examples/?lang=en) · [5機のJSON、3Dモデル、600案のCSVをまとめて保存](https://muratataturo.github.io/IAEA/examples/creative-examples.zip)
+
+## Creative Modeで試してほしい設計
+
+機体を選び、スライダーで1つの条件を変えてください。変更後に「Creative Mode で開く」と初期案も比較用に残ります。現在の案はJSONで保存し、両アプリで再度開けます。
+
+| 設計と初期データ | 試すこと | 性能 | 形状 | 出典 |
+| --- | --- | --- | --- | --- |
+| [ボックス翼](box.json) | 翼幅と翼構造質量、揚抗比を比べる | [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja#box) | [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja#box) | [Xu et al.](https://doi.org/10.3390/aerospace13111060) |
+| [翼胴一体型の次世代旅客機](bwb.json) | 速度を落として抗力と揚抗比の変化を見る | [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja#bwb) | [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja#bwb) | [Nakamura, Tamaki & Imamura](https://doi.org/10.14822/apisat.2026.0_1B12) |
+| [電動垂直離着陸機（eVTOL）](evlift.json) | 8基のローターの直径だけを変え、ホバー動力を見る | [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja#evlift) | [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja#evlift) | [Yanev & Staack](https://doi.org/10.3390/aerospace13070566) |
+| [太陽電池による長時間飛行機](solar.json) | 換算日照時間を変えて1日の電力収支を確認する | [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja#solar) | [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja#solar) | [Dianovsky et al.](https://doi.org/10.1016/j.trpro.2026.01.034) |
+| [水素航空機 FREYA](freya.json) | 取入口の抗力を変えた仮想案で必要推力と燃料質量を比べる | [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja#freya) | [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja#freya) | [University of Stuttgart](https://www.dlr.de/en/careers-and-education/research-and-promotion/dlr-design-challenge/overview/2026-theme-x-design-the-demonstrator-of-the-future/universitat-stuttgart_freya_report-1.pdf/@@download/file) |
+
+ボックス翼の[600案の探索](https://muratataturo.github.io/IAEA/?creative=box&show=explore&lang=ja)では、表6の翼面積、翼幅、翼面荷重、先細り比を組み合わせ、総質量も変わります。[翼幅24.05 m以下、揚抗比15以上の4案](https://muratataturo.github.io/IAEA/?creative=box&show=explore&cap=24.05&goal=15&lang=ja)を見比べてください。[CSVを保存](https://muratataturo.github.io/IAEA/examples/box-600.csv)して同じ条件で絞り込むこともできます。
+
+`observations` は資料にある諸元、`reference` は報告された比較値、`design` は仮定を含む入力、`metrics` は簡易モデルによる計算値です。寸法や配置は模式的で、製造や運航、安全判断には使えません。
+
+[![Examples でボックス翼の翼幅を調整し、揚抗比、翼構造質量、必要推力を比べる画面](https://muratataturo.github.io/IAEA/examples.jpg)](https://muratataturo.github.io/IAEA/examples/?lang=ja#box)
+
+## Run locally
+
+Use Python 3.11+ from a checkout or install either package. Run these commands in the folder containing the five JSON files. The two modules accept the same files and options.
+
+```sh
+python -m iaea.creative --read box.json --explore table6 --batch sweep.csv
+python -m iaea.creative --read solar.json --set sun=4 --save cloudy.json
+python -m aircraftplot.creative --read evlift.json --set diameter=2.8 --glb trial.glb
+```
+
+The [download](https://muratataturo.github.io/AircraftPlot/examples/creative-examples.zip) includes five starting designs, their illustrative GLB models and the 600-row box-wing sweep. In the CSV, use `scenario_span` ≤ 24.05 and `estimate_ld` ≥ 15 to reproduce the four matches. The studies use simplified models for education. Results do not establish feasibility, certification or flight safety.

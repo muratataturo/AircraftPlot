@@ -14,7 +14,7 @@ const ink: Record<string, string> = {
   signal: '#ffa229',
 }
 const views = { iso: [-124, 34], top: [-90, 90], side: [-90, 0], front: [-180, 0] }
-type Angle = keyof typeof views
+export type Angle = keyof typeof views
 // The library and lab use the same indexed mesh as the orbitable 3D model.
 // Orthographic projections in a small software depth buffer keep the library light.
 function raster(
@@ -143,8 +143,7 @@ export const Mini = memo(function Mini({
   }, [d, paint, angle])
   return <canvas ref={ref} width="260" height="172" className="cr-mini" aria-hidden="true" />
 })
-export function Drawing({ draft, t, full, expand }: StageProps) {
-  const [angle, change] = useState<Angle>('iso')
+export function Projection({ draft, angle }: { draft: Draft; angle: Angle }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const canvas = ref.current!,
@@ -162,6 +161,10 @@ export function Drawing({ draft, t, full, expand }: StageProps) {
     redraw()
     return () => observer.disconnect()
   }, [draft, angle])
+  return <canvas ref={ref} role="img" aria-label={draft.name + ' · ' + angle} />
+}
+export function Drawing({ draft, t, full, expand }: StageProps) {
+  const [angle, change] = useState<Angle>('iso')
   const size =
     draft.d.layout === 'blimp' || ['helo', 'gyro', 'multi', 'tandem'].includes(draft.d.layout)
       ? draft.d.diameter
@@ -189,7 +192,7 @@ export function Drawing({ draft, t, full, expand }: StageProps) {
       >
         {full ? <Minimize2 /> : <Maximize2 />}
       </button>
-      <canvas ref={ref} role="img" aria-label={draft.name + ' · ' + angle} />
+      <Projection draft={draft} angle={angle} />
       <div className="cr-plan-label">
         L {number(draft.d.length)} m ·{' '}
         {draft.d.layout === 'blimp' || ['helo', 'gyro', 'multi', 'tandem'].includes(draft.d.layout)

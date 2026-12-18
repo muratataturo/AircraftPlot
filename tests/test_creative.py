@@ -17,6 +17,17 @@ loft = importlib.import_module(c.__name__ + ".loft")
 glb = importlib.import_module(c.__name__ + ".glb").glb
 
 
+@pytest.mark.parametrize("key", ["box", "bwb", "evlift", "solar", "freya"])
+def test_published_example_matches_live_calculation(key):
+    path = Path(__file__).parents[1] / "examples" / (key + ".json")
+    saved = json.loads(path.read_text(encoding="utf8"))
+    current = cli.report(key)
+    assert saved.pop("metrics") == pytest.approx(current.pop("metrics"), rel=1e-10)
+    assert saved == current
+    assert saved["origin"] == "studies"
+    assert c.validate(saved["design"]) == c.design(key)
+
+
 def test_snapshot_completeness_and_finite_results():
     catalog = c.catalog()
     assert Counter(r["origin"] for r in catalog.values()) == {
