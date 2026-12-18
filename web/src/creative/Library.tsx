@@ -216,26 +216,44 @@ export function Catalog({
             ? t('論文・構想から試す', 'Published concepts')
             : section === 'library' && !q
               ? t('おすすめと全資料', 'Featured & all records')
-              : section === 'saved'
-                ? t('このブラウザの設計', 'On this device')
-                : t('基本形状から作る', 'Start with a layout')}{' '}
+              : section === 'library'
+                ? t('検索結果', 'Search results')
+                : section === 'saved'
+                  ? t('このブラウザの設計', 'On this device')
+                  : t('基本形状から作る', 'Start with a layout')}{' '}
           <span>{number(results.length, 0)}</span>
         </div>
+        {section === 'library' && !atlas.ready && (
+          <progress
+            className="cr-progress"
+            max={total}
+            value={rows.length}
+            aria-label={t('機体一覧を読み込み中', 'Loading aircraft')}
+          />
+        )}
         {results.slice(0, limit).map(({ r, draft }, i) => {
           const x = draft || fresh(r)
+          const pending = !!draft && !entries.has(x.id) && !atlas.ready
           const main = section === 'saved' ? x.name : label(r, t)
           return (
             <div className="cr-choice" key={r.id + '-' + i}>
               <button
                 aria-pressed={draft ? encode(draft) === encode(active) : r.id === active.id}
-                data-design={r.id}
+                data-design={x.id}
+                disabled={pending}
                 title={main + (r.variant ? ' · ' + r.variant : '')}
                 onClick={() => pick(x, !draft && r.origin === 'studies')}
               >
                 <Mini d={draft?.d || r.base} paint={x.paint} />
                 <span>
                   <strong>{main}</strong>
-                  <small>{draft ? shapeName(draft.d.layout, t) : subtitle(r, t)}</small>
+                  <small>
+                    {pending
+                      ? t('出典を読み込み中…', 'Loading source…')
+                      : draft
+                        ? shapeName(draft.d.layout, t)
+                        : subtitle(r, t)}
+                  </small>
                   {r.origin === 'studies' && !draft && (
                     <em>
                       {r.year || 'NASA'} · {r.ref?.split(' · ')[0]}
@@ -256,11 +274,13 @@ export function Catalog({
         })}
         {!results.length && (
           <p className="cr-empty">
-            {q
-              ? t('該当する機体がありません。', 'No matches.')
-              : section === 'saved'
-                ? t('保存した設計はこのブラウザで開けます。', 'Saved designs will appear here.')
-                : t('読み込み中…', 'Loading…')}
+            {section === 'library' && !atlas.ready
+              ? t('資料を検索中…', 'Searching records…')
+              : q
+                ? t('該当する機体がありません。', 'No matches.')
+                : section === 'saved'
+                  ? t('保存した設計はこのブラウザで開けます。', 'Saved designs will appear here.')
+                  : t('読み込み中…', 'Loading…')}
           </p>
         )}
         {results.length > limit && (
@@ -527,6 +547,14 @@ export function Browser({
             {t('検索結果をCSVに', 'Filtered CSV')}
           </button>
         </div>
+        {!atlas.ready && (
+          <progress
+            className="cr-progress"
+            max={total}
+            value={atlas.rows.length}
+            aria-label={t('機体一覧を読み込み中', 'Loading aircraft')}
+          />
+        )}
         <div className="cr-table-scroll" key={display + q + sort + reverse}>
           <table>
             <thead>
@@ -592,10 +620,12 @@ export function Browser({
           </table>
           {!rows.length && (
             <p className="cr-empty">
-              {t(
-                '該当なし。条件を変更してください。',
-                'No matching records. Try different filters.',
-              )}
+              {atlas.ready
+                ? t(
+                    '該当なし。条件を変更してください。',
+                    'No matching records. Try different filters.',
+                  )
+                : t('資料を検索中…', 'Searching records…')}
             </p>
           )}
         </div>

@@ -2741,3 +2741,10 @@ body:has(.cr-full) {
   height: 15px;
   width: 15px;
 }
+.cr-progress {
+  width: 100%;
+  height: 5px;
+  display: block;
+  accent-color: var(--accent);
+  margin: 0 0 8px;
+}

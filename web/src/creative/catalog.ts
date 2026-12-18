@@ -4,7 +4,6 @@ import {
   type Draft,
   type Design,
   type Entry,
-  type Origin,
   type View,
   defaultView,
   paints,
@@ -66,9 +65,24 @@ export const studies = examples.filter((r) => r.origin === 'studies')
 export const templates = examples.filter((r) => r.origin === 'new')
 export const total = Object.values(config.files).reduce((v, x) => v + x.count, 0)
 export const sources = Object.keys(config.files) as (keyof typeof config.files)[]
-const loaded = new Map<Origin, Entry[]>()
-async function read(key: keyof typeof config.files, signal: AbortSignal) {
-  const info = config.files[key]
+const blocks = sources.flatMap((origin) =>
+  config.files[origin].blocks.map((block, i) => ({
+    ...block,
+    origin,
+    label: origin === 'world' ? 'world ' + (i + 1) : origin,
+  })),
+)
+type Block = (typeof blocks)[number]
+const loaded = new Map<string, Entry[]>()
+const records = () => blocks.flatMap((b) => loaded.get(b.file) ?? [])
+function contains(b: Block, id: string) {
+  if (!id.startsWith(b.prefix)) return false
+  if (b.origin !== 'world') return true
+  const n = Number(id.slice(1).split('-')[0])
+  return Number.isInteger(n) && n >= b.first && n <= b.last
+}
+async function read(info: Block, signal: AbortSignal) {
+  const key = info.origin
   const response = await fetch('./models/' + info.file, { signal })
   if (!response.ok) throw Error(key)
   const file = (await response.json()) as { origin: string; fields: string[]; values: unknown[][] }
@@ -82,39 +96,54 @@ async function read(key: keyof typeof config.files, signal: AbortSignal) {
     for (let j = 0; j < fields.length; j++) if (values[j] != null) r[fields[j]] = values[j]
     const base = r.base as (string | number)[]
     r.base = Object.fromEntries(config.fields.map((k, j) => [k, base[j]]))
-    r.link ??= key === 'world' ? 'https://en.wikipedia.org/w/index.php?oldid=' + r.rev : info.link
+    r.link ??=
+      key === 'world'
+        ? 'https://en.wikipedia.org/w/index.php?oldid=' + r.rev
+        : config.files[key].link
     list.push(searchable(r as Entry))
     if (i > 0 && i % 1300 === 0) await new Promise((resolve) => setTimeout(resolve, 0))
   }
   return list
 }
-export function useAtlas() {
-  const [rows, set] = useState(() => Array.from(loaded.values()).flat())
+export function useAtlas(requested: string[]) {
+  const [rows, set] = useState(records)
   const [failed, fail] = useState<string[]>([])
   const [version, reload] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     fail([])
-    for (const id of sources) {
-      if (loaded.has(id)) continue
-      read(id, controller.signal)
-        .then((data) => {
+    // Place the current design and pins first. Preserve catalog order as
+    // independent requests finish, and retry only missing blocks.
+    const priority = (b: Block) => Number(requested.some((id) => contains(b, id)))
+    const queue = blocks
+      .filter((b) => !loaded.has(b.file))
+      .sort((a, b) => priority(b) - priority(a))
+    const worker = async () => {
+      while (!controller.signal.aborted) {
+        const b = queue.shift()
+        if (!b) return
+        try {
+          const data = await read(b, controller.signal)
           if (controller.signal.aborted) return
-          loaded.set(id, data)
-          set(sources.flatMap((key) => loaded.get(key) || []))
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) fail((p) => p.concat(id))
-        })
+          loaded.set(b.file, data)
+          set(records())
+        } catch {
+          if (!controller.signal.aborted) fail((list) => list.concat(b.label))
+        }
+      }
     }
+    for (let i = 0; i < 4; i++) void worker()
     return () => controller.abort()
-  }, [version])
+  }, [version, requested])
   const entries = useMemo(() => new Map([...examples, ...rows].map((r) => [r.id, r])), [rows])
   return {
     rows,
     entries,
     failed,
-    ready: loaded.size + failed.length === sources.length,
+    ready: loaded.size + failed.length === blocks.length,
+    missing: blocks.some(
+      (b) => failed.includes(b.label) && requested.some((id) => contains(b, id)),
+    ),
     retry: () => reload((v) => v + 1),
   }
 }

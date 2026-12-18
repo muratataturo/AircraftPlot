@@ -41,6 +41,42 @@ def encode(data):
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
 
 
+def blocks(origin, rows, output):
+    """Allow one aircraft to open before the entire world table arrives."""
+    if origin == "world":
+        rows = sorted(rows, key=lambda row: int(row["id"][1:].split("-")[0]))
+    prefix = rows[0]["id"].split("-")[0] + "-" if origin != "world" else "w"
+    index = 0
+    sizes = []
+    while index < len(rows):
+        end = min(index + 1450, len(rows))
+        # Keep all variants from one article in a single request.
+        while end < len(rows) and origin == "world" and rows[end]["rev"] == rows[end - 1]["rev"]:
+            end += 1
+        group = rows[index:end]
+        columns = list(dict.fromkeys(k for row in group for k in row if k != "origin"))
+        data = encode(
+            {
+                "origin": origin,
+                "fields": columns,
+                "values": [[row.get(k) for k in columns] for row in group],
+            }
+        )
+        filename = origin + "-" + sha256(data).hexdigest()[:12] + ".json"
+        (output / filename).write_bytes(data)
+        sizes.append(
+            {
+                "file": filename,
+                "count": len(group),
+                "prefix": prefix,
+                "first": int(group[0]["id"][1:].split("-")[0]) if origin == "world" else 0,
+                "last": int(group[-1]["id"][1:].split("-")[0]) if origin == "world" else 0,
+            }
+        )
+        index = end
+    return sizes
+
+
 def build(lib):
     DIST.mkdir(parents=True, exist_ok=True)
     licenses = PUBLIC / "licenses"
@@ -96,18 +132,8 @@ export function surfaces(d: Design, detailed?: boolean):Bundle[]""",
                 )
         if not rows:
             continue
-        columns = list(dict.fromkeys(k for row in rows for k in row if k != "origin"))
-        data = encode(
-            {
-                "origin": origin,
-                "fields": columns,
-                "values": [[row.get(k) for k in columns] for row in rows],
-            }
-        )
-        filename = origin + "-" + sha256(data).hexdigest()[:12] + ".json"
-        (models / filename).write_bytes(data)
         files[origin] = {
-            "file": filename,
+            "blocks": blocks(origin, rows, models),
             "count": len(rows),
             "link": lib.reference(rows[0]) if origin != "world" else "",
         }

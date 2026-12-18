@@ -138,21 +138,31 @@ function sectionOf(r: Entry): Section {
 }
 
 export default function Workbench() {
-  const atlas = useAtlas()
   const language = useLanguage()
   const { t } = language
   const id = query.get('creative') || start
-  const needsData = !atlas.entries.has(id) || query.has('pin')
+  const [references] = useState(() => {
+    const keys = [id]
+    try {
+      for (const value of query.getAll('pin').slice(0, 3)) keys.push(decode(value).id)
+      if (query.has('draft')) keys.push(decode(query.get('draft')!).id)
+    } catch {
+      /* initial() will report a malformed share link. */
+    }
+    return keys
+  })
+  const atlas = useAtlas(references)
+  const needsData = references.some((key) => !atlas.entries.has(key))
   useEffect(() => {
     document.title = 'Creative Mode · ' + app
   }, [])
-  if (needsData && !atlas.ready)
+  if (needsData && !atlas.ready && !atlas.missing)
     return (
       <div className="cr-loading" role="status">
-        {t('機体データを読み込み中…', 'Loading aircraft data…')}
+        {t('指定された機体を読み込み中…', 'Loading requested aircraft…')}
       </div>
     )
-  if (needsData && atlas.failed.length)
+  if (needsData && atlas.missing)
     return (
       <div className="cr-loading">
         <p>{t('機体データが読み込めませんでした。', 'Some sources did not load.')}</p>

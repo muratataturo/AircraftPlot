@@ -403,6 +403,39 @@ test('import ignores computed values, rejects invalid shapes and exports graphic
   expect(png.byteLength).toBeGreaterThan(5000)
 })
 
+test('a deep-linked aircraft is editable while unrelated catalog blocks are stalled', async ({
+  page,
+}) => {
+  const desired = config.files.world.blocks.find((b) => b.first <= 44693585 && b.last >= 44693585)!
+  expect(config.files.world.blocks.length).toBeGreaterThan(1)
+  let resume!: () => void
+  const barrier = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  const files: string[] = []
+  await page.route('**/models/world-*.json', async (route) => {
+    const file = route.request().url().split('/').at(-1)!
+    files.push(file)
+    if (file !== desired.file) await barrier
+    await route.continue()
+  })
+  try {
+    await page.goto('./?creative=w44693585&lang=en')
+    const root = page.locator('.cr-root')
+    await expect(root).toHaveAttribute('data-id', 'w44693585', { timeout: 14000 })
+    await expect(root).toHaveAttribute('data-loaded', 'false')
+    await expect(page.locator('progress')).toBeVisible()
+    await field(page, 'span').fill('9.23')
+    await field(page, 'span').blur()
+    expect(files[0]).toBe(desired.file)
+  } finally {
+    resume()
+  }
+  await ready(page)
+  await expect(field(page, 'span')).toHaveValue('9.23')
+  await expect(page.locator('progress')).toHaveCount(0)
+})
+
 test('invalid share input, network retry and layouts for touch screens', async ({ page }) => {
   await page.route('**/models/world-*.json', (r) => r.abort(), { times: 1 })
   await page.goto('./?creative=box&draft=not-a-draft&lang=en')
