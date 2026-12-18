@@ -1050,11 +1050,23 @@ test('export current design for local SU2 coupling without trusting filenames', 
   await field(page, 'sideslip').fill('0')
   const section = page.locator('[data-coupling]')
   await section.locator('summary').click()
-  await section.locator('select').selectOption('0.85')
+  const mach = section.getByRole('combobox', { name: /Mach number/ })
+  const solver = section.getByRole('combobox', { name: /Flow solver/ })
+  await expect(solver).toHaveValue('su2')
+  await mach.selectOption('0.85')
   await expect(section.locator('code')).toHaveText(
     /^python -m (iaea|aircraftplot)\.creative\.volume\.coupling run --read design.json --mach 0.85 --solver SU2_CFD$/,
   )
-  await section.locator('select').selectOption('0.35')
+  await solver.selectOption('local')
+  await expect(section.locator('[data-coupling-command]')).toHaveText(
+    /^python -m (iaea|aircraftplot)\.creative\.volume\.coupling run --read design.json --mach 0.85 --browser$/,
+  )
+  await expect(mach).toHaveValue('0.85')
+  await mach.selectOption('0.35')
+  await solver.selectOption('su2')
+  await expect(section.locator('[data-coupling-command]')).toContainText(
+    '--mach 0.35 --solver SU2_CFD',
+  )
   const saved = JSON.parse((await download(page, '[data-coupling-download]')).toString('utf8'))
   expect(saved).toMatchObject({
     schema: 'aero-design/1',
