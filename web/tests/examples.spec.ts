@@ -61,7 +61,7 @@ test('examples gallery loads only five previews and opens each experiment in bot
     await expect(page.locator('.ex-main')).toHaveAttribute('href', initial.href)
   }
   await page.locator('.ex-views button').nth(1).click()
-  await expect(page.getByRole('img')).toHaveAttribute('aria-label', / · top$/)
+  await expect(page.locator('.ex-card').getByRole('img')).toHaveAttribute('aria-label', / · top$/)
   await page.goBack()
   await expect(page.locator('.ex-card')).toHaveAttribute('data-example', 'solar')
   await page.goForward()
@@ -83,7 +83,7 @@ test('examples keep edits across language changes, reloads, downloads and Creati
   await expect(page).toHaveURL(/examples\/\?lang=en#solar\?sun=4$/)
   await page.reload()
   await expect(page.getByRole('slider')).toHaveValue('4')
-  await expect(page.locator('h2')).toHaveText('Solar endurance aircraft')
+  await expect(page.locator('.ex-card h2')).toHaveText('Solar endurance aircraft')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.locator('.ex-downloads button').click(),
