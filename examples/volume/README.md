@@ -1,6 +1,8 @@
-# 全機3D解析の9つの実験
+# 全機3D解析の9つの実験とNASA CRMの4例
 
 [IAEA の Examples](https://muratataturo.github.io/IAEA/examples/?lang=ja) · [AircraftPlot の Examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [9例の入力と計算結果をZIPで保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [解法と検証](../../VOLUME.md)
+
+[NASA CRM の4例と風洞比較](crm/)では、[マッハ0.85の断面を表示](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=crm85m&lang=ja&plot=mach)して、同じ表面圧力で材料と拘束位置を変えられます。計算済みの流体格子と構造の結果を[専用ZIP](https://muratataturo.github.io/IAEA/examples/volume/crm-airframe.zip)にまとめました。3構成・計12条件での風洞比較も確認してください。
 
 各リンクで初期条件を読み込んで計算します。実験では1つずつ条件を変えてください。流体を扱う例では、まず格子と流れを計算する時間を変えます。表は配布する初期条件で得た値を丸めたもので、実機の測定値ではありません。
 
@@ -23,6 +25,7 @@
 
 ## 比較用データ
 
+- [2通りの計算時間で解いた全案のZIP](https://github.com/muratataturo/IAEA/releases/download/v1.3.0/aircraft-3d-1.3.0.zip) には格子照合表、要確認の設計、収束と荷重の記録もあります。
 - [収録12,288案](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume-data) と [ボックス翼600案](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume-data&batch=table6) を同じ条件で計算しました。短時間の結果には変動が残る例があり、同じ格子形状になる機体もあります。格子、時間、領域に対する感度を個別に確認してください。
 - [翼胴一体機とボックス翼の格子・時間の比較](refinement-both.csv) · [球まわりの流れ](sphere.csv) · [外部格子と構造の比較](su2/sensitivity.csv) · [採用しなかった解法と結果](su2/schemes.csv)
 - [実験条件](conditions.json) · [合成STL](lifting-body.stl) と [設定](lifting-body.json) · [SU2設定](su2/wing.cfg) · [圧力積分の照合](su2/integrals.json)
@@ -31,4 +34,4 @@
 
 ## English
 
-Open a row to run the example. Change one input, rerun and inspect the mesh, residuals and force or heat balance. The [ZIP](https://muratataturo.github.io/AircraftPlot/examples/volume/volume-examples.zip) includes JSON, trace and spanwise CSV, and legacy binary VTK fields. For the external pressure study, select all three `su2/loads.*` files together. The browser recomputes the structural response at a prescribed pressure field. See the [English guide](../../VOLUME.md#english-guide) for assumptions and reproduction steps.
+Try the [four NASA CRM studies](crm/README.md#english) or open a row to run the example. Change one input, rerun and inspect the mesh, residuals and force or heat balance. The [ZIP](https://muratataturo.github.io/AircraftPlot/examples/volume/volume-examples.zip) includes JSON, trace and spanwise CSV, and legacy binary VTK fields. For the external pressure study, select all three `su2/loads.*` files together. The browser recomputes the structural response at a prescribed pressure field. See the [English guide](../../VOLUME.md#english-guide) for assumptions and reproduction steps.

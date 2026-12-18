@@ -16,7 +16,7 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile
 
-from .volume_web import add
+from .volume_web import add, model_reviews
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "iaea" if (ROOT / "iaea").is_dir() else "aircraftplot"
@@ -189,6 +189,15 @@ def package(directory, extended, output, site=False):
     if len(short["all"]) != len(lib.catalog()) or len(short["table6"]) != 600:
         raise ValueError("Incomplete batch")
     raw["grid-signatures.csv"] = buffer.getvalue().encode("utf-8-sig")
+    reviews = model_reviews(lib)
+    report = io.StringIO(newline="")
+    writer = csv.writer(report)
+    writer.writerow(["id", "review", "omitted", "source"])
+    for key, reason in reviews.items():
+        item = lib.catalog()[key]
+        writer.writerow([key, reason, item.get("omitted", ""), lib.reference(item)])
+    raw["model-review.csv"] = report.getvalue().encode("utf-8-sig")
+    states["modelReview"] = dict(Counter(reviews.values()))
     payload = encode_screen(short)
     if site:
         (ROOT / "examples/volume/baselines.json").write_bytes(payload)
@@ -217,13 +226,23 @@ def package(directory, extended, output, site=False):
                 [
                     "build_volume.py",
                     "volume_web.py",
+                    "pack_flow.py",
                     "package_volume.py",
+                    "benchmark_crm.py",
+                    "package_su2.py",
                     "verify_volume.py",
                     "example_surface.py",
                 ],
             ),
             (ROOT / "tests", ["test_volume.py"]),
-            (ROOT / "examples/volume/su2", ["*.json", "*.stl", "*.tet", "*.cfg", "*.csv", "*.md"]),
+            (
+                ROOT / "examples/volume/su2",
+                ["*.json", "*.stl", "*.tet", "*.cfg", "*.csv", "*.md", "*.vtk.gz"],
+            ),
+            (
+                ROOT / "examples/volume/crm",
+                ["*.json", "*.stl", "*.tet", "*.cfg", "*.csv", "*.md", "*.vtk.gz"],
+            ),
             (
                 ROOT / "examples/volume",
                 ["conditions.json", "lifting-body.json", "*.stl", "*.md", "*.csv"],
@@ -245,6 +264,7 @@ def package(directory, extended, output, site=False):
                 "The catalog and the 600 Table 6 variants use separate zero-based indices. "
                 "The -5L.csv tables double the flow duration from 2.5 to 5 convective times. Check flowState, coupledState and verticalState. Snapshots remain time dependent. "
                 "Pressure transfer and distributed 2 g load are two independent equilibria. "
+                "Check model-review.csv for partial inputs, excluded dimensions and unsupported open frames. "
                 "Geometries and material assumptions are illustrative. Missing values are blank. "
                 "See VOLUME.md and retain all data credits and terms in SOURCES.md.\n\n"
                 "Python 3.11+ from this directory. Reproduce a row or a range without downloading aircraft data.\n\n"

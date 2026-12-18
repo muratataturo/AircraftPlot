@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import crmReference from '../src/generated/volume-crm-reference.json' with { type: 'json' }
+import fields from '../src/generated/volume-fields.json' with { type: 'json' }
+import comparisons from '../src/generated/volume-comparisons.json' with { type: 'json' }
+import { paintTetSlice } from '../src/creative/volume/tetSlice'
 import AxeBuilder from '@axe-core/playwright'
 import fittedReference from '../src/generated/volume-fitted-reference.json' with { type: 'json' }
 import stlReference from '../src/generated/volume-stl-reference.json' with { type: 'json' }
@@ -11,9 +16,9 @@ const ready = '[data-volume-ready]'
 const field = (page: Page, k: string) => page.locator('[data-volume-field=' + k + '] input')
 const choose = (page: Page, k: string, v: string) =>
   page.locator('[data-volume-choice=' + k + ']').selectOption(v)
-async function done(page: Page, serial = 1) {
+async function done(page: Page, serial = 1, timeout = 60000) {
   await expect(page.locator(ready)).toHaveAttribute('data-volume-ready', String(serial), {
-    timeout: 60000,
+    timeout,
   })
   await expect(page.locator('[data-volume-error]')).toHaveCount(0)
 }
@@ -204,13 +209,11 @@ test('edited design enters 3D plasticity from Examples and round trips through b
   await done(page)
   await page.locator('.vl-close').click()
   const upload = () =>
-    page
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: '3d.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      })
+    page.locator('input[type=file]').setInputFiles({
+      name: '3d.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
   data.volumeResult.stats.maxDispMm = -900
   data.volume.settings.yieldMpa = 10
   await upload()
@@ -307,6 +310,17 @@ test('precomputed 3D browser filters, time comparison, same-mask groups and exac
   expect(r.volume.settings.resolution).toBe(24)
   expect(r.volumeResult.stats.maxDispMm).toBeCloseTo(peak, 3)
   await page.goto('./?creative=bwb&lang=ja&show=volume-data')
+  await expect(page.locator('[data-batch-count]')).toHaveAttribute('data-batch-count', '12288', {
+    timeout: 30000,
+  })
+  await expect(page.locator('[data-batch-time]')).toHaveValue('5')
+  await page.locator('[data-batch-status]').selectOption('review')
+  await expect(page.locator('[data-batch-count]')).toHaveAttribute('data-batch-count', '679')
+  await page.locator('[data-batch-search]').fill('w34245527')
+  await expect(page.locator('[data-model-review="open-frame"]')).toContainText('開放骨組み')
+  await page.locator('[data-batch-status]').selectOption('screened')
+  await expect(page.locator('[data-batch-count]')).toHaveAttribute('data-batch-count', '0')
+  await page.locator('[data-batch-status]').selectOption('')
   await page.locator('[data-batch-search]').fill('oa-a320')
   await expect(page.locator('[data-batch-count]')).toHaveAttribute('data-batch-count', '1', {
     timeout: 20000,
@@ -454,6 +468,12 @@ test('SU2 pressure uses the fitted TET4 volume or the regular HEX8 grid and pres
   await page.locator('[data-plot-tab=pressure]').click()
   await expect(page.locator('canvas[data-drawn=pressure]')).toBeVisible()
   await expect(page.locator('[data-streams]')).toHaveCount(0)
+  await page.locator('[data-plot-tab=section]').click()
+  await expect(page.locator('canvas[data-drawn=section]')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('.vl-bar')).toContainText('Cp')
+  const flow = await download(page, '[data-external-flow]')
+  expect(createHash('sha256').update(flow).digest('hex')).toBe(fields.su2.sha256)
+  await page.locator('[data-plot-tab=pressure]').click()
   const cp = (await download(page, '[data-vtk=skin]')).toString('latin1')
   expect(cp).toContain('SCALARS external_Cp double')
   expect(cp).toContain('SCALARS gauge_pressure_Pa double')
@@ -495,4 +515,157 @@ test('SU2 pressure uses the fitted TET4 volume or the regular HEX8 grid and pres
   expect((await snapshot(page)).volumeResult.stats.maxDispMm).toBe(
     coarse.volumeResult.stats.maxDispMm,
   )
+})
+
+test('interpolated tetrahedral cuts reproduce an affine 3D field in any node order', () => {
+  const canvas = { width: 120, height: 120 }
+  const ctx = {
+    canvas,
+    createImageData: () => ({ data: new Uint8ClampedArray(4 * 120 * 120) }),
+    putImageData: () => {},
+    save: () => {},
+    restore: () => {},
+  } as unknown as CanvasRenderingContext2D
+  // z=0 gives a square with 4 intersections, x=0.5 gives a 3-edge cut.
+  const points = new Float32Array([1, 0, -1, -1, 0, -1, 0, 1, 1, 0, -1, 1])
+  const mach = new Float32Array([1.1, 0.9, 1.6, 1.2])
+  const spec = { ...fields.su2, lower: [-1, -1, -1], upper: [1, 1, 1], maxMach: 2 }
+  const camera = { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 }
+  for (let a = 0; a < 4; a++)
+    for (let b = 0; b < 4; b++)
+      for (let c = 0; c < 4; c++) {
+        if (new Set([a, b, c]).size !== 3) continue
+        const cells = new Uint32Array([a, b, c, 6 - a - b - c])
+        const flow = { spec, cells, points, mach, cp: mach, velocity: new Float32Array(12) }
+        for (const [plane, percent] of [
+          [1, 50],
+          [0, 75],
+          [2, 75],
+        ]) {
+          const pick = paintTetSlice(
+            ctx,
+            flow,
+            true,
+            plane,
+            percent,
+            camera,
+            false,
+            1,
+            false,
+            false,
+          )
+          let n = 0
+          for (let j = 0; j < 120; j += 3)
+            for (let i = 0; i < 120; i += 3) {
+              const result = pick(i, j)
+              const u = (i + 0.5 - 60) / 50.4,
+                v = (60 - j - 0.5) / 50.4
+              const expected =
+                plane === 1
+                  ? Math.abs(u) <= 0.5 && Math.abs(v) <= 0.5
+                  : plane === 0
+                    ? v >= 0 && v <= 1 && Math.abs(u) <= (1 - v) / 2
+                    : v <= 0 && v >= -1 && Math.abs(u) <= (1 + v) / 2
+              if (expected !== !!result) throw Error('Slice coverage ' + [plane, u, v])
+              if (!result) continue
+              const [x, y, z] = result.position
+              if (Math.abs(result.value - (1.2 + 0.1 * x + 0.2 * y + 0.2 * z)) > 2e-6)
+                throw Error('Affine field mismatch')
+              n++
+            }
+          expect(n).toBeGreaterThan(100)
+        }
+      }
+})
+
+test('NASA CRM pressure, Mach cuts, integrity check, two load cases and equal q', async ({
+  page,
+}) => {
+  test.setTimeout(420000)
+  await page.goto('./examples/?lang=en')
+  const card = page.locator('[data-research=crm]')
+  await expect(card).toContainText('DPW6')
+  await expect(card.locator('img')).toHaveAttribute('src', '../crm.jpg')
+  let intercepted = 0
+  await page.route('**/crm/flow85.vtk', async (route) => {
+    if (intercepted++ === 0) {
+      const reply = await route.fetch()
+      const data = Buffer.from(await reply.body())
+      data[data.length - 100] ^= 1
+      await route.fulfill({ status: 200, contentType: 'application/octet-stream', body: data })
+    } else await route.continue()
+  })
+  await card.locator('[data-example-crm=mach]').click()
+  await done(page, 1, 120000)
+  await expect(page.locator('[data-cfd-slice=error]')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('.vl-fig-tools button:last-child')).toBeDisabled()
+  await page.locator('.vl-flow-status button').click()
+  const canvas = page.locator('.vl-view canvas')
+  await expect(canvas).toHaveAttribute('data-drawn', 'speed', { timeout: 30000 })
+  await expect(page.locator('.vl-bar')).toContainText('Mach')
+  await expect(page.locator('[data-cfd-station]')).toHaveValue('67')
+  await page.locator('[data-cfd-station]').selectOption('50')
+  await expect(page.locator('.vl-mark')).toContainText('y = 0 m')
+  const box = await canvas.boundingBox()
+  await page.mouse.move(box!.x + 0.08 * box!.width, box!.y + 0.23 * box!.height)
+  await expect(page.locator('.vl-probe')).toContainText('Mach')
+  await page.locator('[data-slice-contrast]').click()
+  await expect(page.locator('.vl-bar')).toContainText('≥')
+  await page.locator('[data-slice-grid]').click()
+  await page.locator('[data-plot-tab=section]').click()
+  await expect(canvas).toHaveAttribute('data-drawn', 'section')
+  await page.locator('.vl-draw-tools select').first().selectOption('2')
+  await expect(page.locator('.vl-mark')).toContainText('x =')
+  await page.locator('[data-reference-check] summary').click()
+  await expect(page.locator('[data-reference-check] tbody tr')).toHaveCount(comparisons.crm.length)
+  await expect(page.locator('[data-reference-check] tbody')).toContainText('MUSCL')
+  await expect(page.locator('[data-reference-check] tbody')).toContainText('Finer flow 2')
+  const tunnel = page.locator('[data-wind-tunnel]')
+  await tunnel.locator('summary').click()
+  await expect(tunnel.locator('tbody tr')).toHaveCount(12)
+  await expect(tunnel.locator('tbody tr').first()).toContainText('0.02434')
+  await expect(tunnel.locator('[data-wind-delta]')).toContainText('103.8%')
+  await tunnel.locator('select').selectOption('CL')
+  await expect(tunnel.locator('tbody tr').first()).toContainText('0.43637')
+  await expect(tunnel.locator('tbody tr').first()).toContainText('0.4812')
+  await expect(tunnel.locator('[data-wind-delta]')).toContainText('14.2%')
+  await scan(page)
+  const primary = await snapshot(page)
+  agreement(primary.volumeResult.stats, crmReference.crm85, 'M 0.85')
+  expect(primary.pressure.mach).toBe(0.85)
+  expect(primary.pressure.cells).toBe(fields.crm85.cells)
+  await page.locator('[data-equal-pressure]').click()
+  await done(page, 2, 120000)
+  const equal = await snapshot(page)
+  const expected = comparisons.crm.find((r) => r.case === 'equal dynamic pressure')!
+  expect(equal.volume.settings.pressurePa).toBeCloseTo(expected.qFEM_Pa, 6)
+  expect(equal.volumeResult.stats.maxDispMm).toBeCloseTo(expected.maxDispMm, 5)
+  await expect(page.locator('.vl-compare')).toContainText('8,688.6')
+  await page.locator('[data-crm-mode=crm]').click()
+  await done(page, 3, 120000)
+  const slow = await snapshot(page)
+  agreement(slow.volumeResult.stats, crmReference.crm, 'M 0.35')
+  expect(slow.pressure.mach).toBe(0.35)
+  expect(slow.tetraSha256).toBe(primary.tetraSha256)
+  await expect(page.locator('.vl-compare')).toHaveCount(0)
+  await expect(page.locator('[data-equal-pressure]')).toHaveCount(0)
+  await expect(canvas).toHaveAttribute('data-drawn', 'speed', { timeout: 30000 })
+  await expect(page.locator('.vl-mark')).toContainText('M 0.35')
+  await page.locator('[data-crm-method=crm35m]').click()
+  await done(page, 4, 120000)
+  const high = await snapshot(page)
+  expect(high.pressure.method).toBe('roe-muscl')
+  agreement(high.volumeResult.stats, crmReference.crm35m, 'M 0.35 MUSCL')
+  await expect(page.locator('[data-sonic-line]')).toHaveCount(0)
+  await page.locator('[data-crm-mode=crm85m]').click()
+  await done(page, 5, 120000)
+  const high85 = await snapshot(page)
+  agreement(high85.volumeResult.stats, crmReference.crm85m, 'M 0.85 MUSCL')
+  await expect(canvas).toHaveAttribute('data-drawn', 'speed', { timeout: 30000 })
+  await expect(page.locator('[data-sonic-line]')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-sonic-line]').click()
+  await expect(page.locator('[data-sonic-line]')).toHaveAttribute('aria-pressed', 'false')
+  const main = await download(page, '[data-external-flow]')
+  expect(createHash('sha256').update(main).digest('hex')).toBe(fields.crm85m.sha256)
+  await scan(page)
 })

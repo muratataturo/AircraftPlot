@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { useLanguage, type Locale, type Translator } from '../common'
 import { evaluate } from '../generated/kernel'
+import crmReference from '../generated/volume-crm-reference.json'
 import { encode, fresh, studies } from './catalog'
 import { Mini, Projection, type Angle } from './Drawing'
 import { fieldName, fields } from './fields'
@@ -548,6 +549,85 @@ function Gallery() {
             lang={lang}
           />
         </div>
+        <section className="ex-crm" data-research="crm" aria-labelledby="ex-crm-title">
+          <figure>
+            <img
+              src="../crm.jpg"
+              loading="lazy"
+              alt={t(
+                '全機の変位分布。左右の翼端で変位が大きい。',
+                'Whole-airframe displacement, largest near the wing tips.',
+              )}
+            />
+            <figcaption>
+              <span>
+                M 0.85 · {t('一次', '1st')} · {t('変位', 'Disp.')} ×25
+              </span>
+              <span>0</span>
+              <i aria-hidden />
+              <span>{crmReference.crm85.maxDispMm.toFixed(2)} mm</span>
+            </figcaption>
+          </figure>
+          <div>
+            <small>NASA CRM · DPW6 / SU2 → FEM</small>
+            <h2 id="ex-crm-title">
+              {t(
+                'マッハ数を変えると、翼はどれだけたわむ？',
+                'How does wing deflection change with Mach?',
+              )}
+            </h2>
+            <p>
+              {t(
+                'マッハ0.35と0.85で、ナセルを通る流れと主翼まわりの圧力を見比べます。次に動圧をそろえ、全機の変形をもう一度計算してみてください。',
+                'Compare the flow through the nacelles and the pressure around the wing at Mach 0.35 and 0.85. Then match dynamic pressure and solve for deformation again.',
+              )}
+            </p>
+            <div className="ex-crm-links">
+              <a
+                data-example-crm="crm"
+                href={'../?creative=bwb&show=volume&case=crm&plot=pressure&lang=' + lang}
+              >
+                M 0.35 · {t('圧力', 'Pressure')}
+                <ArrowRight />
+              </a>
+              <a
+                data-example-crm="crm85"
+                href={'../?creative=bwb&show=volume&case=crm85&plot=movement&lang=' + lang}
+              >
+                M 0.85 · {t('変位', 'Displacement')}
+                <ArrowRight />
+              </a>
+              <a
+                data-example-crm="mach"
+                href={'../?creative=bwb&show=volume&case=crm85&plot=mach&lang=' + lang}
+              >
+                {t('流れの断面', 'Flow slice')}
+                <ArrowRight />
+              </a>
+              <a
+                data-example-crm="muscl"
+                href={'../?creative=bwb&show=volume&case=crm85m&plot=mach&lang=' + lang}
+              >
+                MUSCL · M 0.85
+                <ArrowRight />
+              </a>
+              <a href="./volume/crm-airframe.zip" download>
+                <Download /> ZIP
+              </a>
+            </div>
+            <p className="ex-crm-note">
+              {t(
+                'NASAの研究用外形に基づく独自試算。垂直尾翼を含まず、推力なし。計算済みの非粘性流れから、均質な中実体の非線形FEMに圧力を渡します。',
+                'Independent study of the public reference geometry, without a vertical tail or thrust. Precomputed inviscid pressure loads a homogeneous solid in a nonlinear FEM solve.',
+              )}{' '}
+              <a
+                href={'https://github.com/muratataturo/' + app + '/tree/master/examples/volume/crm'}
+              >
+                {t('形状・条件・検証', 'Geometry, setup and checks')} ↗
+              </a>
+            </p>
+          </div>
+        </section>
       </main>
       <footer className="ex-wrap ex-foot">
         <p>

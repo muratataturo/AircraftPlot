@@ -1,6 +1,6 @@
 # 全機3D解析 · Creative Mode
 
-[翼胴一体機の圧力と変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2と四面体FEM](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [9つの実験](examples/volume/) · [計算結果ZIP](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [English guide](#english-guide)
+[翼胴一体機の圧力と変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2と四面体FEM](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [9つの実験](examples/volume/) · [NASA CRM 4例](examples/volume/crm/) · [計算結果ZIP](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [English guide](#english-guide)
 
 Creative Mode で機体を選び、**全機3D** を開きます。実験の目的は、入力を変えて形状・荷重・格子がどのように結果に影響するかを自分で確認することです。公開諸元には重複・推定・仮定があり、生成する形状は概念外形です。実機の強度、飛行性能、製造、運航、認証、安全の判断には使えません。
 
@@ -75,6 +75,46 @@ D3Q19格子ボルツマン法で低速の粘性流れを時間発展させます
 
 [12,288案](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume-data) と [600案の箱翼](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume-data&batch=table6) では、N = 24、迎角5°、横滑り0°、Re = 100、換算動圧500 Paで圧力による変形と別の2g上面荷重を計算します。粗い格子で同じ占有セル群になる案をまとめて確認できます。標準の材料はE = 70 GPa、ν = 0.3です。実機個別の材料や内部構造は推測できません。
 
+### 12,288案と箱翼600案の一括計算
+
+[集計表と再現用のコードを取得](https://github.com/muratataturo/IAEA/releases/download/v1.3.0/aircraft-3d-1.3.0.zip) · [カタログの出典と利用条件](https://github.com/muratataturo/IAEA/blob/v1.3.0/iaea/creative/data/SOURCES.md)
+
+同じ設計を2通りの計算時間で合計25,776回計算し、各回で圧力荷重と別の2g上面荷重の2つのつり合いを解きました。直交格子の外形と荷重を使った低Reの概念比較です。カタログの各行には派生型、重複、仮定した寸法があり、精密な実機モデルの件数を示すものではありません。
+
+| 対象 | 設計案 | 2.5 L/U で変動小 | 5 L/U で変動小 | 24分割で異なる占有形状 |
+| --- | ---: | ---: | ---: | ---: |
+| カタログ | 12,288 | 7,959 | 12,288 | 6,749 |
+| Table 6 箱翼 | 600 | 0 | 600 | 63 |
+
+`settled` は直近3区間で速度変化のRMSが10⁻⁴以下かつ各力係数の変化が `0.001 × max(1, |係数|)` 以下で、無次元時間が1以上の場合です。`snapshot` は変動の残る計算時点です。5 L/Uの結果も空間誤差、閉塞、質量保存、モデル適合性の検査が必要です。両方の時間で圧力転送と上面荷重の全ケースが構造の収束条件を満たしました。
+
+- `aircraft-3d.csv` と `box-600-3d.csv` は2.5 L/U、`-5L.csv` は5 L/Uです。格子速度0.075で800または1,600ステップを進め、最後の100または200ステップを平均します。各表の `index` は0始まりです。
+- `design_*` は形状生成に渡した寸法・質量など、`input_*` は計算条件です。`h` はセル幅 m、`blockage` は閉塞率、`areaM2` は係数に使った基準面積です。`meanLift`、`meanDrag`、`meanSide` は運動量交換で計算した無次元の力、`meanCp*` は表面圧力だけを積分した係数です。
+- `coupled_*` は圧力、`vertical_*` は上面荷重です。`relative` は相対残差、`minJ` は変形勾配の行列式の最小値、`maxDispMm` は最大変位 mm、`maxMisesMPa` は最大ミーゼス応力 MPa、`f*` と `r*` は荷重と反力 N です。
+- `grid-signatures.csv` は格子の占有配列を照合した表です。部品名や物理寸法が違っても同じ占有形状になることがあります。`model-review.csv` は入力が部分的な649件、寸法除外29件、開放骨組みを中実化してしまう1件の確認用です。例としてV-Linerの抗力係数はこのモデルでは極端に大きく、実機を表しません。`states.json` には件数と計算コードのSHA-256があります。
+
+```sh
+python -m iaea.creative.volume.screen short.csv --limit 5
+python -m iaea.creative.volume.screen long.csv --limit 5 --lengths 5
+python -m iaea.creative.volume.screen box.csv --source table6 --lengths 5 --limit 1
+```
+
+## NASA CRM の遷音速流れと全体変形
+
+[マッハ断面](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach) · [変形](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=movement) · [形状と再現手順](examples/volume/crm/README.md) · [4例のZIP](https://muratataturo.github.io/IAEA/examples/volume/crm-airframe.zip)
+
+[NASAの公開研究形状](https://www.nasa.gov/common_research_model/high-speed-crm/geometry/)から、主翼、胴体、ナセル、パイロン、水平尾翼を含む左右全幅のモデルを作りました。垂直尾翼は含みません。外形の接合部は近似しています。流体233,925四面体、表面50,792三角形、構造91,474四面体です。迎角2.5°、静圧101,325 Paで試します。
+
+| マッハ数 | 一次Roe 最大変位 mm | Roe + MUSCL 最大変位 mm | MUSCL 最大ミーゼス応力 MPa |
+| --- | ---: | ---: | ---: |
+| 0.35 | 22.32 | 38.07 | 9.01 |
+| 0.85 | 153.66 | 343.13 | 80.34 |
+| 0.85で動圧だけ0.35と同じに変更 | 26.06 | 58.20 | 13.63 |
+
+ブラウザは圧縮性Euler解の節点値から四面体と平面の交差を求め、断面内のマッハ数、圧力、速度ベクトルを表示します。構造には表面圧力を転送します。流体格子のみを約57万セルに細分すると、M 0.85のMUSCLで最大変位は374.80 mmでした。[格子と条件の比較](examples/volume/crm/sensitivity.csv)で感度を確認できます。
+
+[12条件の風洞比較](examples/volume/crm/wind-tunnel.csv)ではWBNP、WBT、WBの別形状を使用しました。揚力係数の差は約4〜14%、抗力係数は約83〜104%高くなりました。実験と合っていない抗力は燃費計算や実機評価に転用できません。風洞値の根拠と各構成の違いは[実験ガイド](examples/volume/crm/README.md)を参照してください。
+
 ## SU2の圧力と境界適合四面体
 
 [公開例を解く](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress)にはSU2のインストールは不要です。外部で算出した圧力を配布し、ブラウザとPythonで構造の計算をやり直します。構造格子は流体と同じ三角形を境界に持ちます。比較用に直交格子への転送も選べます。
@@ -134,6 +174,8 @@ python -m scripts.verify_volume --refine refinement.csv --sphere sphere.csv
 ## English guide
 
 Open **3D lab** in Creative Mode. [Run the built-in viscous flow and pressure transfer](https://muratataturo.github.io/IAEA/?creative=bwb&lang=en&show=volume&case=bwb&plot=pressure), [load the SU2 example](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en&show=volume&case=su2&plot=stress), or [compare catalog studies](https://muratataturo.github.io/IAEA/?creative=bwb&lang=en&show=volume-data). Inspect the actual mesh and vary the spacing, domain and time separately. Check convergence traces, reactions, pressure transfer errors and heat balance. Download the [worked studies](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) for recipes, results, CSV and VTK.
+
+[Explore the NASA CRM](https://muratataturo.github.io/IAEA/?creative=bwb&lang=en&show=volume&case=crm85m&plot=mach) with four full-span Euler and nonlinear TET4 cases. Review [mesh sensitivity and independent tunnel comparisons](examples/volume/crm/README.md#english). Drag differs by about a factor of two on the twelve comparison points. The catalog ZIP contains two durations of the low-Re solver for each of 12,288 concepts and 600 separate box-wing variants. At five convective times all meet the numerical time-variation check. Many entries share coarse-grid shapes, imputed values or components.
 
 The Python commands above work in either checkout. Replace `iaea.creative` with `aircraftplot.creative` in AircraftPlot. For custom geometry choose a watertight STL, unit, mass and reference area. Axes are +x aft, +y starboard, +z up. Files stay on the device. Keep the original STL and optional TET4 mesh with the JSON recipe. The recipe includes pressure samples for imported load cases.
 

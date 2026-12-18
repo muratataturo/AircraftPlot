@@ -874,3 +874,115 @@
     font-size: 12px;
   }
 }
+
+.ex-crm {
+  display: grid;
+  grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(18px, 2.4vw, 36px);
+  margin-top: 26px;
+  border-radius: 16px;
+  padding: clamp(18px, 2.1vw, 32px);
+  background: white;
+  border: 1px solid var(--border);
+}
+.ex-crm figure {
+  margin: 0;
+  padding: 14px 0;
+  color: #e3f7ff;
+  background: #132437;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ex-crm img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ex-crm figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 0;
+  font: 11px var(--mono, monospace);
+}
+.ex-crm figcaption span:first-child {
+  margin-right: auto;
+}
+.ex-crm figcaption i {
+  width: 29%;
+  height: 6px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #264d9c, #307fd2, #05bdb8, #9be88a, #fbee68, #ff7847);
+}
+.ex-crm small {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+.ex-crm h2 {
+  margin: 6px 0 10px;
+  font-size: clamp(19px, 1.53vw, 23px);
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+}
+.ex-crm p {
+  margin: 0;
+  line-height: 1.75;
+  font-size: 14px;
+}
+.ex-crm .ex-crm-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ex-crm-note a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ex-crm-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 15px 0;
+}
+.ex-crm-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 620;
+  border-radius: 7px;
+  background: var(--tint);
+  color: var(--accent);
+  padding: 10px 12px;
+}
+.ex-crm-links a:first-child,
+.ex-crm-links a:hover {
+  color: white;
+  background: var(--accent);
+}
+.ex-crm-links a:first-child:hover {
+  background: var(--hover);
+}
+.ex-crm-links svg {
+  height: 15px;
+  width: 15px;
+}
+@media (max-width: 830px) {
+  .ex-crm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ex-crm figcaption {
+    padding-inline: 9px;
+    font-size: 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ex-crm figcaption i {
+    flex: 1;
+    min-width: 30px;
+  }
+}

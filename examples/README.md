@@ -4,7 +4,7 @@
 
 [工学解析の手順](https://github.com/muratataturo/IAEA/tree/master/examples/engineering) · [熱・熱応力・構造・弾塑性・電池の実験用ZIP](https://muratataturo.github.io/IAEA/examples/engineering/engineering-examples.zip) · [4案の構造を比較](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=engineering&module=structure&compare=table6)
 
-[全機3D解析の9つの実験](volume/) · [FEM・CFD・熱伝導の入力と結果を保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [3次元の圧力と変形を比較](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure)
+[NASA CRM のマッハ断面と3D変形](volume/crm/) · [全機3D解析の9つの実験](volume/) · [FEM・CFD・熱伝導の入力と結果を保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [3次元の圧力と変形を比較](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure)
 
 ## Creative Modeで試してほしい設計
 

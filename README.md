@@ -2,7 +2,7 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
-[**全機3D解析を開く**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力で四面体FEMを解く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [12,288案の結果](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume-data) · [9つの実験](examples/volume/) · [数値解法と検証](VOLUME.md)
+[**全機3D解析を開く**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力で四面体FEMを解く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [12,288案の結果](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume-data) · [NASA CRM 4例](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach) · [9つの実験](examples/volume/) · [数値解法と検証](VOLUME.md)
 
 [**Examples · Creative Modeで試してほしい5つの設計**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [設計ファイルと出典](examples/) · [English examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=en)
 
@@ -19,6 +19,12 @@
 [Creative Mode in English](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en) supports parametric concept studies, comparison, and links between the two apps. See the [guide](CREATIVE.md#english-guide) and [data credits](aircraftplot/creative/data/SOURCES.md) for the scope of the models and the licenses of the individual tables.
 
 ## 全機3D解析
+
+[![NASA CRM の全幅モデルと計算した変形](web/public/crm.jpg)](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach)
+
+[NASAの研究形状で遷音速の流れを開く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach)と、マッハ数・圧力の断面と3D変形を調べられます。SU2で事前計算した4つの圧力分布から、ブラウザが91,474個の四面体で有限変形を解きます。構成を変えた12条件の風洞比較で、Eulerの抗力係数は実験値より約83〜104%高くなりました。[格子感度・風洞比較・再現手順](examples/volume/crm/)を確認してください。
+
+[4例の計算結果とVTK](https://muratataturo.github.io/AircraftPlot/examples/volume/crm-airframe.zip) · [SU2の流体格子と生データ](https://github.com/muratataturo/AircraftPlot/releases/download/v1.3.0/su2-fitted-1.3.0.zip) · [全設計の低Re CFDと3D FEMの集計](https://github.com/muratataturo/AircraftPlot/releases/download/v1.3.0/aircraft-3d-1.3.0.zip)
 
 [翼胴一体機](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=bwb&lang=ja&plot=pressure)では、圧力・流線・速度断面を確認し、格子分割や迎角を変えて、圧力で生じる変位と応力を比較できます。ほかにも[ボックス翼の除荷](https://muratataturo.github.io/AircraftPlot/?creative=box&show=volume&case=plastic&lang=ja)、[発熱による機体の変形](https://muratataturo.github.io/AircraftPlot/?creative=evlift&show=volume&case=heat&lang=ja)、[STLの読み込み](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=stl&lang=ja)を試せます。
 
@@ -76,7 +82,8 @@ Creative Mode also exports the current design as JSON, scenario comparisons as C
 ## Python 3.11+
 
 ```sh
-python -m pip install https://github.com/muratataturo/AircraftPlot/releases/download/v1.2.0/aircraftplot-1.2.0-py3-none-any.whl
+python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.3.0/aircraftplot-1.3.0-py3-none-any.whl"
+python -m aircraftplot.creative.volume bwb --mode coupled --grid 24 --vtk airframe
 python -m aircraftplot.creative.engineering evlift --fixed-kg 2700 --save engineering.json --csv histories.csv
 python -m aircraftplot.creative --find "Airbus A320"
 python -m aircraftplot.creative bwb --glb wing.glb --save wing.json

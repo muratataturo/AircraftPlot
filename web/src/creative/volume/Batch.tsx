@@ -17,6 +17,7 @@ import { gradeName, originLabel } from '../Library'
 import { Mini } from '../Drawing'
 import { number, safeCell, type T, type Entry, type Draft, type Design } from '../types'
 import { volume } from './inputs'
+import { review, caution } from './review'
 import './batch.css'
 
 type Row = [
@@ -277,6 +278,9 @@ export default function Batch({ atlas, t, lang, close }: Props) {
     const visible = rows.filter(({ row, record }) => {
       if (!table && (!matches(record, keys) || (origin && origin !== record.origin))) return false
       if (match != null && row[1] !== match) return false
+      if (flow === 'review') return !!review(record.id)
+      if (flow === 'screened')
+        return !review(record.id) && !flagged(row) && row[2] === 1 && row[3] === 1 && row[4] === 1
       if (flow === 'flagged') return flagged(row)
       if (flow === 'stop') return typeof row[2] === 'string' || row[3] !== 1 || row[4] !== 1
       return flow === '' || String(row[2]) === flow
@@ -330,6 +334,8 @@ export default function Batch({ atlas, t, lang, close }: Props) {
           'name',
           'source',
           'coverage',
+          'modelReview',
+          'omitted',
           'lengths',
           'area_m2',
           'span_m',
@@ -343,6 +349,8 @@ export default function Batch({ atlas, t, lang, close }: Props) {
           safeCell(title),
           safeCell(record.link ?? ''),
           record.grade,
+          review(record.id) ?? '',
+          safeCell(record.omitted ?? ''),
           long ? 5 : 2.5,
           d.area,
           d.span,
@@ -493,6 +501,8 @@ export default function Batch({ atlas, t, lang, close }: Props) {
               <option value="">{t('全状態', 'All states')}</option>
               <option value="1">{t('流れの変化小', 'Small flow change')}</option>
               <option value="0">{t('流れが変化中', 'Still changing')}</option>
+              <option value="review">{t('形状を要確認', 'Review geometry')}</option>
+              <option value="screened">{t('変化小・注意表示なし', 'Settled, no flags')}</option>
               <option value="flagged">
                 {t('閉塞・密度・Maに注意', 'Check blockage / Mach / density')}
               </option>
@@ -595,6 +605,14 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                   {t('翼幅', 'Span')} {number(selected.d.span)} m · {number(selected.d.area)} m² ·{' '}
                   {number(selected.d.mass)} kg {table && '· λ ' + selected.d.taper}
                 </p>
+                {review(selected.record.id) && (
+                  <p data-model-review={review(selected.record.id)}>
+                    {caution(selected.record.id, t)}{' '}
+                    <a href={selected.record.link} target="_blank" rel="noreferrer">
+                      {t('出典', 'Source')} ↗
+                    </a>
+                  </p>
+                )}
                 <p>
                   {status(selected.row, t)} · RMS {format(selected.row[12])} · Ma{' '}
                   {format(selected.row[14])} · {t('閉塞率', 'Blockage')}{' '}
@@ -719,6 +737,7 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                         <td data-flow={row[2]}>
                           {status(row, t)}
                           {flagged(row) && ' !'}
+                          {review(record.id) && ' †'}
                         </td>
                         {row.slice(6, 12).map((x, i) => (
                           <td key={i}>{format(x as number | null)}</td>
@@ -731,8 +750,8 @@ export default function Batch({ atlas, t, lang, close }: Props) {
               <div className="vb-foot">
                 <p>
                   {t(
-                    '格子IDは大きさと部材名を除いた占有形状です。重複や補完値を含みます。! は閉塞率8%、Ma 0.3、密度変化5%のいずれかを超えた結果です。',
-                    'Grid IDs ignore scale and part tags. Includes duplicates and assumed data. ! indicates blockage >8%, Mach >0.3 or density change >5%.',
+                    '格子IDは大きさと部材名を除いた占有形状です。重複や補完値を含みます。† は形状を要確認。! は閉塞率8%、Ma 0.3、密度変化5%のいずれかを超えた結果です。',
+                    'Grid IDs ignore scale and part tags. Includes duplicates and assumptions. † Review geometry. ! Blockage >8%, Mach >0.3 or density change >5%.',
                   )}
                 </p>
                 <nav aria-label={t('結果のページ', 'Result pages')}>

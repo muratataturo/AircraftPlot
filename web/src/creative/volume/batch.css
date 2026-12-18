@@ -480,3 +480,15 @@
     gap: 6px;
   }
 }
+
+.vb-detail p[data-model-review] {
+  color: #793309;
+  background: #fff1de;
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.vb-detail p[data-model-review] a {
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+}

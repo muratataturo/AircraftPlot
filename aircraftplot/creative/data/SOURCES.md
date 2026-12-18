@@ -6,6 +6,8 @@ The applications contain separately attributed numerical tables. The MIT softwar
 
 The numeric entries and identifiers are adapted from English Wikipedia's [Aircraft specs](https://en.wikipedia.org/wiki/Template:Aircraft_specs) transclusions under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The converted table is available under the same terms. Each rev is the permanent revision ID at https://en.wikipedia.org/w/index.php?oldid=REV with its article history and contributors. The apps and CSVs link to those revisions. Japanese labels come from the linked article titles. Changes include numeric extraction, omission of ambiguous and outlying fields, SI conversion, normalization, variant separation, heuristic layout classification and independent illustrative scenarios. The records can include prototypes, historical designs, proposals and more than one entry per family. Wikipedia does not endorse these apps.
 
+Version 1.3 corrects [LZ 13 Hansa](https://en.wikipedia.org/w/index.php?oldid=1388119681) to an airship, retaining the diameter and gas volume from the same revision. The [V-Liner](https://en.wikipedia.org/w/index.php?oldid=1321149642) entry retains the long overall length of the proposed advertising framework. Its filled template is a poor approximation of that open frame. Review markers on these data describe the model fit and available inputs only.
+
 ## Screening for inconsistent fields
 
 An empty field is unknown, excluded or inapplicable. The `omitted` column flags selected checks with pipe-separated field/reason codes. The normalized tables do not retain every rejected value. The original source link allows review. Counts describe field availability and say nothing about measurement accuracy.

@@ -1,0 +1,28 @@
+{
+  "gmsh": "4.15.2",
+  "warnings": [],
+  "source": "STEP/DPW6_CRM_wbnpt_ih+0_v09_2016-01-28_cf.stp",
+  "sourceSHA256": "a965d7e6fac690c6d01f453e65d9ef1046500069d97bd01c501eb6865010beae",
+  "stlSHA256": "d0885224e23d03c1758c7239cc2f2b95998bd71edd1b88959c6648a63e3dceff",
+  "unit": "m",
+  "referenceAreaM2": 383.6895552,
+  "referenceXYZ": [
+    33.67786,
+    0.0,
+    4.51993
+  ],
+  "configuration": "wbnpt",
+  "mesh": "fine",
+  "targetM": 0.45,
+  "curvature": 18,
+  "facets": 50792,
+  "points": 25394,
+  "relativeVolumeChange": 4.105647966732007e-08,
+  "volumeM3": 1808.393773769308,
+  "minQuality": 0.032926488802896836,
+  "extentM": [
+    64.36238360404968,
+    58.920230865478516,
+    8.773966118693352
+  ]
+}

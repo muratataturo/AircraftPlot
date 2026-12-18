@@ -7,6 +7,7 @@ export type Geometry = { unit: Unit; areaM2: number; massKg: number; sha256: str
 export type Pressure = {
   schema: 'aero-pressure/1'
   solver: 'SU2 Euler'
+  method?: 'roe-muscl'
   mach: number
   angle: number
   sideslip: number
@@ -23,11 +24,20 @@ export type Surface = {
   tetra?: ArrayBuffer
   tetraSha256?: string
 }
-export type LocalStudy = Surface & { name: string; settings: Inputs }
+export const crmCases = {
+  crm: { mach: 0.35, muscl: false },
+  crm85: { mach: 0.85, muscl: false },
+  crm35m: { mach: 0.35, muscl: true },
+  crm85m: { mach: 0.85, muscl: true },
+} as const
+export type CRM = keyof typeof crmCases
+export const isCRM = (key?: string | null): key is CRM => !!key && Object.hasOwn(crmCases, key)
+export type Demo = 'stl' | 'su2' | CRM
+export type LocalStudy = Surface & { name: string; settings: Inputs; demo?: Demo }
 export type SurfaceFields = Pick<Geometry, 'unit' | 'massKg' | 'areaM2'>
 export type SurfaceControls = {
   local?: LocalStudy
-  attach: (files?: File[], su2?: boolean) => void
+  attach: (files?: File[], demo?: Demo) => void
   leave: () => void
   update: (changes: Partial<SurfaceFields>) => void
 }
@@ -51,6 +61,7 @@ export function rescale(local: LocalStudy, changes: Partial<SurfaceFields>): Loc
 export type Request = {
   stl: Blob
   recipe?: Blob
+  recipeSHA256?: string
   tetra?: Blob
   unit: Unit
   massKg: number
@@ -67,7 +78,8 @@ function checkedPressure(p: Pressure, n: number) {
   if (
     p?.schema !== 'aero-pressure/1' ||
     p.solver !== 'SU2 Euler' ||
-    Object.keys(p).length !== 10 ||
+    (Object.hasOwn(p, 'method') && p.method !== 'roe-muscl') ||
+    Object.keys(p).length !== (p.method ? 11 : 10) ||
     !valid(p.mach, 0.01, 2) ||
     !valid(p.angle, -20, 20) ||
     !valid(p.sideslip, -15, 15) ||
@@ -112,6 +124,8 @@ export async function readSurface(
   let { areaM2, massKg, unit } = request
   let settings: Inputs = { ...request.settings, blades: 'omit', source: 'all', load: 'upper' }
   if (recipe) {
+    if (request.recipeSHA256 && (await digest(await recipe.arrayBuffer())) !== request.recipeSHA256)
+      throw 25
     const data = JSON.parse(await recipe.text())
     if (
       !data ||

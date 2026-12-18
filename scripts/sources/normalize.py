@@ -43,6 +43,10 @@ def scale(v, f=1):
 def hull(name, info, engines, span, year, jet=False, turbo=False, rotor=False):
     """Categorize a model for a *schematic* mesh, never to identify an exact subtype."""
     s = (name + " " + info).lower()
+    # This revision has an empty type and no Zeppelin prefix. The pre-1914
+    # fallback would turn the hull and its diameter into a fictitious biplane.
+    if name.casefold() == "lz 13 hansa":
+        return "blimp"
     if re.search(r"airship|dirigible|blimp|zeppelin|balloon|aerostat", s) and not re.search(
         "airship fighter|zeppelin.staaken|zeppelin-lindau|zeppelin rammer", s
     ):

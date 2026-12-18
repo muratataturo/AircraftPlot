@@ -1024,3 +1024,102 @@
   height: 32px;
   color: var(--accent);
 }
+
+.vl-view[data-cfd-slice] .vl-mark,
+.vl-flow-status {
+  background: #102135e8;
+  color: #e2f5ff;
+  font-family: var(--mono);
+}
+.vl-flow-status {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  padding: 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.cr-root .vl-flow-status button,
+.cr-root .vl-draw-tools a[data-external-flow] {
+  color: #ace5ea;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.vl-evidence summary {
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  color: var(--accent);
+}
+.vl-evidence .vl-panel-title {
+  margin-top: 12px;
+}
+.vl-evidence a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.vl-evidence a svg {
+  width: 15px;
+}
+.vl-evidence .vl-over tr:last-child {
+  background: transparent;
+}
+.vl-evidence tbody tr:hover {
+  background: var(--tint);
+}
+.vl-evidence td {
+  font-variant-numeric: tabular-nums;
+}
+
+.vl-stl .vl-stl-actions + .vl-stl-actions {
+  margin-top: 6px;
+}
+.vl-window .vl-stl button.vl-preset[aria-pressed='true'] {
+  opacity: 1;
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  cursor: default;
+}
+
+.cr-root .vl-window .vl-figure .vl-draw-tools a[data-external-flow] {
+  padding: 6px 8px;
+  border-radius: 5px;
+  color: #d1f7fa;
+  background-color: #193a51;
+  white-space: nowrap;
+}
+.cr-root .vl-window .vl-figure .vl-draw-tools a[data-external-flow]:is(:hover, :focus-visible) {
+  background-color: #d1f7fa;
+  color: #14354c;
+}
+
+.vl-wind-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+}
+.vl-wind-ref,
+.vl-wind-sim {
+  display: block;
+  height: 3px;
+  margin: 3px 0 0 auto;
+  border-radius: 1px;
+}
+.vl-wind-ref {
+  background: #30837f;
+}
+.vl-wind-sim {
+  background: #b96630;
+}
+.vl-evidence [data-wind-delta] strong {
+  white-space: nowrap;
+}

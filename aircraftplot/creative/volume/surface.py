@@ -112,7 +112,8 @@ def check_pressure(profile, count):
         not isinstance(profile, dict)
         or profile.get("schema") != PRESSURE_SCHEMA
         or profile.get("solver") != "SU2 Euler"
-        or set(profile) != set(PRESSURE_FIELDS) | {"schema", "solver", "cp"}
+        or ("method" in profile and profile["method"] != "roe-muscl")
+        or set(profile) - {"method"} != set(PRESSURE_FIELDS) | {"schema", "solver", "cp"}
     ):
         raise ValueError("Invalid external pressure field")
     for k, (low, high) in PRESSURE_FIELDS.items():

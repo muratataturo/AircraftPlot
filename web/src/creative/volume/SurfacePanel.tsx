@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { FileUp, Box, ArrowLeft } from 'lucide-react'
 import type { T } from '../types'
-import { meshCounts, scale, type Unit, type SurfaceControls } from './stl'
+import { crmCases, isCRM, meshCounts, scale, type Unit, type SurfaceControls } from './stl'
 
 function Value({
   name,
@@ -56,39 +56,95 @@ export function SurfacePanel({
 }) {
   const input = useRef<HTMLInputElement>(null)
   const { local, attach, leave, update } = controls
+  const crm = local?.demo && isCRM(local.demo) ? crmCases[local.demo] : undefined
   return (
     <div className="vl-stl">
       {local && (
         <fieldset data-stl-active disabled={busy}>
           <h4>
-            {t('ローカル形状', 'Local geometry')}
+            {crm ? 'NASA CRM · DPW6' : t('ローカル形状', 'Local geometry')}
             <span>STL</span>
           </h4>
           <div className="vl-stl-info">
             {(local.triangles.length / 10).toLocaleString('en-US')} {t('三角形', 'triangles')} ·
             SHA256 {local.geometry.sha256.slice(0, 8)}…
           </div>
-          <label className="vl-input">
-            {t('元の長さの単位', 'STL length unit')}
-            <select
-              disabled={!!local.pressure}
-              data-stl-unit
-              value={local.geometry.unit}
-              onChange={(e) => update({ unit: e.target.value as Unit })}
-            >
-              {Object.keys(scale).map((k) => (
-                <option value={k} key={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Value
-            name={t('総質量', 'Gross mass')}
-            unit="kg"
-            value={local.geometry.massKg}
-            change={(massKg) => update({ massKg })}
-          />
+          {crm && (
+            <>
+              <p>
+                {t(
+                  'NASA公開の研究機の独自試算です。主翼・胴体・ナセル・パイロン・水平尾翼を含み、垂直尾翼と推力は含みません。',
+                  'Independent study of wing, body, nacelles, pylons and horizontal tail. No vertical fin or thrust.',
+                )}
+              </p>
+              <div className="vl-stl-actions">
+                {(crm.muscl ? (['crm35m', 'crm85m'] as const) : (['crm', 'crm85'] as const)).map(
+                  (demo) => (
+                    <button
+                      key={demo}
+                      data-crm-mode={demo}
+                      type="button"
+                      aria-pressed={demo === local.demo}
+                      className="vl-preset"
+                      disabled={busy || demo === local.demo}
+                      onClick={() => attach(undefined, demo)}
+                    >
+                      M {crmCases[demo].mach}
+                    </button>
+                  ),
+                )}
+              </div>
+              <div className="vl-stl-actions">
+                {(crm.mach === 0.35
+                  ? (['crm', 'crm35m'] as const)
+                  : (['crm85', 'crm85m'] as const)
+                ).map((demo) => (
+                  <button
+                    key={demo}
+                    type="button"
+                    data-crm-method={demo}
+                    aria-pressed={demo === local.demo}
+                    disabled={busy || demo === local.demo}
+                    className="vl-preset"
+                    onClick={() => attach(undefined, demo)}
+                  >
+                    {crmCases[demo].muscl ? 'Roe · MUSCL' : t('Roe · 一次', 'Roe · 1st')}
+                  </button>
+                ))}
+              </div>
+              <p>
+                {t(
+                  '切替時は圧力と初期条件を読み直します。静圧は101,325 Paで固定です。',
+                  'Switching reloads the pressure and initial settings. Static pressure stays at 101,325 Pa.',
+                )}
+              </p>
+            </>
+          )}
+          {!local.pressure && (
+            <label className="vl-input">
+              {t('元の長さの単位', 'STL length unit')}
+              <select
+                disabled={!!local.pressure}
+                data-stl-unit
+                value={local.geometry.unit}
+                onChange={(e) => update({ unit: e.target.value as Unit })}
+              >
+                {Object.keys(scale).map((k) => (
+                  <option value={k} key={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {(!local.pressure || local.settings.mode === 'solid') && (
+            <Value
+              name={t('総質量', 'Gross mass')}
+              unit="kg"
+              value={local.geometry.massKg}
+              change={(massKg) => update({ massKg })}
+            />
+          )}
           {!local.pressure && (
             <Value
               name={t('基準面積', 'Reference area')}
@@ -99,9 +155,10 @@ export function SurfacePanel({
           )}
           {local.pressure && (
             <p data-external-profile>
-              SU2 Euler · M {local.pressure.mach} · α {local.pressure.angle}° · β{' '}
-              {local.pressure.sideslip}°<br />S {local.geometry.areaM2} m² ·{' '}
-              {local.pressure.cells.toLocaleString('en-US')} {t('流体要素', 'flow cells')}
+              SU2 Euler{local.pressure.method === 'roe-muscl' ? ' · MUSCL' : ''} · M{' '}
+              {local.pressure.mach} · α {local.pressure.angle}° · β {local.pressure.sideslip}°<br />
+              S {local.geometry.areaM2} m² · {local.pressure.cells.toLocaleString('en-US')}{' '}
+              {t('流体要素', 'flow cells')}
               {local.tetra && (
                 <>
                   <br />
@@ -110,20 +167,27 @@ export function SurfacePanel({
               )}
             </p>
           )}
-          <p>
-            {t(
-              '面積0で格子の前面投影面積を使います。荷重倍数を指定する場合は質量が必要です。',
-              'Area 0 uses the grid frontal projection. Enter mass for a distributed g-load.',
-            )}
-          </p>
-          {local.triangles.length > 300000 && (
+          {(!local.pressure || local.settings.mode === 'solid') && (
             <p>
               {t(
-                '3万面を超える形状は計算格子で表示します。',
-                'Above 30,000 triangles, plots use the solution grid.',
+                '面積0で格子の前面投影面積を使います。荷重倍数を指定する場合は質量が必要です。',
+                'Area 0 uses the grid frontal projection. Enter mass for a distributed g-load.',
               )}
             </p>
           )}
+          {local.triangles.length > 300000 &&
+            !(
+              local.settings.mode === 'coupled' &&
+              local.settings.pressureGrid === 'tet4' &&
+              local.tetra
+            ) && (
+              <p>
+                {t(
+                  '3万面を超える形状は計算格子で表示します。',
+                  'Above 30,000 triangles, plots use the solution grid.',
+                )}
+              </p>
+            )}
           <button type="button" className="vl-preset" data-leave-stl onClick={leave}>
             <ArrowLeft />
             {t('カタログ機に戻る', 'Return to catalog model')}
@@ -190,10 +254,20 @@ export function SurfacePanel({
           className="vl-preset"
           disabled={busy}
           data-su2-demo
-          onClick={() => attach(undefined, true)}
+          onClick={() => attach(undefined, 'su2')}
         >
           <Box />
           {t('SU2の圧力 → 四面体FEM', 'SU2 pressure → TET4')}
+        </button>
+        <button
+          type="button"
+          className="vl-preset"
+          data-crm-demo
+          disabled={busy}
+          onClick={() => attach(undefined, 'crm')}
+        >
+          <Box />
+          {t('NASA CRM · 旅客機の全機解析', 'NASA CRM · full transport')}
         </button>
         <p>
           {t(

@@ -8,7 +8,7 @@
 
 ## 全機3D解析
 
-[機体全体のCFDと変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力を四面体に転送](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [全案の一覧](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume-data) · [操作手順・数値解法・限界](VOLUME.md)
+[NASA CRM の遷音速と変形](examples/volume/crm/) · [機体全体のCFDと変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力を四面体に転送](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [全案の一覧](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume-data) · [操作手順・数値解法・限界](VOLUME.md)
 
 ## 工学解析
 

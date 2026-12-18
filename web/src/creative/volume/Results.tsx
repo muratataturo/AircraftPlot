@@ -191,6 +191,7 @@ export function Compare({
   disabled: boolean
 }) {
   if (rows.length < 2) return null
+  const pressure = rows.some((r) => r.settings.mode === 'coupled')
   const thermal = rows.some((r) => r.settings.mode === 'heat')
   const titles = [
     t('条件', 'Case'),
@@ -199,6 +200,7 @@ export function Compare({
     'Re',
     'tU/L',
     t('余白', 'Margin'),
+    ...(pressure ? ['q · Pa'] : []),
     'CL',
     'CD',
     ...(thermal ? [t('最高 °C', 'Peak °C')] : []),
@@ -256,6 +258,7 @@ export function Compare({
                   <td>{fluid ? s.reynolds : '—'}</td>
                   <td>{fluid ? fmt(a.flowTime, 2) : '—'}</td>
                   <td>{fluid ? s.margin : '—'}</td>
+                  {pressure && <td>{s.mode === 'coupled' ? fmt(s.pressurePa, 1) : '—'}</td>}
                   <td>{external ? fmt(a.meanCpLift, 4) : fluid ? fmt(a.meanLift, 4) : '—'}</td>
                   <td>{external ? fmt(a.meanCpDrag, 4) : fluid ? fmt(a.meanDrag, 4) : '—'}</td>
                   {thermal && <td>{s.mode === 'heat' ? fmt(a.maxC) : '—'}</td>}
@@ -484,8 +487,8 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                 {t('SU2 Eulerで計算済みの圧力場です。', 'Precomputed SU2 Euler pressure field.')}
               </b>{' '}
               {t(
-                'ここでは圧力を読み込み、構造を再計算します。非粘性・一次精度の試算です。抗力は格子と数値粘性の影響を受けます。',
-                'This view recomputes the structure under imported pressure. The first-order inviscid solution is sensitive to grid and numerical dissipation, especially drag.',
+                '読み込んだ非粘性流の圧力を使い、構造を再計算します。格子と数値粘性は抗力や変形に影響します。',
+                'The structure is recomputed under the imported inviscid pressure. Grid and numerical dissipation affect drag and deformation.',
               )}
             </div>
           </div>

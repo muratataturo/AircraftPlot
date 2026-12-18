@@ -693,3 +693,195 @@ def test_offline_su2_surface_integral_and_both_force_paths(tmp_path):
         assert stats["transferN"] < 1e-6 and stats["transferNm"] < 1e-6
         assert stats["relative"] < 1e-6
         assert sum(s["dCL"] for s in result["sections"]) == approx(checks["CL"], abs=1e-7)
+
+
+def test_crm_rejects_unknown_source_and_preexisting_files(tmp_path):
+    from zipfile import ZipFile
+
+    crm = importlib.import_module(v.__name__ + ".crm")
+    source = tmp_path / "nominal.stp"
+    source.write_bytes(b"unverified")
+    with pytest.raises(ValueError, match="unmodified"):
+        crm.source(source)
+    archive = tmp_path / "study.zip"
+    with ZipFile(archive, "w") as z:
+        z.writestr(crm.STEP, source.read_bytes())
+    with pytest.raises(ValueError, match="member size"):
+        crm.source(archive)
+    dest = tmp_path / "existing.stl"
+    dest.write_bytes(b"preserve")
+    with pytest.raises(SystemExit):
+        crm.main([str(archive), str(dest)])
+    assert dest.read_bytes() == b"preserve"
+
+
+@pytest.mark.parametrize(
+    "folder,prefix,recipe",
+    [
+        ("su2", "flow", "loads"),
+        ("crm", "flow", "crm"),
+        ("crm", "flow85", "crm85"),
+        ("crm", "flow35m", "crm35m"),
+        ("crm", "flow85m", "crm85m"),
+    ],
+)
+def test_published_flow_and_pressure_are_paired(folder, prefix, recipe):
+    import gzip
+    from hashlib import sha256
+
+    directory = ROOT / "examples/volume" / folder
+    study = json.loads((directory / (recipe + ".json")).read_bytes())
+    info = json.loads((directory / (prefix + ".fields.json")).read_bytes())
+    pressure = study["pressure"]
+    assert info["recipeSHA256"] == sha256((directory / (recipe + ".json")).read_bytes()).hexdigest()
+    assert (pressure.get("method") == "roe-muscl") == (recipe in ("crm35m", "crm85m"))
+    assert (
+        info["surface"]
+        == study["geometry"]["sha256"]
+        == sha256((directory / "loads.stl").read_bytes()).hexdigest()
+    )
+    assert study["tetraSha256"] == sha256((directory / "loads.tet").read_bytes()).hexdigest()
+    assert info["cells"] == pressure["cells"]
+    assert info["mach"] == pressure["mach"]
+    assert pressure["logRho"] <= -8 and all(math.isfinite(x) for x in pressure["cp"])
+    assert pressure["dynamicPa"] == approx(0.7 * 101325 * info["mach"] ** 2)
+    vtk = gzip.decompress((directory / (prefix + ".vtk.gz")).read_bytes())
+    assert len(vtk) == info["bytes"] and sha256(vtk).hexdigest() == info["sha256"]
+    offset = info["offsets"]
+    assert vtk.startswith(b"# vtk DataFile Version 3.0")
+    nodes = info["nodes"]
+    for cell in (0, info["cells"] // 2, info["cells"] - 1):
+        count, *ids = struct.unpack_from(">5I", vtk, offset["cells"] + cell * 20)
+        assert count == 4 and max(ids) < nodes and len(set(ids)) == 4
+        assert struct.unpack_from(">I", vtk, offset["types"] + 4 * cell) == (10,)
+
+    def field(name):
+        return struct.unpack_from(f">{nodes}f", vtk, offset[name])
+
+    assert max(field("Mach")) == info["maxMach"]
+    cp = field("Pressure_Coefficient")
+    assert min(cp) == info["cpMin"] and max(cp) == info["cpMax"]
+    for i, (p, c) in enumerate(zip(field("Pressure"), cp, strict=True)):
+        assert abs(p - 101325 - c * pressure["dynamicPa"]) < 0.05, i
+    if folder == "crm":
+        mesh = json.loads((directory / "mesh.json").read_bytes())
+        geometry = json.loads((directory / "geometry.json").read_bytes())
+        solid = json.loads((directory / "solid.json").read_bytes())
+        assert mesh["stlSha256"] == geometry["stlSHA256"]
+        assert mesh["facets"] * 3 == len(pressure["cp"])
+        assert mesh["cells"] == info["cells"]
+        assert mesh["nodes"] == nodes
+        assert mesh["bodyVolumeM3"] == approx(solid["volumeM3"], rel=1e-7)
+        assert not (mesh["warnings"] or solid["warnings"])
+        assert solid["tetraSha256"] == study["tetraSha256"]
+        assert geometry["configuration"] == "wbnpt"
+        reference = json.loads((directory / (recipe + "-integrals.json")).read_bytes())
+        history = importlib.import_module(v.__name__ + ".su2").history_row(
+            directory / (recipe + "-history.csv")
+        )
+        assert reference["iterations"] == int(history["Inner_Iter"]) + 1
+        assert reference["integrationError"] < 1e-7
+        assert reference["logRho"] == history["rms[Rho]"]
+        for key in ("CL", "CD", "CFx", "CFy", "CFz", "CMx", "CMy", "CMz"):
+            assert reference[key] == approx(history[key])
+
+
+def test_rare_airship_source_and_unsupported_geometry_reviews():
+    from scripts.volume_web import model_reviews
+
+    hansa = creative.catalog()["w18609141"]
+    assert hansa["layout"] == "blimp"
+    assert hansa["diameter"] == approx(46 * 0.3048)
+    assert hansa["volume"] > 0 and creative.design(hansa["id"])["layout"] == "blimp"
+    reviews = model_reviews(creative)
+    assert reviews["w34245527"] == "open-frame"
+    assert reviews["w42385752"] == "excluded-dimension"
+    assert "new-jet" not in reviews
+
+
+def test_tunnel_evidence_reconstructs_all_means_and_rejects_unmatched_data(tmp_path):
+    from scripts import benchmark_crm as benchmark
+
+    folder = ROOT / "examples/volume/crm"
+
+    def read(name):
+        with (folder / name).open(encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    summary = read("wind-tunnel.csv")
+    samples = read("interpolation.csv")
+    assert len(summary) == 12 and len(samples) == 26
+    assert len({row["meshSHA256"] for row in summary}) == 3
+    for r, (key, shape, mach, alpha, group) in zip(summary, benchmark.settings(), strict=True):
+        assert (r["case"], r["configuration"], r["source"]) == (key, shape, group)
+        assert float(r["nominalMach"]) == mach / 100 and float(r["alpha"]) == alpha
+        assert float(r["logRho"]) <= -8 and float(r["integralError"]) < 1e-8
+        subset = [p for p in samples if p["case"] == key]
+        for field in ("CL", "CD"):
+            measured = float(r["measured" + field])
+            delta = float(r[field]) - measured
+            assert float(r[field + "diff"]) == approx(delta)
+            assert float(r[field + "errorPct"]) == approx(100 * delta / measured)
+            if group == "DPW4":
+                assert not subset and measured == benchmark.DPW[shape][1 if field == "CL" else 2]
+                continue
+            assert [int(p["run"]) for p in subset] == benchmark.RUNS[shape][mach]
+            values = []
+            for p in subset:
+                lo, hi = float(p["low"]), float(p["high"])
+                weight = (alpha - lo) / (hi - lo)
+                assert 0 <= weight <= 1 and float(p["weight"]) == approx(weight)
+                value = float(p[field + "0"]) * (1 - weight) + float(p[field + "1"]) * weight
+                assert float(p[field]) == approx(value)
+                values.append(value)
+            assert measured == approx(math.fsum(values) / len(values))
+
+    file = tmp_path / "t197R74.csv"
+    header = "TEST,RUN,CONFIG,CONFT,CREYN,AWALL,MWALL,POINT,CLWALL,CDWALL\n"
+    a = "197,74,2,99,5,2,0.85,7,0.40,0.02\n"
+    b = "197,74,2,99,5,3,0.85,8,0.55,0.03\n"
+    file.write_text(header + b + a)
+
+    def check(angle=2.5):
+        return benchmark.interpolate(file, 74, "wbnp", 85, angle)
+
+    assert check()["CL"] == approx(0.475)
+    with pytest.raises(ValueError, match="outside"):
+        check(4)
+    with pytest.raises(ValueError, match="Unexpected"):
+        benchmark.interpolate(file, 74, "wbt", 85, 2.5)
+    for wrong in (
+        b.replace(",8,", ",7,"),
+        b.replace(",3,", ",2,"),
+        b.replace(",5,", ",6,"),
+        b.replace("0.55", "nan"),
+        b.replace("197,", "196,"),
+        b.replace("0.85", "0.87"),
+    ):
+        file.write_text(header + a + wrong)
+        with pytest.raises(ValueError):
+            check()
+
+
+def test_crm_sensitivity_pairs_have_identical_solids_for_flow_only_changes():
+    folder = ROOT / "examples/volume/crm"
+    with (folder / "sensitivity.csv").open(encoding="utf-8-sig", newline="") as stream:
+        table = list(csv.DictReader(stream))
+    assert len(table) == 14
+    refinements = [
+        r
+        for r in table
+        if r["method"] == "MUSCL"
+        and r["Mach"] == "0.85"
+        and r["case"] in {"transonic", "dense flow", "denser flow"}
+    ]
+    assert [int(r["flowCells"]) for r in refinements] == [233925, 353372, 571965]
+    assert len({r["tetraSHA256"] for r in refinements}) == 1
+    assert len({r["meshSHA256"] for r in refinements}) == 3
+    assert all(not r["flowWarning"] and not r["solidWarning"] for r in refinements)
+    for method in ("Roe 1", "MUSCL"):
+        subset = {r["case"]: r for r in table if r["method"] == method}
+        equal = subset["equal dynamic pressure"]
+        assert equal["meshSHA256"] == subset["transonic"]["meshSHA256"]
+        assert equal["qFEM_Pa"] == subset["reference"]["qFEM_Pa"]
+        assert equal["CL"] == subset["transonic"]["CL"]

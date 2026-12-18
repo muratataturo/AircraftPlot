@@ -38,17 +38,23 @@ import {
 } from './inputs'
 import { Controls } from './Controls'
 import { Figure, fmt } from './Figure'
+import { Evidence, referencePressure } from './Evidence'
+import { caution, review } from './review'
 import { Compare, Details, StatsLine } from './Results'
 import type { Scene } from './surface'
 import { exportJSON, exportStudy } from './export'
 import {
   localDefaults,
+  crmCases,
+  isCRM,
   meshCounts,
   rescale,
   type SurfaceFields,
+  type Demo,
   type LocalStudy,
   type Request,
 } from './stl'
+import { flowReference } from './tetSlice'
 import './volume.css'
 
 type Props = {
@@ -257,7 +263,9 @@ export default function VolumeLab({
       !webLimit(settings)
     )
   }
-  async function attach(files?: File[], su2 = false) {
+  async function attach(files?: File[], demo: Demo = 'stl') {
+    const research = isCRM(demo)
+    const su2 = demo !== 'stl'
     if (solver.current) return
     editing(false)
     stop(false)
@@ -281,19 +289,26 @@ export default function VolumeLab({
       let stl: Blob,
         recipe: Blob | undefined,
         tetra: Blob | undefined,
-        name = su2 ? 'SU2 · ' + t('全翼機', 'Lifting body') : 'lifting-body.stl'
+        name = research
+          ? 'CRM · M ' + crmCases[demo].mach + (crmCases[demo].muscl ? ' · MUSCL' : ' · Roe 1')
+          : su2
+            ? 'SU2 · ' + t('全翼機', 'Lifting body')
+            : 'lifting-body.stl'
       if (!files) {
-        const demo = async (ext: string) => {
-          const response = await fetch(
-            './examples/volume/' + (su2 ? 'su2/loads.' : 'lifting-body.') + ext,
-          )
+        const fetchInput = async (ext: string) => {
+          const base = research
+            ? 'crm/' + (ext === 'json' ? demo : 'loads')
+            : su2
+              ? 'su2/loads'
+              : 'lifting-body'
+          const response = await fetch('./examples/volume/' + base + '.' + ext)
           if (!response.ok) throw Error('Demo unavailable')
           return response.blob()
         }
         ;[stl, recipe, tetra] = await Promise.all([
-          demo('stl'),
-          demo('json'),
-          su2 ? demo('tet') : undefined,
+          fetchInput('stl'),
+          fetchInput('json'),
+          su2 ? fetchInput('tet') : undefined,
         ])
       } else {
         const model = files.find((f) => /\.stl$/i.test(f.name))
@@ -315,7 +330,7 @@ export default function VolumeLab({
           failed(data.code ?? 18)
           return
         }
-        const next = { ...data.study, name }
+        const next = { ...data.study, name, demo: files ? undefined : demo }
         end()
         discard()
         select(next)
@@ -323,7 +338,7 @@ export default function VolumeLab({
         if (
           recipe &&
           auto(next.settings) &&
-          next.triangles.length <= 300000 &&
+          (research || next.triangles.length <= 300000) &&
           (!tetra || su2 || tetra.size < 1600000)
         )
           solve(next.settings, next)
@@ -332,6 +347,7 @@ export default function VolumeLab({
       worker.postMessage({
         stl,
         recipe,
+        recipeSHA256: files ? undefined : flowReference(demo)?.recipeSHA256,
         tetra,
         unit: 'm',
         areaM2: 0,
@@ -365,6 +381,10 @@ export default function VolumeLab({
     worker.onmessage = ({ data }: MessageEvent<EventData>) => {
       if (solver.current !== worker) return
       if (data.kind === 'preview') {
+        if (study?.pressure && settings.mode === 'coupled') {
+          data.fields.SurfaceCp = Float64Array.from(study.pressure.cp)
+          data.fields.Triangles = study.triangles
+        }
         show({ stats: data.stats, fields: data.fields })
         report({
           stage:
@@ -423,10 +443,11 @@ export default function VolumeLab({
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    // Small runs can open live. Expensive imported studies require an explicit click.
+    // Known examples may run on open. Large user imports require an explicit click.
     const query = new URLSearchParams(location.search)
-    if (['stl', 'su2'].includes(query.get('case') ?? '') && !query.has('draft'))
-      void attach(undefined, query.get('case') === 'su2')
+    const demo = query.get('case')
+    if ((demo === 'stl' || demo === 'su2' || isCRM(demo)) && !query.has('draft'))
+      void attach(undefined, demo)
     else if (auto(s)) solve()
     return () => {
       solver.current?.terminate()
@@ -594,6 +615,11 @@ export default function VolumeLab({
             version={version}
           />
           <div className="vl-results" ref={scroll}>
+            {!local && review(draft.id) && (
+              <div className="vl-message is-alert" data-model-review={review(draft.id)}>
+                {caution(draft.id, t)}
+              </div>
+            )}
             {busy && (
               <section className="vl-progress" role="status">
                 <div>
@@ -697,25 +723,29 @@ export default function VolumeLab({
             )}
             {busy ? (
               preview ? (
-                <Figure
-                  key="preview"
-                  id={id}
-                  triangles={local?.triangles}
-                  scene={preview}
-                  d={draft.d}
-                  settings={s}
-                  t={t}
-                />
+                <div className="vl-complete" key={serial + 1}>
+                  <Figure
+                    key={external ? 'field' : 'preview'}
+                    id={id}
+                    triangles={local?.triangles}
+                    demo={local?.demo}
+                    scene={preview}
+                    d={draft.d}
+                    settings={s}
+                    t={t}
+                  />
+                </div>
               ) : (
                 <div className="vl-loading">{t('数値計算を準備中…', 'Preparing solver…')}</div>
               )
             ) : result ? (
-              <div className="vl-complete" data-volume-ready={serial}>
+              <div className="vl-complete" key={serial} data-volume-ready={serial}>
                 <StatsLine r={result} t={t} />
                 <Figure
-                  key={serial}
+                  key="field"
                   id={id}
                   triangles={local?.triangles}
+                  demo={local?.demo}
                   scene={result}
                   d={draft.d}
                   settings={result.settings}
@@ -735,10 +765,32 @@ export default function VolumeLab({
                   )}
                   <p>
                     {t(
-                      'ドラッグで回転 · 指した位置の値を表示',
-                      'Drag to rotate · point to inspect',
+                      'ドラッグで回転・断面移動 · 指した位置の値を表示',
+                      'Drag to rotate or pan slices · point to inspect',
                     )}
                   </p>
+                  {!stale &&
+                    (local?.demo === 'crm85' || local?.demo === 'crm85m') &&
+                    external &&
+                    local.pressure && (
+                      <button
+                        data-equal-pressure
+                        onClick={() =>
+                          repeat({
+                            ...result.settings,
+                            pressurePa:
+                              s.pressurePa === referencePressure
+                                ? local.pressure!.dynamicPa
+                                : referencePressure,
+                          })
+                        }
+                      >
+                        <ArrowRightLeft />
+                        {s.pressurePa === referencePressure
+                          ? t('M 0.85の動圧に戻す', 'Restore M 0.85 q')
+                          : t('動圧をM 0.35にそろえる', 'Match M 0.35 q')}
+                      </button>
+                    )}
                   {!stale && local?.tetra && external && (
                     <button
                       data-switch-mesh
@@ -790,6 +842,14 @@ export default function VolumeLab({
                   )}
                 </div>
                 <Compare rows={rows} t={t} id={id} rerun={repeat} disabled={busy} />
+                {(result.fields.Flow || (result.fields.SurfaceCp && local?.demo)) && (
+                  <Evidence
+                    key={id}
+                    demo={result.fields.SurfaceCp ? local?.demo : undefined}
+                    t={t}
+                    initial={id}
+                  />
+                )}
                 <Details r={result} t={t} id={id} />
               </div>
             ) : (

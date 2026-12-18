@@ -13,6 +13,8 @@ import {
 } from './paint'
 import type { Inputs } from './inputs'
 import { streamlines } from './streams'
+import { flowReference, paintTetSlice, readFlow, tetPlane, tetRange, type Flow } from './tetSlice'
+import { crmCases, isCRM, type Demo } from './stl'
 
 export const fmt = (n: number, digits = 3) => {
   if (!Number.isFinite(n)) return '—'
@@ -51,7 +53,9 @@ export function Figure({
   t,
   id,
   triangles,
+  demo,
 }: {
+  demo?: Demo
   triangles?: Float64Array
   scene: Scene
   d: Design
@@ -60,15 +64,27 @@ export function Figure({
   id: string
 }) {
   const { stats, fields } = scene
+  const external = fields.SurfaceCp ? flowReference(demo) : undefined
+  const [volume, setVolume] = useState<Flow>()
+  const [error, setError] = useState(false)
+  const [attempt, retry] = useState(0)
+  const tab = (k: Plot) =>
+    k === 'speed' && external ? t('マッハ数断面', 'Mach slice') : t(...label[k])
   const available: Plot[] = []
   if (fields.Temperature) available.push('temperature')
   if (fields.Plastic) available.push('plastic')
   if (fields.Disp) available.push('stress', 'movement')
   if (fields.SurfaceCp) available.push('pressure')
-  if (fields.Flow) available.push('pressure', 'speed', 'section')
+  if (fields.Flow) available.push('pressure')
+  if (fields.Flow || external) available.push('speed', 'section')
   if (!available.length) available.push('mesh')
   const [focus, select] = useState<Plot>(() => {
-    const requested = new URLSearchParams(window.location.search).get('plot') as Plot
+    const query = new URLSearchParams(window.location.search).get('plot')
+    const requested = query === 'mach' && external ? 'speed' : (query as Plot)
+    if (fields.SurfaceCp && !fields.Disp && !available.includes(requested)) {
+      // The incoming FEM fields are selectable after the pressure preview.
+      return requested === 'movement' || requested === 'plastic' ? requested : 'stress'
+    }
     return available.includes(requested)
       ? requested
       : fields.Temperature
@@ -84,6 +100,24 @@ export function Figure({
   const plot = available.includes(focus) ? focus : available[0]
   const solid = plot === 'plastic' || plot === 'stress' || plot === 'movement'
   const section = plot === 'speed' || plot === 'section'
+  const source = section ? external : undefined
+  const flow = volume?.spec === source ? volume : undefined
+  useEffect(() => {
+    if (!source || flow) return
+    const controller = new AbortController()
+    const { signal } = controller
+    setError(false)
+    void fetch(source.url, { signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('VTK')
+        const next = await readFlow(source, await response.arrayBuffer())
+        if (!signal.aborted) setVolume(next)
+      })
+      .catch(() => {
+        if (!signal.aborted) setError(true)
+      })
+    return () => controller.abort()
+  }, [source, flow, attempt])
   const [camera, move] = useState(initial)
   const [grid, showGrid] = useState(false)
   const [left, half] = useState(false)
@@ -94,12 +128,16 @@ export function Figure({
     [scene, streams, plot],
   )
   const [exaggerated, magnify] = useState(true)
+  const transport = isCRM(demo)
+  const [contrast, setContrast] = useState(false)
+  const [sonic, setSonic] = useState(true)
   const [plane, orient] = useState(0),
-    [percent, position] = useState(50),
+    [percent, position] = useState(transport && external ? 67 : 50),
     [arrows, showArrows] = useState(true)
   const [probe, point] = useState<Probe>()
   const [size, resize] = useState<[number, number, number]>([640, 360, 1])
-  const gridOnly = (triangles?.length ?? 0) > 300000
+  const gridOnly =
+    !fields.Tets && !(fields.SurfaceCp && plot === 'pressure') && (triangles?.length ?? 0) > 300000
   const mesh = grid || gridOnly || plot === 'mesh'
   const ref = useRef<HTMLCanvasElement>(null)
   const pick = useRef<Picker>(() => undefined)
@@ -111,9 +149,12 @@ export function Figure({
         : buildSurface(scene, d, plot, mesh, left, settings.blades === 'fixed', triangles),
     [scene, d, plot, mesh, left, section, settings.blades, triangles],
   )
-  const [lo, hi] = useMemo(() => range(scene, plot), [scene, plot])
-  const slice = useMemo(() => sectionIndex(scene, plane, percent), [scene, plane, percent])
-  const unit = units[plot]
+  const [lo, hi] = useMemo(
+    () => (source ? tetRange(source, plot === 'speed', contrast) : range(scene, plot)),
+    [scene, plot, source, contrast],
+  )
+  const slice = source ? tetPlane(source, plane, percent) : sectionIndex(scene, plane, percent)
+  const unit = external && plot === 'speed' ? 'Mach' : units[plot]
   const factor =
     solid && exaggerated
       ? clip(
@@ -141,6 +182,12 @@ export function Figure({
     const c = ref.current!,
       ctx = c.getContext('2d')
     if (!ctx) return
+    delete c.dataset.drawn
+    if (source && !flow) {
+      pick.current = () => undefined
+      ctx.clearRect(0, 0, c.width, c.height)
+      return
+    }
     let active = true
     const h = requestAnimationFrame(() => {
       if (!active) return
@@ -149,18 +196,53 @@ export function Figure({
       c.height = Math.max(1, Math.round(h * r))
       pick.current = surf
         ? paintSurface(ctx, scene, surf, plot, camera, factor, mesh, hold && solid, r, lines)
-        : paintSlice(ctx, scene, plot, plane, percent, camera, arrows, r)
+        : flow
+          ? paintTetSlice(
+              ctx,
+              flow,
+              plot === 'speed',
+              plane,
+              percent,
+              camera,
+              arrows,
+              r,
+              grid,
+              contrast,
+              sonic,
+            )
+          : paintSlice(ctx, scene, plot, plane, percent, camera, arrows, r)
       c.dataset.drawn = plot
     })
     return () => {
       active = false
       cancelAnimationFrame(h)
     }
-  }, [scene, plot, camera, plane, percent, arrows, size, factor, surf, mesh, hold, solid, lines])
+  }, [
+    scene,
+    plot,
+    camera,
+    plane,
+    percent,
+    arrows,
+    size,
+    factor,
+    surf,
+    mesh,
+    hold,
+    solid,
+    lines,
+    source,
+    flow,
+    grid,
+    contrast,
+    sonic,
+  ])
   const describe = (x: number, y: number) => {
     const rect = ref.current!.getBoundingClientRect()
     point(pick.current(x - rect.x, y - rect.y))
   }
+  const minLabel = (source && contrast ? '≤ ' : '') + fmt(lo)
+  const maxLabel = (source && contrast ? '≥ ' : '') + fmt(hi)
   const png = () => {
     const c = ref.current!,
       out = document.createElement('canvas')
@@ -175,12 +257,22 @@ export function Figure({
     ctx.fillText(
       id +
         '  /  ' +
-        label[plot][1] +
-        '   ·   N=' +
-        settings.resolution +
+        (source && plot === 'speed' ? 'Mach slice' : label[plot][1]) +
+        (external
+          ? '   ·   M ' +
+            external.mach +
+            (isCRM(demo) && crmCases[demo].muscl ? ' MUSCL' : ' Roe 1')
+          : '') +
+        (source && plot === 'speed' && source.maxMach > 1 && sonic ? '   ·   M = 1 contour' : '') +
+        (source
+          ? '   ·   ' + slice.axis + '=' + fmt(slice.metres) + ' m'
+          : fields.Tets
+            ? '   ·   TET4'
+            : '   ·   N=' + settings.resolution) +
         (solid ? '  ·  displacement ×' + factor : ''),
       20,
       32,
+      c.width - 40,
     )
     const grad = ctx.createLinearGradient(20, 0, c.width - 20, 0)
     colors[plot].forEach((color, i) => grad.addColorStop(i / (colors[plot].length - 1), color))
@@ -188,9 +280,9 @@ export function Figure({
     ctx.fillRect(20, c.height + 60, c.width - 40, 10)
     ctx.fillStyle = '#edf6fe'
     ctx.font = '15px system-ui'
-    ctx.fillText(fmt(lo) + ' ' + unit, 20, c.height + 96)
+    ctx.fillText(minLabel + ' ' + unit, 20, c.height + 96)
     ctx.textAlign = 'right'
-    ctx.fillText(fmt(hi) + ' ' + unit, c.width - 20, c.height + 96)
+    ctx.fillText(maxLabel + ' ' + unit, c.width - 20, c.height + 96)
     out.toBlob((blob) => {
       if (blob) download(blob, id + '-' + plot + '.png')
     })
@@ -210,7 +302,7 @@ export function Figure({
                 reset()
               }}
             >
-              {t(...label[k])}
+              {tab(k)}
             </button>
           ))}
         </div>
@@ -240,6 +332,7 @@ export function Figure({
             <button
               title={t('画像で保存', 'Export PNG')}
               aria-label={t('画像で保存', 'Export PNG')}
+              disabled={!!source && !flow}
               onClick={png}
             >
               <CameraIcon />
@@ -247,13 +340,16 @@ export function Figure({
           )}
         </div>
       </div>
-      <div className="vl-view">
+      <div
+        className="vl-view"
+        data-cfd-slice={source ? (flow ? 'ready' : error ? 'error' : 'loading') : undefined}
+      >
         <canvas
           ref={ref}
           role="img"
           tabIndex={0}
           aria-label={
-            t(...label[plot]) +
+            tab(plot) +
             ' · ' +
             (section
               ? t('矢印キーで断面を移動', 'Change slice with arrow keys')
@@ -264,8 +360,10 @@ export function Figure({
               dy = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown')
             if (dx || dy) {
               e.preventDefault()
-              if (section) position((n) => clip(n + dx + dy, 0, 100))
-              else
+              if (section) {
+                point(undefined)
+                position((n) => clip(n + dx + dy, 0, 100))
+              } else
                 move((v) => ({
                   ...v,
                   yaw: v.yaw + dx * 10,
@@ -314,6 +412,17 @@ export function Figure({
             if (!drag.current) point(undefined)
           }}
         />
+        {source && !flow && (
+          <div className="vl-flow-status" role="status">
+            {error ? (
+              <button onClick={() => retry((n) => n + 1)}>
+                {t('流れ場を取得できませんでした。再試行', 'Could not load the flow field. Retry')}
+              </button>
+            ) : (
+              t('SU2 の流れ場を読み込み中…', 'Loading SU2 flow field…')
+            )}
+          </div>
+        )}
         {probe && plot !== 'mesh' && (
           <div className="vl-probe">
             <b>{probe.solid ? t('固体', 'Solid') : fmt(probe.value, 5) + ' ' + unit}</b> ·{' '}
@@ -322,7 +431,11 @@ export function Figure({
         )}
         <span className="vl-mark">
           {section
-            ? slice.axis + ' = ' + fmt(slice.metres) + ' m'
+            ? (source ? 'SU2 · M ' + source.mach + ' · ' : '') +
+              slice.axis +
+              ' = ' +
+              fmt(slice.metres) +
+              ' m'
             : fields.SurfaceCp && plot === 'pressure'
               ? t('SU2の圧力', 'SU2 pressure')
               : mesh
@@ -338,10 +451,10 @@ export function Figure({
       </div>
       {plot !== 'mesh' && (
         <div className="vl-bar">
-          <b>{fmt(lo)}</b>
+          <b>{minLabel}</b>
           <span style={{ background: 'linear-gradient(90deg,' + colors[plot].join(',') + ')' }} />
           <b>
-            {fmt(hi)} {unit}
+            {maxLabel} {unit}
           </b>
         </div>
       )}
@@ -352,6 +465,7 @@ export function Figure({
             value={plane}
             onChange={(e) => {
               orient(+e.target.value)
+              if (source) position(+e.target.value === 0 && transport ? 67 : 50)
               reset()
             }}
           >
@@ -370,9 +484,57 @@ export function Figure({
               point(undefined)
             }}
           />
+          {source && transport && plane === 0 && (
+            <select
+              data-cfd-station
+              aria-label={t('切断位置の例', 'Section presets')}
+              value={[50, 67, 80].includes(percent) ? percent : -1}
+              onChange={(e) => {
+                position(+e.target.value)
+                reset()
+              }}
+            >
+              <option value={-1} disabled>
+                {t('任意位置', 'Custom')}
+              </option>
+              <option value={50}>{t('胴体中心', 'Centerline')}</option>
+              <option value={67}>{t('ナセル', 'Nacelle')}</option>
+              <option value={80}>{t('外翼', 'Outer wing')}</option>
+            </select>
+          )}
+          {source && plot === 'speed' && source.maxMach > 1 && (
+            <button
+              data-sonic-line
+              title={t('等マッハ線 M = 1', 'Sonic contour at Mach 1')}
+              aria-pressed={sonic}
+              onClick={() => setSonic(!sonic)}
+            >
+              M = 1
+            </button>
+          )}
+          {source && (
+            <button
+              aria-pressed={contrast}
+              data-slice-contrast
+              onClick={() => setContrast(!contrast)}
+            >
+              {t('主流付近を強調', 'Near freestream')}
+            </button>
+          )}
+          {source && (
+            <button aria-pressed={grid} data-slice-grid onClick={() => showGrid(!grid)}>
+              <ScanLine />
+              {t('要素', 'Elements')}
+            </button>
+          )}
           <button aria-pressed={arrows} onClick={() => showArrows(!arrows)}>
             {t('速度ベクトル', 'Vectors')}
           </button>
+          {source && (
+            <a data-external-flow href={source.url} download={demo + '-flow.vtk'}>
+              CFD · VTK
+            </a>
+          )}
         </div>
       ) : (
         <div className="vl-draw-tools">

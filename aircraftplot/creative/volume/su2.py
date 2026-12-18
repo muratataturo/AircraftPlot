@@ -211,6 +211,8 @@ def collect(directory, *, mass_kg=0):
         "logRho": row["rms[Rho]"],
         "cp": cp.ravel().tolist(),
     }
+    if cfg.get("CONV_NUM_METHOD_FLOW") == "ROE" and cfg.get("MUSCL_FLOW") == "YES":
+        profile["method"] = "roe-muscl"
     body = Surface.load(
         b, mass_kg=mass_kg, area_m2=area, expected=sha256(b).hexdigest(), pressure=profile
     )
@@ -267,7 +269,7 @@ def farfield(center, radius, level=3):
     return np.array(tri) * radius + center
 
 
-def _exterior(gmsh, tri, domain, target, crease, netgen, destination):
+def _exterior(gmsh, tri, domain, target, crease, netgen, destination, preserve=False):
     import numpy as np
 
     model = gmsh.model
@@ -297,10 +299,13 @@ def _exterior(gmsh, tri, domain, target, crease, netgen, destination):
         return tag
 
     inside = surface(tri[:, [0, 2, 1]])
-    model.mesh.classifySurfaces(math.radians(crease), True, True, math.pi)
-    model.mesh.createGeometry()
-    inner = [t for d, t in model.getEntities(2)]
-    count = max(model.mesh.getNodes()[0])
+    if preserve:
+        inner = [inside]
+    else:
+        model.mesh.classifySurfaces(math.radians(crease), True, True, math.pi)
+        model.mesh.createGeometry()
+        inner = [t for d, t in model.getEntities(2)]
+        count = max(model.mesh.getNodes()[0])
     outside = surface(farfield(centre, domain * length))
     v = model.geo.addVolume([model.geo.addSurfaceLoop([outside]), model.geo.addSurfaceLoop(inner)])
     model.geo.synchronize()
@@ -308,13 +313,22 @@ def _exterior(gmsh, tri, domain, target, crease, netgen, destination):
         group = model.addPhysicalGroup(d, inner if name == "body" else [tag])
         model.setPhysicalName(d, group, name)
     field = model.mesh.field
-    dist = field.add("Distance")
-    field.setNumbers(dist, "SurfacesList", inner)
-    opt("Mesh.MeshSizeMin", target * length * 0.5)
-    opt("Mesh.MeshSizeFromCurvature", 0)
-    field.setNumber(dist, "Sampling", 64)
+    if preserve:
+        # There is no parametric surface to sample in this mode. Grow the volume
+        # cells with distance from the bounding box, keeping all skin nodes.
+        distance = "+".join(
+            f"(Max(Abs({axis}-({center}))-({span / 2}),0))^2"
+            for axis, center, span in zip("xyz", centre, np.ptp(flat, axis=0), strict=True)
+        )
+        formula = f"{target * length}+0.39*Sqrt({distance})"
+    else:
+        dist = field.add("Distance")
+        field.setNumbers(dist, "SurfacesList", inner)
+        opt("Mesh.MeshSizeMin", target * length * 0.5)
+        field.setNumber(dist, "Sampling", 64)
+        formula = f"{target * length}+0.37*F{dist}"
     size = field.add("MathEval")
-    field.setString(size, "F", f"{target * length}+0.37*F{dist}")
+    field.setString(size, "F", formula)
     field.setAsBackgroundMesh(size)
     model.mesh.generate(3)
     if netgen:
@@ -352,6 +366,7 @@ def generate(func, *args):
         result["warnings"] = items
         return result
     finally:
+        gmsh.logger.stop()
         gmsh.finalize()
 
 
@@ -367,6 +382,8 @@ def prepare(
     crease=24,
     origin=None,
     netgen=True,
+    keep_surface=False,
+    muscl=False,
 ):
     """Tetrahedral outer domain. Geometry and length inputs are SI after STL import."""
     import numpy as np
@@ -395,10 +412,28 @@ def prepare(
         raise ValueError("Check moment origin")
     areaM2 = body.area_m2
     meshpath = directory / "fluid.su2"
-    info = generate(_exterior, tri, far, size, crease, netgen, meshpath)
+    if keep_surface:
+        points, index = np.unique(tri.reshape(-1, 3), axis=0, return_inverse=True)
+        faces, _ = oriented(points, index.reshape(-1, 3))
+        tri = points[faces]
+    info = generate(_exterior, tri, far, size, crease, netgen, meshpath, keep_surface)
     length = info["length"]
     xyz, faces, _ = read_mesh(meshpath)
     _, vol = oriented(xyz, faces)
+    if keep_surface:
+        # Vertex ordering may change in SU2. Check every input face modulo permutation.
+        def signature(soup):
+            coords, ids = np.unique(soup.reshape(-1, 3), axis=0, return_inverse=True)
+            mapping = np.sort(ids.reshape(-1, 3), axis=1)
+            return coords, mapping[np.lexsort(mapping.T)]
+
+        actual, connectivity = signature(xyz[faces])
+        original, expected = signature(tri)
+        if not np.array_equal(expected, connectivity) or not np.allclose(
+            actual, original, rtol=1e-12, atol=1e-12
+        ):
+            raise ValueError("The generated boundary no longer matches the supplied surface")
+        info["preserved"] = True
     info.update(
         stlSha256=body.digest,
         meshSha256=sha256(meshpath.read_bytes()).hexdigest(),
@@ -427,7 +462,7 @@ MARKER_EULER= ( body )
 MARKER_FAR= ( farfield )
 MARKER_PLOTTING= ( body )
 MARKER_MONITORING= ( body )
-NUM_METHOD_GRAD= WEIGHTED_LEAST_SQUARES
+NUM_METHOD_GRAD= {"GREEN_GAUSS" if muscl else "WEIGHTED_LEAST_SQUARES"}
 CFL_NUMBER= 5.0
 CFL_ADAPT= YES
 CFL_ADAPT_PARAM= ( 0.5, 1.25, 1.0, 150.0, 0.001, 20 )
@@ -454,16 +489,18 @@ OUTPUT_WRT_FREQ= 10000
 SCREEN_WRT_FREQ_INNER= 20
 SCREEN_OUTPUT= ( INNER_ITER, RMS_DENSITY, RMS_ENERGY, LIFT, DRAG, CFL_NUMBER )
 HISTORY_OUTPUT= ( ITER, RMS_RES, AERO_COEFF )
-MUSCL_FLOW= NO
-SLOPE_LIMITER_FLOW= VENKATAKRISHNAN
+MUSCL_FLOW= {"YES" if muscl else "NO"}
+SLOPE_LIMITER_FLOW= {"BARTH_JESPERSEN" if muscl else "VENKATAKRISHNAN"}
 VENKAT_LIMITER_COEFF= 0.02
 VOLUME_OUTPUT= ( COORDINATES, SOLUTION, PRIMITIVE )
 """
+    if muscl:
+        cfg += "LIMITER_ITER= 100\n"
     (directory / "wing.cfg").write_text(cfg, encoding="ascii")
     return info
 
 
-def _interior(gmsh, tri, size, path, digest):
+def _interior(gmsh, tri, size, path, digest, optimize=False):
     """Preserve every boundary vertex of the pressure triangulation."""
     import numpy as np
 
@@ -487,6 +524,8 @@ def _interior(gmsh, tri, size, path, digest):
     model.geo.addVolume([model.geo.addSurfaceLoop([tag])])
     model.geo.synchronize()
     model.mesh.generate(3)
+    if optimize:
+        model.mesh.optimize("Netgen", force=True, niter=3)
     ids, xyz, _ = model.mesh.getNodes()
     elem = model.mesh.getElements(3)
     if len(elem[0]) != 1 or elem[0][0] != 4:
@@ -523,7 +562,7 @@ def _interior(gmsh, tri, size, path, digest):
     }
 
 
-def fit(directory, *, size=0.009):
+def fit(directory, *, size=0.009, optimize=False):
     """Build a fitted solid on the exported skin and select it in loads.json."""
     import numpy as np
 
@@ -540,7 +579,9 @@ def fit(directory, *, size=0.009):
     )
     triangles = np.asarray(model.triangles).reshape(-1, 10)[:, :9].reshape(-1, 3, 3)
     bound = float(np.ptp(triangles.reshape(-1, 3), axis=0).max()) * size
-    result = generate(_interior, triangles, bound, directory / "loads.tet", model.digest)
+    result = generate(_interior, triangles, bound, directory / "loads.tet", model.digest, optimize)
+    if optimize:
+        result["netgen"] = True
     dump(directory / "solid.json", result)
     record["tetraSha256"] = result["tetraSha256"]
     record["volume"]["settings"].update(pressureGrid="tet4", steps=1)
@@ -638,6 +679,16 @@ def main(argv=None):
     gen.add_argument(
         "--no-netgen", action="store_true", help="Skip optional volume mesh optimization"
     )
+    gen.add_argument(
+        "--keep-surface",
+        action="store_true",
+        help="Use the submitted closed triangulation as the CFD boundary without remeshing",
+    )
+    gen.add_argument(
+        "--muscl",
+        action="store_true",
+        help="Use Roe MUSCL, Green-Gauss and Barth-Jespersen with limiter frozen after 100 iterations",
+    )
     gen.add_argument("--origin", type=float, nargs=3, help="Moment reference in metres, x y z")
     for name, default in [
         ("mach", 0.35),
@@ -654,6 +705,9 @@ def main(argv=None):
     tet = sub.add_parser("fit", help="Mesh the solid, preserving the pressure triangulation")
     tet.add_argument("path", type=Path)
     tet.add_argument("--size", type=float, default=0.009)
+    tet.add_argument(
+        "--netgen", action="store_true", help="Optimize interior tetrahedra with Netgen"
+    )
     args = p.parse_args(argv)
     try:
         if args.command == "loft":
@@ -682,12 +736,14 @@ def main(argv=None):
                 crease=args.crease,
                 origin=args.origin,
                 netgen=not args.no_netgen,
+                keep_surface=args.keep_surface,
+                muscl=args.muscl,
             )
             print("Inspect the mesh. Run SU2_CFD wing.cfg in the new directory.")
         elif args.command == "collect":
             out = collect(args.path, mass_kg=args.mass_kg)
         else:
-            out = fit(args.path, size=args.size)
+            out = fit(args.path, size=args.size, optimize=args.netgen)
         print(json.dumps(out, indent=2, allow_nan=False))
     except ImportError as exc:
         p.error(f"Install the optional su2 dependencies. {exc}")
