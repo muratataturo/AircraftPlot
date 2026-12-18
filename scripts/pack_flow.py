@@ -58,8 +58,8 @@ def convert(case, output):
     return write(case, output, record, data, points[faces.ravel()])
 
 
-def convert_rans(case, output, source, run):
-    """Scale SU2 FREESTREAM_VEL_EQ_ONE to SI and retain the original half-domain HEX8."""
+def convert_rans(case, output, source, run, *, display=False):
+    """Scale SU2 FREESTREAM_VEL_EQ_ONE to SI and retain every original HEX8 cell."""
     grid = importlib.import_module(PACKAGE + ".creative.volume.rans.grid")
     record = json.loads((case / "loads.json").read_bytes())
     report = json.loads((case / "audit.json").read_bytes())
@@ -74,10 +74,25 @@ def convert_rans(case, output, source, run):
     ):
         raise ValueError("RANS wall provenance mismatch")
     g = grid.read(source, level=report["configuration"]["level"])
-    if len(g.hexes) != p["cells"] or report["scales"]["dynamicPa"] != p["dynamicPa"]:
+    if (
+        len(g.hexes) != p["cells"]
+        or report["scales"]["dynamicPa"] != p["dynamicPa"]
+        or g.full != (p.get("domain") == "full")
+        or g.full == report["halfDomain"]
+        or report["configuration"].get("sideslip", 0) != p["sideslip"]
+    ):
         raise ValueError("Wrong volume mesh or dynamic pressure")
     a, wall = read_dimensional(g, run, report["configuration"], report["scales"])
-    return write(case, output, record, a, wall, run=run, velocity=report["scales"]["velocityMS"])
+    return write(
+        case,
+        output,
+        record,
+        a,
+        wall,
+        run=run,
+        velocity=report["scales"]["velocityMS"],
+        display=display,
+    )
 
 
 def read_dimensional(g, run, cfg, scales):
@@ -91,7 +106,7 @@ def read_dimensional(g, run, cfg, scales):
         or not np.array_equal(g.hexes.ravel(), a["connectivity"])
         or len(g.hexes) != len(a["types"])
     ):
-        raise ValueError("Expected the DPW5 L1 REV01 half mesh")
+        raise ValueError("Expected the prepared DPW5 L1 REV01 mesh")
     ids = np.unique(g.body)
     surface = fields(run / "surface.vtu", 9)
     wall = g.xyz[ids].astype("f")
@@ -136,7 +151,7 @@ def read_dimensional(g, run, cfg, scales):
     return a, g.xyz[ids]
 
 
-def write(case, output, record, data, ext, *, run=None, velocity=None):
+def write(case, output, record, data, ext, *, run=None, velocity=None, display=False):
     import numpy as np
 
     p = record["pressure"]
@@ -178,6 +193,8 @@ def write(case, output, record, data, ext, *, run=None, velocity=None):
         "Momentum",
         *(("Laminar_Viscosity", "Eddy_Viscosity") if run else ()),
     ):
+        if display and key not in ("Pressure_Coefficient", "Velocity", "Mach"):
+            continue
         if data[key].ndim == 2:
             line(f"VECTORS {key} float")
         else:
@@ -200,8 +217,12 @@ def write(case, output, record, data, ext, *, run=None, velocity=None):
         "surface": record["geometry"]["sha256"],
     }
     if run:
-        meta.update(halfDomain=True, velocityMS=velocity, cellType="HEX8")
-        meta["lower"][1] = -meta["upper"][1]
+        half = p.get("domain") != "full"
+        meta.update(halfDomain=half, velocityMS=velocity, cellType="HEX8")
+        if half:
+            meta["lower"][1] = -meta["upper"][1]
+        if display:
+            meta.update(display=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.with_suffix(".vtk.gz").write_bytes(gzip.compress(vtk, compresslevel=6, mtime=0))
     output.with_suffix(".fields.json").write_text(

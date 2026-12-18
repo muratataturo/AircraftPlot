@@ -1,0 +1,87 @@
+.section-curve {
+  color: #e0f3ff;
+  background: #10283c;
+  padding: clamp(12px, 1.6vw, 20px);
+  border-radius: 12px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sc-head,
+.section-curve label,
+.section-curve small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.section-curve .sc-head select {
+  width: auto;
+  max-width: 100%;
+  appearance: auto;
+  font: inherit;
+  color: #eaf8ff;
+  background: #1b394e;
+  border-radius: 7px;
+  border: 1px solid #61839b;
+  padding: 8px 6px;
+}
+.section-curve svg {
+  display: block;
+  height: auto;
+  width: 100%;
+  margin: 8px 0;
+  cursor: crosshair;
+  overflow: visible;
+}
+.section-curve svg text {
+  fill: #c6dce9;
+  font-size: 13px;
+}
+.section-curve input[type='range'] {
+  flex: 1;
+  min-width: 96px;
+  width: auto;
+  accent-color: #68e4d7;
+}
+.sc-values {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+.sc-values div {
+  border-top: 1px solid #465f72;
+  padding-top: 9px;
+}
+.sc-values b {
+  display: block;
+  font-size: clamp(15px, 1.45vw, 20px);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.sc-values span:before {
+  content: '';
+  display: inline-block;
+  width: 21px;
+  border-top: 2px solid currentColor;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.sc-values div:last-child span:before {
+  border-top-style: dashed;
+}
+.section-curve small {
+  color: #c2dfef;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.section-curve small b {
+  font-family: var(--mono, monospace);
+  color: white;
+}
+.vl-evidence .section-curve {
+  margin: 12px 0;
+}

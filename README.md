@@ -22,6 +22,12 @@
 
 ## 全機3D解析
 
+[**固定なしの全機で搭載位置を比較**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=relief) · [全機の弾塑性と除荷](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=cycle) · [3Dで左右に5 tずつ配分](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=fin85p&lang=ja&plot=movement&fem=%7B%22steps%22%3A2%2C%22pressurePa%22%3A12000%2C%22support%22%3A%22inertia%22%2C%22inertiaKg%22%3A233000%2C%22skinThicknessMm%22%3A2%2C%22payloadKg%22%3A10000%2C%22payloadLayout%22%3A%22pair%22%2C%22payloadXPct%22%3A52%2C%22payloadYPct%22%3A48%2C%22payloadZPct%22%3A26%2C%22payloadRadiusPct%22%3A8%7D)
+
+尾翼とナセルを含む全機の非線形FEMで、荷重の段階を選び、内部を切断して応力や相当塑性ひずみを調べられます。外力と慣性力を釣り合わせる「慣性リリーフ」と中央固定を選べます。[支持と質量の12条件](examples/volume/relief/)と[有限ひずみJ2の192段階](examples/volume/cycle/)には、VTKから独立に検算する手順があります。中実の研究形状に仮の材料と質量分布を与えた比較です。
+
+[Compare free and clamped airframes](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=relief) · [Inspect permanent deformation](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=cycle) · [Download the full fields](https://github.com/muratataturo/AircraftPlot/releases/tag/v1.6.0)
+
 [**この設計で全機CFDを試す**](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume&case=euler&body=design&grid=32) · [6機体で分割数の影響を比べる](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=paired) · [自作機・STLの手順と18件の照合](examples/volume/paired/) · [格子、連成履歴、VTK](https://github.com/muratataturo/AircraftPlot/releases/download/v1.5.0/paired-fields-1.5.0.zip)
 
 編集した設計や手元のSTLから、流体と構造の四面体格子をブラウザ内で同時に生成できます。まず **全機3D → Euler 3D → この設計** を選び、24〜32分割で形状を点検します。格子の粗さで翼厚・抗力・変形が変わります。**格子を点検・保存** から3つの入力ファイルと検査結果を取得できます。
@@ -108,7 +114,7 @@ Creative Mode also exports the current design as JSON, scenario comparisons as C
 ## Python 3.11+
 
 ```sh
-python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.5.0/aircraftplot-1.5.0-py3-none-any.whl"
+python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.6.0/aircraftplot-1.6.0-py3-none-any.whl"
 python -m aircraftplot.creative.volume bwb --mode coupled --grid 24 --vtk airframe
 python -m aircraftplot.creative.engineering evlift --fixed-kg 2700 --save engineering.json --csv histories.csv
 python -m aircraftplot.creative --find "Airbus A320"

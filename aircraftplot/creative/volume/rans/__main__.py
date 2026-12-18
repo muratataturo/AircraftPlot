@@ -16,6 +16,9 @@ def main():
     p.add_argument("--level", choices=tuple(grid.MESHES), default="L1")
     p.add_argument("--mach", type=float, default=grid.REFERENCE_MACH)
     p.add_argument("--angle", type=float, default=grid.ANGLE)
+    p.add_argument(
+        "--sideslip", type=float, default=0.0, help="deg, use a full-* grid for crossflow"
+    )
     p.add_argument("--temperature", type=float, default=grid.TEMP)
     p.add_argument("--reynolds", type=float, default=grid.REYNOLDS)
     p.add_argument("--iterations", type=int, default=grid.DEFAULT_ITERS)
@@ -43,6 +46,7 @@ def main():
                 level=args.level,
                 mach=args.mach,
                 angle=args.angle,
+                sideslip=args.sideslip,
                 temperature=args.temperature,
                 reynolds=args.reynolds,
                 iterations=args.iterations,

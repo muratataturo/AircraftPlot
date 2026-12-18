@@ -436,6 +436,38 @@ test('a deep-linked aircraft is editable while unrelated catalog blocks are stal
   await expect(page.locator('progress')).toHaveCount(0)
 })
 
+test('Escape during panel loading keeps the editor available when the module arrives', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/Explorer-*.js', async (route) => {
+    await gate
+    await route.continue()
+  })
+  await page.goto('./?creative=box&lang=en')
+  await ready(page)
+  const response = page.waitForResponse((r) => /\/Explorer-[^/]+\.js$/.test(r.url()))
+  try {
+    await page.locator('.cr-generate').click()
+    const loading = page.getByRole('status').filter({ hasText: 'Generating' })
+    await expect(loading).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(loading).toHaveCount(0)
+  } finally {
+    release()
+  }
+  expect((await response).ok()).toBe(true)
+  await page.locator('.cr-edit-phone').click()
+  await page.locator('.cr-return').click()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await page.locator('.cr-generate').click()
+  await expect(page.getByRole('dialog', { name: 'Generate designs' })).toBeVisible()
+})
+
 test('invalid share input, network retry and layouts for touch screens', async ({ page }) => {
   await page.route('**/models/world-*.json', (r) => r.abort(), { times: 1 })
   await page.goto('./?creative=box&draft=not-a-draft&lang=en')
@@ -460,8 +492,11 @@ test('invalid share input, network retry and layouts for touch screens', async (
   await expect(page.locator('.cr-root')).toHaveAttribute('data-id', 'new-helo')
   await expect(page.locator('[data-metric=shaftKw]')).toBeVisible()
   await page.locator('.cr-generate').click()
+  const generator = page.getByRole('dialog', { name: 'Generate designs' })
+  await expect(generator).toBeVisible()
   await audit(page)
   await page.keyboard.press('Escape')
+  await expect(generator).toHaveCount(0)
   await page.locator('.cr-edit-phone').click()
   await expect(page.locator('.cr-return')).toBeInViewport()
   await page.locator('.cr-return').click()

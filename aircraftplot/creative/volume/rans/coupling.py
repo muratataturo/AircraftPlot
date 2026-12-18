@@ -1,4 +1,4 @@
-"""One-way transfer from a viscous half grid to a full closed structural skin."""
+"""One-way transfer from a half- or full-span viscous grid to a full closed structural skin."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -48,9 +48,13 @@ def reflect(x, q, p, t, scalars):
     return both, faces, symmetric(p), symmetric(t), np.vstack([scalars, scalars[outer]])
 
 
-def transfer(solution, triangles, angle, audit):
+def transfer(solution, triangles, angle, audit, sideslip=None):
     """Scalar interpolation is separate from force and moment preserving transfer."""
-    x, tri, p, t, scalars = reflect(*solution)
+    if sideslip is None:
+        x, tri, p, t, scalars = reflect(*solution)
+    else:
+        x, quad, p, t, scalars = solution
+        tri = split(x, quad)
     vertices, first, faces = np.unique(
         triangles.reshape(-1, 3), axis=0, return_index=True, return_inverse=True
     )
@@ -69,8 +73,8 @@ def transfer(solution, triangles, angle, audit):
     mapped = []
     for field, forces in (("pressure", p), ("shear", t)):
         f, correction = nodal(x, forces, vertices, faces, rows, weights)
-        before = components(x, forces, angle)
-        after = components(vertices, f, angle)
+        before = components(x, forces, angle, sideslip=sideslip)
+        after = components(vertices, f, angle, sideslip=sideslip)
         if not np.allclose(before, after, rtol=0, atol=2e-12):
             raise ValueError("Full-body load transfer failed its global balance check")
         audit["projection"][field] = {
@@ -86,8 +90,8 @@ def transfer(solution, triangles, angle, audit):
     return cp.tolist(), vectors.ravel().tolist()
 
 
-def collect(source, directory, structure, destination):
-    """Check one converged result. Require the adjacent STL and TET to match."""
+def inspect_wall(source, directory):
+    """Reconcile a converged CFD solution with SU2 before any structural projection."""
     d = Path(directory)
     cfg = options(d)
     chain, names = earlier(d, cfg)
@@ -99,25 +103,59 @@ def collect(source, directory, structure, destination):
         raise ValueError("RANS residuals or the last 100 coefficients are not settled")
     g = grid.read(source, level=cfg["level"])
     angle, mach = cfg["angle"], cfg["mach"]
-    solution = wall(g, d, mach, angle, audit)
+    beta = cfg.get("sideslip")
+    solution = wall(g, d, mach, angle, audit, beta)
     scales = grid.scales(mach, cfg["temperature"], cfg["reynolds"])
     q = scales["dynamicPa"]
     if not 0.01 <= q <= 100000:
         raise ValueError("Dynamic pressure out of range")
+    audit.update(
+        configuration=cfg,
+        scales=scales,
+        source=grid.SOURCE,
+        gridSHA256=grid.UGRID,
+        refAreaM2=grid.AREA,
+        refLengthM=grid.CHORD,
+        momentCenterM=list(grid.ORIGIN),
+        halfDomain=not g.full,
+        wallLoad="pressure + tangential shear only",
+        sourceSHA256={
+            f: sha256((d / f).read_bytes()).hexdigest()
+            for f in (
+                "history.csv",
+                "wing.cfg",
+                "surface.csv",
+                "surface.vtu",
+                "forces_breakdown.dat",
+                *names,
+            )
+        },
+    )
+    return audit, solution, len(g.hexes)
+
+
+def collect(source, directory, structure, destination):
+    """Check one converged result. Require the adjacent STL and TET to match."""
+    audit, solution, cells = inspect_wall(source, directory)
+    cfg = audit["configuration"]
+    q = audit["scales"]["dynamicPa"]
+    angle, mach, beta = cfg["angle"], cfg["mach"], cfg.get("sideslip")
+    full = not audit["halfDomain"]
     structure, dest = Path(structure), Path(destination)
     stl = (structure / "loads.stl").read_bytes()
     tet = (structure / "loads.tet").read_bytes()
     skin = Surface.load(stl, area_m2=grid.AREA)
     triangles = np.asarray(skin.triangles).reshape(-1, 10)[:, :9].reshape(-1, 3, 3)
-    cp, vectors = transfer(solution, triangles, angle, audit)
+    cp, vectors = transfer(solution, triangles, angle, audit, beta)
     profile = {
         "schema": TRACTION_SCHEMA,
         "solver": "SU2 RANS",
         "method": "jst-sa",
-        "cells": len(g.hexes),
+        "cells": cells,
         "mach": mach,
         "angle": angle,
-        "sideslip": 0,
+        "sideslip": cfg.get("sideslip", 0),
+        **({"domain": "full"} if full else {}),
         "reynolds": cfg["reynolds"],
         "dynamicPa": q,
         "iterations": audit["iterations"],
@@ -139,37 +177,27 @@ def collect(source, directory, structure, destination):
                 "mode": "coupled",
                 "pressurePa": q,
                 "angle": angle,
-                "sideslip": 0,
+                "sideslip": cfg.get("sideslip", 0),
                 "wallLoad": "total",
                 "pressureGrid": "tet4",
                 "steps": 1,
             },
         },
     }
-    audit.update(
-        configuration=cfg,
-        scales=scales,
-        source=grid.SOURCE,
-        gridSHA256=grid.UGRID,
-        stlSHA256=skin.digest,
-        tetraSHA256=sha,
-        refAreaM2=grid.AREA,
-        refLengthM=grid.CHORD,
-        momentCenterM=list(grid.ORIGIN),
-        halfDomain=True,
-        wallLoad="pressure + tangential shear only",
-        sourceSHA256={
-            f: sha256((d / f).read_bytes()).hexdigest()
-            for f in (
-                "history.csv",
-                "wing.cfg",
-                "surface.csv",
-                "surface.vtu",
-                "forces_breakdown.dat",
-                *names,
-            )
-        },
-    )
+    # Keep the established key order in reproducible half-domain audit files.
+    tail = {
+        name: audit.pop(name)
+        for name in (
+            "refAreaM2",
+            "refLengthM",
+            "momentCenterM",
+            "halfDomain",
+            "wallLoad",
+            "sourceSHA256",
+        )
+    }
+    common = {name: audit.pop(name) for name in ("configuration", "scales", "source", "gridSHA256")}
+    audit.update(**common, stlSHA256=skin.digest, tetraSHA256=sha, **tail)
     dest.mkdir(parents=True, exist_ok=False)
     (dest / "loads.stl").write_bytes(stl)
     (dest / "loads.tet").write_bytes(tet)

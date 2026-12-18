@@ -1,3 +1,4 @@
+import meta from '../../generated/volume.json'
 import { largeStrain } from './inputs'
 import { corner, gridPoint, cell, sides } from './surface'
 import { csv, download } from '../../common'
@@ -18,7 +19,11 @@ export function exportJSON(d: Draft, e: Entry, r?: Result) {
     ...(r
       ? {
           volume: volume(r.settings),
-          volumeResult: { stats: state(r), history: r.history, sections: r.sections },
+          volumeResult: {
+            stats: state(r),
+            history: r.history,
+            sections: r.sections,
+          },
         }
       : {}),
   }
@@ -34,7 +39,15 @@ export function exportStudy(local: LocalStudy, r?: Result) {
     volume: volume(local.settings),
     pressure: local.pressure,
     tetraSha256: local.tetraSha256,
-    ...(r ? { volumeResult: { stats: state(r), history: r.history, sections: r.sections } } : {}),
+    ...(r
+      ? {
+          volumeResult: {
+            stats: state(r),
+            history: r.history,
+            sections: r.sections,
+          },
+        }
+      : {}),
   }
   download(
     new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
@@ -42,7 +55,12 @@ export function exportStudy(local: LocalStudy, r?: Result) {
   )
 }
 export function traceCSV(name: string, r: Result) {
-  const columns = [...flowKeys, ...heatKeys, ...solidKeys]
+  const columns = [
+    ...flowKeys,
+    ...heatKeys,
+    ...solidKeys,
+    ...(r.fields.Inertia ? meta.reliefColumns : []),
+  ]
   const rows = [
     ['solver', ...columns],
     ...(['flow', 'heat', 'solid'] as const).flatMap((k) =>
@@ -62,8 +80,8 @@ export function comparisonCSV(name: string, rows: Summary[]) {
 }
 
 // The legacy binary format uses big-endian numbers independent of the host.
-export type FieldKind = 'solid' | 'flow' | 'heat' | 'skin'
-export function vtkData(r: Result, kind: FieldKind) {
+export type FieldKind = 'solid' | 'flow' | 'heat' | 'skin' | 'step'
+export function vtkWriter() {
   const list: BlobPart[] = []
   const line = (s: string) => list.push(s + '\n')
   function numbers(n: number, type: 'd' | 'i' | 'f' | 'b', get: (i: number) => number) {
@@ -75,16 +93,25 @@ export function vtkData(r: Result, kind: FieldKind) {
     if (type === 'b') for (let i = 0; i < n; i++) dv.setUint8(i, get(i))
     list.push(buf, '\n')
   }
-  function scalar(name: string, n: number, type: 'b' | 'd' | 'f', get: (i: number) => number) {
+  function scalar(
+    name: string,
+    n: number,
+    type: 'b' | 'd' | 'f' | 'i',
+    get: (i: number) => number,
+  ) {
     line(
       'SCALARS ' +
         name +
         ' ' +
-        { b: 'unsigned_char', f: 'float', d: 'double' }[type] +
+        { b: 'unsigned_char', f: 'float', d: 'double', i: 'int' }[type] +
         ' 1\nLOOKUP_TABLE default',
     )
     numbers(n, type, get)
   }
+  return { list, line, numbers, scalar }
+}
+export function vtkData(r: Result, kind: FieldKind) {
+  const { list, line, numbers, scalar } = vtkWriter()
   const a = r.stats,
     f = r.fields
   line('# vtk DataFile Version 3.0\nCreative Mode - full airframe - concept only\nBINARY')
@@ -183,7 +210,7 @@ export function vtkData(r: Result, kind: FieldKind) {
         return Math.floor((j % 6) / 2) === i % 3 ? (j % 2 ? -1 : 1) * f.PressureLoad![j] * scale : 0
       })
     }
-  } else if (kind === 'solid') {
+  } else if (kind === 'solid' || kind === 'step') {
     const n = a.nodes,
       e = a.solidCells
     line('DATASET UNSTRUCTURED_GRID\nPOINTS ' + n + ' double')
@@ -202,6 +229,7 @@ export function vtkData(r: Result, kind: FieldKind) {
       ['applied_N', f.Load],
       ['reaction_N', f.Reaction],
     ] as const) {
+      if (kind === 'step' && name === 'reaction_N') continue
       line('VECTORS ' + name + ' double')
       if (name === 'applied_N' && a.loadFactor !== 1) {
         numbers(n * 3, 'd', (i) => data![i] * a.loadFactor)
@@ -209,14 +237,25 @@ export function vtkData(r: Result, kind: FieldKind) {
       }
       numbers(n * 3, 'd', (i) => data![i])
     }
+    if (kind === 'solid' && f.Inertia) {
+      line('VECTORS inertial_N double')
+      numbers(n * 3, 'd', (i) => f.Inertia![i])
+      scalar('nodal_mass_kg', n, 'd', (i) => f.NodalMass![i])
+      scalar('payload_mass_kg', n, 'd', (i) => f.Payload![i])
+    }
     scalar('clamped', n, 'b', (i) => f.Held![i])
     line('CELL_DATA ' + e)
     scalar('peak_von_Mises_MPa', e, 'd', (i) => f.Mises![i])
-    if (largeStrain(r.settings)) scalar('min_det_F', e, 'd', (i) => f.J![i])
+    if (kind === 'solid' && largeStrain(r.settings)) scalar('min_det_F', e, 'd', (i) => f.J![i])
     if (f.Plastic) scalar('peak_equivalent_plastic_strain_pct', e, 'd', (i) => f.Plastic![i])
     if (f.Temperature) scalar('steady_temperature_C', e, 'd', (i) => f.Temperature![i])
     if (f.Tets) scalar('volume_m3', e, 'd', (i) => f.Volumes![i])
     else scalar('loft_region', e, 'b', (i) => f.Mask[f.Occupied[i]])
+    if (kind === 'step') {
+      scalar('load_step', e, 'i', () => a.step)
+      scalar('load_factor', e, 'd', () => a.loadFactor)
+      return new Blob(list, { type: 'application/octet-stream' })
+    }
     line('TENSORS cauchy_MPa double')
     const order = [0, 3, 5, 3, 1, 4, 5, 4, 2]
     numbers(e * 9, 'd', (i) => f.Stress![Math.floor(i / 9) * 6 + order[i % 9]])

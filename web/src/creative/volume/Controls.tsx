@@ -29,6 +29,13 @@ const labels: Record<Field, [string, string, string, number | 'any']> = {
   biasPct: ['右側への偏り', 'Right-side bias', '%', 'any'],
   mountPct: ['支持・基準点の前後位置', 'Mount / reference x', '%', 'any'],
   clampPct: ['支持幅 / 最長辺', 'Clamp width / extent', '%', 'any'],
+  inertiaKg: ['総質量の指定', 'Gross mass override', 'kg', 'any'],
+  solidDensity: ['内部の有効密度', 'Effective core density', 'kg/m³', 'any'],
+  payloadKg: ['搭載質量の合計', 'Total payload', 'kg', 'any'],
+  payloadXPct: ['前後位置 x', 'Longitudinal x', '%', 'any'],
+  payloadYPct: ['左右位置 y', 'Lateral y', '%', 'any'],
+  payloadZPct: ['高さ z', 'Height z', '%', 'any'],
+  payloadRadiusPct: ['分布半径 / 最長辺', 'Radius / extent', '%', 'any'],
   youngGpa: ['ヤング率 E', 'Young’s modulus', 'GPa', 'any'],
   poisson: ['ポアソン比 ν', 'Poisson ratio', '', 0.01],
   skinThicknessMm: ['外板厚さ', 'Skin thickness', 'mm', 'any'],
@@ -138,6 +145,7 @@ export function Controls({
   const solid = hasSolid(s),
     flow = hasFlow(s) && !external,
     heat = s.mode === 'heat'
+  const gross = local?.geometry.massKg ?? draft.d.mass
   const issue = webLimit(s)
   const available = Object.hasOwn(cases, draft.id)
   return (
@@ -237,7 +245,9 @@ export function Controls({
                   data-volume-choice="pressureGrid"
                   value={s.pressureGrid}
                   onChange={(e) =>
-                    patch({ pressureGrid: e.target.value as Inputs['pressureGrid'] })
+                    patch({
+                      pressureGrid: e.target.value as Inputs['pressureGrid'],
+                    })
                   }
                 >
                   <option value="tet4">{t('四面体', 'TET4')}</option>
@@ -394,7 +404,9 @@ export function Controls({
                           data-volume-choice="wallLoad"
                           value={s.wallLoad}
                           onChange={(e) =>
-                            patch({ wallLoad: e.target.value as Inputs['wallLoad'] })
+                            patch({
+                              wallLoad: e.target.value as Inputs['wallLoad'],
+                            })
                           }
                         >
                           <option value="total">{t('圧力と摩擦', 'Pressure + shear')}</option>
@@ -456,14 +468,104 @@ export function Controls({
                   </p>
                 </>
               )}
-              {num('mountPct')}
-              {num('clampPct')}
-              <p>
-                {t(
-                  '中央の指定範囲を完全固定します。',
-                  'The central mount blocks all three displacements.',
-                )}
-              </p>
+              <label className="vl-input">
+                {t('支持条件', 'Restraint')}
+                <select
+                  data-volume-choice="support"
+                  value={s.support}
+                  onChange={(e) => patch({ support: e.target.value as Inputs['support'] })}
+                >
+                  <option value="clamp">{t('中央固定', 'Central clamp')}</option>
+                  <option value="inertia">{t('慣性リリーフ', 'Inertia relief')}</option>
+                </select>
+              </label>
+              {s.support === 'clamp' ? (
+                <>
+                  {num('mountPct')}
+                  {num('clampPct')}
+                  <p>
+                    {t(
+                      '中央の指定範囲を完全固定します。',
+                      'The central mount blocks all three displacements.',
+                    )}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    {t(
+                      '固定点を設けず、重心の並進加速度と角加速度から慣性力を求めます。変位は機体とともに動く座標系での値です。',
+                      'A free body balances the loads through translation and angular acceleration. Displacements are relative to the moving frame.',
+                    )}
+                  </p>
+                  {flow && num('mountPct')}
+                  {flow && (
+                    <p>
+                      {t(
+                        'モーメントの基準にだけ使います。',
+                        'This sets the flow moment reference only.',
+                      )}
+                    </p>
+                  )}
+                  {num('inertiaKg')}
+                  <p>
+                    {gross > 0
+                      ? t('0 で元の総質量を使用します。', 'Zero uses the original gross mass.') +
+                        ' ' +
+                        Number(gross.toPrecision(7)).toLocaleString('en-US') +
+                        ' kg'
+                      : s.mode === 'solid'
+                        ? t(
+                            '荷重倍数を使うときは総質量を指定してください。',
+                            'Enter a gross mass for a g-load.',
+                          )
+                        : t(
+                            '0 で体積と密度から内部質量を算出します。',
+                            'Zero uses core volume and density.',
+                          )}{' '}
+                    {(s.inertiaKg || gross) > 0
+                      ? t(
+                          '外板と搭載質量もこの総質量に含み、残りを内部に一様に配分します。',
+                          'The total includes skin and payload. The rest is distributed uniformly through the core.',
+                        )
+                      : t(
+                          '内部に外板と搭載質量を加算します。',
+                          'Skin and payload are added to the core.',
+                        )}
+                  </p>
+                  {!s.inertiaKg && !gross && s.mode !== 'solid' && num('solidDensity')}
+                  {num('payloadKg')}
+                  {s.payloadKg > 0 && (
+                    <>
+                      <label className="vl-input">
+                        {t('搭載位置', 'Placement')}
+                        <select
+                          data-volume-choice="payloadLayout"
+                          value={s.payloadLayout}
+                          onChange={(e) =>
+                            patch({
+                              payloadLayout: e.target.value as Inputs['payloadLayout'],
+                            })
+                          }
+                        >
+                          <option value="single">{t('1か所', 'One region')}</option>
+                          <option value="pair">{t('左右に等分', 'Split equally at ±y')}</option>
+                        </select>
+                      </label>
+                      {num('payloadXPct')}
+                      {num('payloadYPct')}
+                      {num('payloadZPct')}
+                      {num('payloadRadiusPct')}
+                      <p>
+                        {t(
+                          '構造格子を囲む箱の最小から最大へ x, z は0〜100%、y は左端−100%、中央0%、右端100%です。球内の4節点以上に、中心ほど大きく質量を配分します。',
+                          'Use the solid mesh bounds. x and z run from 0 to 100%, y from −100% at the left edge through 0 to +100% at the right. The spherical region needs at least four nodes. Weights taper to zero at the edge.',
+                        )}
+                      </p>
+                    </>
+                  )}
+                </>
+              )}
             </div>
           )}
           {solid && (
@@ -560,8 +662,8 @@ export function Controls({
               )}
               <p>
                 {t(
-                  '全面に密着した等方性の弾性膜です。密度は質量の集計に使います。外板自体の曲げ、しわ、はく離は含みません。0 mmで外板を外すと六面体に切り替えられます。',
-                  'A bonded isotropic elastic membrane on every exterior face. Density sets the reported mass. Skin bending, wrinkling and debonding are excluded. Set 0 mm to remove it and enable HEX8.',
+                  '全面に密着した等方性の弾性膜です。慣性リリーフでは外板質量も慣性力に反映します。外板自体の曲げ、しわ、はく離は含みません。0 mmで外板を外すと六面体に切り替えられます。',
+                  'A bonded isotropic elastic membrane on every exterior face. Inertia relief includes skin mass. Skin bending, wrinkling and debonding are excluded. Set 0 mm to remove it and enable HEX8.',
                 )}
               </p>
               {s.skinThicknessMm > 0 && s.law === 'finiteJ2' && (
@@ -600,12 +702,12 @@ export function Controls({
           </p>
         )}
         {busy ? (
-          <button type="button" data-volume-cancel onClick={cancel}>
+          <button key="stop" type="button" data-volume-cancel onClick={cancel}>
             <Square />
             {t('計算を停止', 'Stop solving')}
           </button>
         ) : (
-          <button type="submit" data-volume-run disabled={!!issue}>
+          <button key="solve" type="submit" data-volume-run disabled={!!issue}>
             <Play />
             {t('計算を実行', 'Run analysis')}
           </button>

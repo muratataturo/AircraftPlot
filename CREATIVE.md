@@ -8,6 +8,10 @@
 
 ## 全機3D解析
 
+[慣性リリーフと搭載位置を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=relief) · [荷重と除荷で残る変形](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=cycle)
+
+圧力を受けた左右の翼を82断面で比較し、全機の変形を確認できます。有限ひずみの弾塑性解析では、負荷と除荷の途中の状態を切り替え、内部断面の要素ごとの応力や塑性ひずみを表示できます。[搭載質量と支持の条件](examples/volume/relief/) · [荷重履歴と検算](examples/volume/cycle/)
+
 [編集した設計を自動で格子分割](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&grid=32&lang=ja)できます。全機3Dの **Euler 3D** でこの設計か、事前に読み込んだSTLを選びます。**流れを計算 → 双方向連成を実行** で、圧力と変位を反復します。[6機体の格子感度](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=paired)と[再現手順](examples/volume/paired/)も参照してください。
 
 [NASA CRM の遷音速と変形](examples/volume/crm/) · [機体全体のCFDと変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力を四面体に転送](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [全案の一覧](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume-data) · [操作手順・数値解法・限界](VOLUME.md)

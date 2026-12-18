@@ -36,11 +36,11 @@ static uintptr_t cursor;
 extern unsigned char __heap_base;
 #define MIB 1048576u
 static uintptr_t budget;
-static int oom;
+static int oom, relief;
 EXPORT(reset) uintptr_t reset(int maxMiB) {
   cursor = (uintptr_t)&__heap_base;
   budget = imin(768, imax(8, maxMiB)) * MIB;
-  oom = 0;
+  oom = relief = 0;
   memset(&info, 0, sizeof(info));
   return (uintptr_t)&info;
 }
@@ -95,7 +95,9 @@ enum Code {
   TOO_LARGE = -13,
   NO_SOURCE = -14,
   HEAT_STOP = -15,
-  HEAT_RANGE = -16
+  HEAT_RANGE = -16,
+  PAYLOAD_EMPTY = -17,
+  MASS_BUDGET = -18
 };
 #include "grid.h"
 #include "flow.h"

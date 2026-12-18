@@ -406,6 +406,12 @@ function Bench({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
+      // A lazy panel may still be loading. Cancel the pending request so
+      // its dialog cannot appear after the user has returned to editing.
+      if (e.key === 'Escape' && modal) {
+        close()
+        return
+      }
       if (e.key === 'Escape' && full) {
         expand(false)
         return

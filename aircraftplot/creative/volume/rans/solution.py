@@ -14,6 +14,9 @@ from .vtu import fields
 COMPONENTS = ("CFx", "CFy", "CFz", "CMx", "CMy", "CMz", "CD", "CL")
 
 
+FULL_COMPONENTS = COMPONENTS + ("CSF",)
+
+
 def parse(path):
     """Limit the parser to output produced by the supported case generator."""
     lines = path.read_text(encoding="ascii").splitlines()
@@ -28,6 +31,8 @@ def parse(path):
         "cfl": float(p["CFL_NUMBER"]),
         "linear_steps": int(p["LINEAR_SOLVER_ITER"]),
     }
+    if "MARKER_SYM" not in p:
+        args.update(full=True, sideslip=float(p["SIDESLIP_ANGLE"]))
     expect = grid.configuration(**args)
     if (
         len(lines) != len(p)
@@ -43,15 +48,20 @@ def options(directory):
     if mesh not in grid.MESHES.values():
         raise ValueError("The solver mesh differs from the DPW5 L1 input")
     args["level"] = next(k for k, v in grid.MESHES.items() if mesh == v)
+    if args["level"].startswith("full-") != args.get("full", False):
+        raise ValueError("The boundary conditions and the computational domain differ")
     return args
 
 
 def status(path):
     """Keep a residual check separate from stability of the last 100 coefficients."""
+    config = Path(path).with_name("wing.cfg")
+    full = config.is_file() and parse(config).get("full", False)
+    names = FULL_COMPONENTS if full else COMPONENTS
     with Path(path).open(encoding="utf-8-sig", newline="") as f:
         rows = csv.reader(f, skipinitialspace=True)
         keys = [k.strip().strip('"') for k in next(rows, [])]
-        if not {"Inner_Iter", "rms[Rho]", "rms[nu]", *COMPONENTS} <= set(keys):
+        if not {"Inner_Iter", "rms[Rho]", "rms[nu]", *names} <= set(keys):
             raise ValueError("Missing SU2 history columns")
         values = np.array([list(map(float, row)) for row in rows if row])
     if not len(values) or not np.isfinite(values).all() or values.shape[1] != len(keys):
@@ -60,6 +70,8 @@ def status(path):
         raise ValueError("Expected one continuous steady history")
     last = dict(zip(keys, values[-1].tolist(), strict=True))
     limits = {"CD": 1e-5, "CL": 1e-4, "CMy": 1e-4}
+    if full:
+        limits.update(CSF=1e-5, CFy=1e-5, CMx=1e-4, CMz=1e-4)
     spread = {k: float(np.ptp(values[-100:, keys.index(k)])) for k in limits}
     settled = (
         len(values) >= 100
@@ -74,7 +86,7 @@ def status(path):
         "range100": spread,
         "limits100": limits,
         "settled": settled,
-        "half": {k: last[k] for k in COMPONENTS},
+        ("full" if full else "half"): {k: last[k] for k in names},
     }
 
 
@@ -90,20 +102,25 @@ def dual(x, quad):
     return out
 
 
-def components(x, force, angle, area=grid.AREA):
+def components(x, force, angle, area=grid.AREA, sideslip=None):
     """force in N/Pa. Moments about the aerodynamic pole, scaled by the mean chord."""
     f = force.sum(0) / area
     m = np.cross(x - grid.ORIGIN, force).sum(0) / (area * grid.CHORD)
     a = math.radians(angle)
     cd = f[0] * math.cos(a) + f[2] * math.sin(a)
     cl = f[2] * math.cos(a) - f[0] * math.sin(a)
+    if sideslip is not None:
+        b = math.radians(sideslip)
+        drag = cd * math.cos(b) + f[1] * math.sin(b)
+        side = f[1] * math.cos(b) - cd * math.sin(b)
+        return np.r_[f, m, drag, cl, side]
     return np.r_[f, m, cd, cl]
 
 
-def reported(directory):
+def reported(directory, names=COMPONENTS):
     lines = (directory / "forces_breakdown.dat").read_text(encoding="utf-8").splitlines()
     values = []
-    for name in COMPONENTS:
+    for name in names:
         line = next((s for s in lines if s.startswith("Total " + name + ":")), "")
         parts = line.split("|")
         if len(parts) != 4 or "Pressure" not in parts[1] or "Friction" not in parts[2]:
@@ -113,7 +130,8 @@ def reported(directory):
 
 
 def as_dict(a):
-    return dict(zip(COMPONENTS, map(float, a), strict=True))
+    names = FULL_COMPONENTS if len(a) == len(FULL_COMPONENTS) else COMPONENTS
+    return dict(zip(names, map(float, a), strict=True))
 
 
 def stats(x):
@@ -121,7 +139,7 @@ def stats(x):
     return dict(zip(("min", "median", "p95", "max"), map(float, q), strict=True))
 
 
-def wall(g, directory, mach, angle, audit):
+def wall(g, directory, mach, angle, audit, sideslip=None):
     """Use float64 CSV total energy for Cp and the VTU skin-friction vector.
 
     The force normal is the outward normal of the fluid. Viscous normal stress
@@ -181,21 +199,37 @@ def wall(g, directory, mach, angle, audit):
     ):
         raise ValueError("Expected tangential skin friction and nonnegative y+")
     p, t = cp[:, None] * n, cf * norm[:, None]
-    total, pressure, viscous = reported(directory)
-    half = np.array([audit["half"][k] for k in COMPONENTS])
-    pd = components(x, p, angle, grid.AREA / 2)
-    td = components(x, t, angle, grid.AREA / 2)
+    if g.full != (sideslip is not None):
+        raise ValueError("A sideslip angle must be specified only for a full-span grid")
+    names = FULL_COMPONENTS if g.full else COMPONENTS
+    domain = "full" if g.full else "half"
+    area = grid.AREA if g.full else grid.AREA / 2
+    total, pressure, viscous = reported(directory, names)
+    reference = np.array([audit[domain][k] for k in names])
+    pd = components(x, p, angle, area, sideslip)
+    td = components(x, t, angle, area, sideslip)
     if (
-        not np.allclose(total, half, atol=5.1e-7, rtol=0)
+        not np.allclose(total, reference, atol=5.1e-7, rtol=0)
         or not np.allclose(pressure, pd, atol=5.1e-7, rtol=0)
         or not np.allclose(viscous, td, atol=5e-5, rtol=0)
     ):
         raise ValueError("Mismatch between the wall integral and SU2 forces or moments")
+    for label, value in (
+        ("pressure", pd),
+        ("viscous", viscous),
+        ("shear", td),
+        ("transmittedMinusSolver", pd + td - reference),
+    ):
+        audit[label + domain.capitalize()] = as_dict(value)
+    if g.full:
+        # Each centreline contribution is counted exactly once over the two sides.
+        # Use the full reference area so the two per-side results can be added.
+        weights = (1.0 + np.sign(x[:, 1:2])) / 2
+        audit["sideLoads"] = {
+            name: as_dict(components(x, w * (p + t), angle, area, sideslip))
+            for name, w in (("positiveY", weights), ("negativeY", 1 - weights))
+        }
     audit.update(
-        pressureHalf=as_dict(pd),
-        viscousHalf=as_dict(viscous),
-        shearHalf=as_dict(td),
-        transmittedMinusSolverHalf=as_dict(pd + td - half),
         yPlus=stats(yplus),
         cfMagnitude=stats(np.linalg.norm(cf, axis=1)),
         skinFrictionAreaM2=float(norm.sum()),

@@ -1608,3 +1608,12 @@
     grid-template-columns: 1fr;
   }
 }
+.ex-crm [data-cross-result] {
+  margin-top: 10px;
+}
+.ex-crm .section-curve small {
+  color: #c2dfef;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}

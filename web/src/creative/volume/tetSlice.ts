@@ -6,6 +6,8 @@ import type { Demo } from './stl'
 export type FlowReference = (typeof refs)[keyof typeof refs] & {
   cellType?: string
   halfDomain?: boolean
+  meshUrl?: string
+  meshBytes?: number
   velocityMS?: number
 }
 export const flowReference = (demo?: Demo): FlowReference | undefined =>
@@ -29,6 +31,51 @@ export type Flow = {
   cp: Float32Array
   mach: Float32Array
   velocity: Float32Array
+  vtk?: ArrayBuffer
+}
+
+/** Crossflow cases share a lossless VTK mesh. Stage the two streams directly
+ * into their final offsets and verify the reassembled VTK before decoding.
+ * Some hosts set Content-Encoding: gzip on .gz files and some do not. */
+export async function fetchFlow(spec: FlowReference, signal: AbortSignal) {
+  const get = async (url: string) => {
+    const response = await fetch(url, { signal })
+    if (!response.ok) throw new Error('VTK')
+    return response
+  }
+  if (!spec.meshUrl) return readFlow(spec, await (await get(spec.url)).arrayBuffer())
+  const prefix = spec.meshBytes!
+  if (!(prefix > 0 && prefix < spec.bytes)) throw new Error('VTK split')
+  const bytes = new Uint8Array(spec.bytes)
+  const fill = async (url: string, start: number, end: number) => {
+    const part = new Uint8Array(await (await get(url)).arrayBuffer())
+    if (part[0] === 31 && part[1] === 139) {
+      const reader = new Blob([part])
+        .stream()
+        .pipeThrough(new DecompressionStream('gzip'))
+        .getReader()
+      let cursor = start
+      try {
+        for (;;) {
+          signal.throwIfAborted()
+          const { done, value } = await reader.read()
+          if (done) break
+          if (cursor + value.length > end) throw new Error('VTK length')
+          bytes.set(value, cursor)
+          cursor += value.length
+        }
+        if (cursor !== end) throw new Error('Incomplete VTK')
+      } finally {
+        await reader.cancel().catch(() => {})
+      }
+    } else {
+      if (part.length !== end - start) throw new Error('VTK part')
+      bytes.set(part, start)
+    }
+  }
+  await Promise.all([fill(spec.meshUrl, 0, prefix), fill(spec.url, prefix, spec.bytes)])
+  signal.throwIfAborted()
+  return readFlow(spec, bytes.buffer)
 }
 
 /** Read just the arrays in the published big-endian legacy VTK. Byte offsets
@@ -62,6 +109,7 @@ export async function readFlow(spec: FlowReference, data: ArrayBuffer): Promise<
   }
   return {
     spec,
+    ...(spec.meshUrl ? { vtk: data } : {}),
     cells,
     points: floats(offsets.points, 3),
     velocity: floats(offsets.Velocity, 3),
@@ -198,7 +246,7 @@ export function paintTetSlice(
 
   const polygon: Vertex[] = Array.from({ length: 12 }, () => ({ x: 0, y: 0, value: 0, u: 0, v: 0 }))
   if (spec.cellType === 'HEX8') {
-    // DPW5 is a true half-domain solve. Reflect vector components as well as coordinates.
+    // Reflect coordinates and vector components only for the symmetry-plane run.
     const level = spec.halfDomain && k === 1 ? Math.abs(cut) : cut
     const onPlane: Vertex[] = []
     const draw = () => {

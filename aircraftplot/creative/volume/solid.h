@@ -34,6 +34,7 @@ static double log_j(double delta) {
 }
 #include "hencky.h"
 #include "membrane.h"
+#include "relief.h"
 static void shape_functions(void) {
   for (int g = 0; g < 8; ++g) {
     double p[3];
@@ -294,6 +295,10 @@ static int assemble(const double *u, int tangent, double scale) {
     info.plasticVolumePct =
         100.0 * yielded / (tetra ? info.meshVolume / (spacing * spacing * spacing) : ne);
   }
+  if (relief) {
+    int code=rel_load(u,scale);
+    if(code) return code;
+  }
   double norm = 0, peak_u = 0, support[3] = {0};
   for (int i = 0; i < nn; ++i) {
     double dd = 0;
@@ -301,6 +306,7 @@ static int assemble(const double *u, int tangent, double scale) {
       int k = 3 * i + a;
       dd += sqr(u[k]);
       double diff = internal[k] * force_unit - scale * load[k];
+      if (relief) diff -= inertia_load[k];
       if (i < nfree) {
         if (tangent)
           delta[k] = -diff / force_unit;
@@ -326,6 +332,7 @@ static int assemble(const double *u, int tangent, double scale) {
       if (nonlinear)
         r[j] += u[3 * i + j];
       sum[j] = scale * load[3 * i + j] + internal[3 * i + j];
+      if (relief) sum[j] += inertia_load[3 * i + j];
     }
     torque(balance, r, sum);
   }
@@ -391,7 +398,7 @@ static int mount(double position, double band, int axial) {
       int x, y, z;
       ijk(i, &x, &y, &z);
       int clamp = axial ? x == left : (fabs(x - cut) <= width && fabs(y - 0.5 * ny) <= width);
-      if (clamp)
+      if (!relief && clamp)
         host[--last] = i;
       else
         host[nfree++] = i;
@@ -399,7 +406,7 @@ static int mount(double position, double band, int axial) {
   info.fixedNodes = nn - nfree;
   info.nodes = nn;
   info.dofs = nd = nfree * 3;
-  if (nn - nfree < 3 || nfree < 1)
+  if ((!relief && nn - nfree < 3) || nfree < 1)
     return SUPPORT;
   dissect(host, nfree);
   for (int i = 0; i < nn; ++i) {
@@ -546,13 +553,26 @@ EXPORT(fem_next) int fem_next(void) {
   if (code)
     return code;
   if (info.relative > target_tol) {
+    if (relief)
+      rel_pin();
     code = factor_solve(delta);
     if (code)
       return code;
+    if (relief) {
+      code=rel_project(disp);
+      if(code) return code;
+    }
     double prev = info.relative;
     double work0 = info.strainEnergyJ + info.dissipatedJ;
     for (int i = 0; i < nd; ++i)
       work0 -= scale * load[i] * disp[i];
+    // Frozen inertial forces give a work test for the search direction.
+    // Recompute the actual inertia at every trial and accept convergence
+    // exclusively on all components of the updated residual.
+    double inertiaWork = 0;
+    if (relief)
+      for (int i = 0; i < nd; ++i)
+        inertiaWork += inertia_load[i] * spacing * delta[i];
     double a = 1;
     int accepted = 0;
     for (int back = 0; back < 16; ++back) {
@@ -564,7 +584,7 @@ EXPORT(fem_next) int fem_next(void) {
         for (int i = 0; i < nd; ++i)
           work -= scale * load[i] * trial_u[i];
         if (info.relative <= target_tol || info.relative < prev * (1 - 1e-4 * a) ||
-            work < work0 - 1e-12 * fabs(work0)) {
+            work - a * inertiaWork < work0 - 1e-12 * fabs(work0)) {
           accepted = 1;
           break;
         }

@@ -247,7 +247,11 @@ function Experiment({
             max={max}
             step={step}
             value={value}
-            style={{ '--pct': ((value - min) / (max - min)) * 100 + '%' } as React.CSSProperties}
+            style={
+              {
+                '--pct': ((value - min) / (max - min)) * 100 + '%',
+              } as React.CSSProperties
+            }
             aria-valuetext={format(value)}
             onChange={(event) => adjust(event.currentTarget, true)}
             onPointerUp={(event) => adjust(event.currentTarget)}
@@ -474,6 +478,8 @@ function Gallery() {
     ['vertical', t('横滑りと尾翼', 'Sideslip')],
     ['skin', t('外板の厚さ', 'Skin thickness')],
     ['rans', t('粘性と抗力', 'Viscous drag')],
+    ['cycle', t('全機の残留変位', 'Permanent set')],
+    ['relief', t('慣性リリーフ', 'Inertia relief')],
   ]
   useEffect(() => {
     if (!study) return

@@ -9,7 +9,7 @@ from shutil import copyfile
 from . import grid
 from .solution import options, parse, status
 
-PHYSICS = ("mach", "angle", "temperature", "reynolds")
+PHYSICS = ("mach", "angle", "temperature", "reynolds", "full", "sideslip")
 COLUMNS = b"x y z Density Momentum_x Momentum_y Momentum_z Energy Nu_Tilde".split()
 
 
@@ -46,7 +46,7 @@ def earlier(directory, cfg):
             not isinstance(stage, dict)
             or params["restart"] != (n > 1)
             or params != stage.get("configuration")
-            or any(params[key] != cfg[key] for key in PHYSICS)
+            or any(params.get(key) != cfg.get(key) for key in PHYSICS)
             or cfg["level"] != stage.get("level")
             or results != stage.get("result")
             or not 64 == len(str(stage.get("restartSHA256")))

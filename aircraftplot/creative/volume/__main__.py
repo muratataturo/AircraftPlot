@@ -90,6 +90,23 @@ def main(argv=None):
         help="Per-strip forces, displacements and temperatures along y",
     )
     p.add_argument(
+        "--series",
+        type=Path,
+        metavar="DIR",
+        help="New folder for a VTK series of converged quasi-static solid steps",
+    )
+    p.add_argument(
+        "--cut",
+        metavar="AXIS=METRES",
+        help="Intersect the reference solid, e.g. --cut y=14.5. Use with --vtk (requires NumPy).",
+    )
+    p.add_argument(
+        "--sections",
+        type=Path,
+        metavar="CSV",
+        help="Area-weighted motion and twist on 82 fitted TET4 sections (requires NumPy)",
+    )
+    p.add_argument(
         "--vtk",
         type=Path,
         metavar="PREFIX",
@@ -152,13 +169,40 @@ def main(argv=None):
             p.error(
                 "--compare refines the regular grid only. Use different fitted meshes to refine TET4."
             )
+        if args.cut is not None:
+            from . import plane
+
+            if (
+                not args.vtk
+                or cfg["mode"] == "flow"
+                or cfg["mode"] == "heat"
+                and cfg["heatApply"] != "stress"
+            ):
+                p.error("--cut requires --vtk and a structural solution")
+            axis, metre = plane.parse(args.cut)
+        if args.sections and not (
+            args.tetra and cfg["mode"] == "coupled" and cfg["pressureGrid"] == "tet4"
+        ):
+            p.error("--sections requires a coupled case with --tetra")
         grids = list(dict.fromkeys([cfg["resolution"], *(args.compare or [])]))
         rows = []
         root_error = None
         for i, n in enumerate(grids):
             params = settings({**cfg, "resolution": n})
             try:
-                result = simulate(d, params, budget=args.memory, fields=i == 0 and bool(args.vtk))
+                keep_fields = i == 0 and bool(args.vtk or args.sections)
+                if args.series and i == 0:
+                    from .series import solve_series
+
+                    if params["mode"] == "flow" or (
+                        params["mode"] == "heat" and params["heatApply"] != "stress"
+                    ):
+                        p.error("--series requires a structural solution")
+                    result = solve_series(
+                        d, params, args.series, budget=args.memory, fields=keep_fields
+                    )
+                else:
+                    result = simulate(d, params, budget=args.memory, fields=keep_fields)
             except SolverError as e:
                 if not args.table:
                     raise
@@ -220,6 +264,18 @@ def main(argv=None):
                 args.csv.write_bytes(histories(result).encode("utf-8-sig"))
             if args.span:
                 args.span.write_bytes(span_csv(result).encode("utf-8-sig"))
+            if args.sections:
+                from .sections import stations
+
+                cuts = stations(result)
+                with args.sections.open("w", encoding="utf-8-sig", newline="") as f:
+                    writer = csv.DictWriter(f, fieldnames=list(cuts[0]), lineterminator="\n")
+                    writer.writeheader()
+                    writer.writerows(cuts)
+            if args.cut is not None:
+                internal = plane.intersect(result, axis, metre)
+                Path(f"{args.vtk}-cut.csv").write_bytes(plane.csv_data(internal))
+                Path(f"{args.vtk}-cut.vtk").write_bytes(plane.vtk(internal))
             if args.vtk:
                 for part in ("solid", "flow", "heat", "skin"):
                     if part == "flow" and row["flowState"] == "external":

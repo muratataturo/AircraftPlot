@@ -221,12 +221,12 @@ static int tet_mount(double band) {
   for (int i = 0; i < nn; i++) {
     int clamp = fabs(reference_points[3 * i] - info.refX) <= radius &&
                 fabs(reference_points[3 * i + 1] - info.refY) <= radius;
-    if (clamp)
+    if (!relief && clamp)
       host[--last] = i;
     else
       host[nfree++] = i;
   }
-  if (last < 1 || nn - last < 3)
+  if (last < 1 || (!relief && nn - last < 3))
     return SUPPORT;
   for (int e = 0; e < ne; e++)
     for (int i = 0; i < 4; i++) {

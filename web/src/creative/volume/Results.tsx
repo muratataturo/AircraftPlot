@@ -1,3 +1,4 @@
+import { InertiaPanel } from './InertiaPanel'
 import { hasPlastic, largeStrain } from './inputs'
 import { useState, type CSSProperties } from 'react'
 import { csv } from '../../common'
@@ -179,7 +180,11 @@ function PlotLine({
           min={0}
           max={rows.length - 1}
           value={idx}
-          style={{ '--pct': (100 * idx) / Math.max(1, rows.length - 1) + '%' } as CSSProperties}
+          style={
+            {
+              '--pct': (100 * idx) / Math.max(1, rows.length - 1) + '%',
+            } as CSSProperties
+          }
           disabled={rows.length === 1}
           onChange={(e) => set(+e.target.value)}
         />
@@ -227,8 +232,17 @@ export function Compare({
   const pressure = rows.some((r) => r.settings.mode === 'coupled')
   const thermal = rows.some((r) => r.settings.mode === 'heat')
   const skin = rows.some((r) => r.settings.skinThicknessMm > 0)
+  const inertia = rows.some((r) => hasSolid(r.settings) && r.settings.support === 'inertia')
   const titles = [
     t('条件', 'Case'),
+    ...(inertia
+      ? [
+          t('支持', 'Restraint'),
+          t('総質量 kg', 'Gross kg'),
+          t('搭載 kg', 'Payload kg'),
+          t('搭載 y %', 'Target y %'),
+        ]
+      : []),
     t('分割', 'Grid'),
     'α',
     'Re',
@@ -301,6 +315,26 @@ export function Compare({
                       <ArrowRight />
                     </button>
                   </th>
+                  {inertia && (
+                    <>
+                      <td>
+                        {solid
+                          ? s.support === 'clamp'
+                            ? t('固定', 'Clamp')
+                            : t('慣性', 'Free')
+                          : '—'}
+                      </td>
+                      <td>{solid && a.inertialMassKg > 0 ? fmt(a.inertialMassKg, 2) : '—'}</td>
+                      <td>{solid && a.inertialMassKg > 0 ? fmt(a.payloadKg, 2) : '—'}</td>
+                      <td>
+                        {solid && a.payloadKg > 0
+                          ? s.payloadLayout === 'pair'
+                            ? '±' + Math.abs(s.payloadYPct)
+                            : s.payloadYPct
+                          : '—'}
+                      </td>
+                    </>
+                  )}
                   <td>{external && s.pressureGrid === 'tet4' ? 'TET4' : s.resolution}</td>
                   <td>{fluid || external ? s.angle + '°' : '—'}</td>
                   <td>{fluid ? s.reynolds : a.solverRe ? fmt(a.solverRe) : '—'}</td>
@@ -385,8 +419,14 @@ function SpanProfiles({ r, t }: { r: Result; t: T }) {
     )
   if (r.fields.Disp)
     curves.push(
-      { title: t('最大相当応力', 'Peak von Mises'), series: [['maxMisesMPa', 'MPa']] },
-      { title: t('最大変位', 'Peak displacement'), series: [['maxDispMm', 'mm']] },
+      {
+        title: t('最大相当応力', 'Peak von Mises'),
+        series: [['maxMisesMPa', 'MPa']],
+      },
+      {
+        title: t('最大変位', 'Peak displacement'),
+        series: [['maxDispMm', 'mm']],
+      },
     )
   if (r.fields.Plastic)
     curves.push({
@@ -428,20 +468,57 @@ function SpanProfiles({ r, t }: { r: Result; t: T }) {
   )
 }
 
-export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
+/** Use the outermost one percent of each semispan. Use the current
+ * nonlinear solution so load, skin and modulus changes update the tip metric. */
+function tipMotion(r: Result) {
+  const { Points: x, Disp: u } = r.fields
+  if (!x || !u || u.length !== x.length) return undefined
+  function tip(sign: number) {
+    let end = 0,
+      count = 0,
+      sum = 0
+    for (let i = 1; i < x!.length; i += 3) end = Math.max(end, sign * x![i])
+    if (end <= 0) return Number.NaN
+    for (let i = 1; i < x!.length; i += 3) {
+      if (sign * x![i] >= 0.99 * end) {
+        count++
+        sum += u![i + 1]
+      }
+    }
+    return (1000 * sum) / count
+  }
+  const right = tip(1),
+    left = tip(-1)
+  return Number.isFinite(left + right) ? { right, left } : undefined
+}
+
+export function Details({
+  r,
+  t,
+  id,
+  fullSpan,
+}: {
+  r: Result
+  t: T
+  id: string
+  fullSpan?: boolean
+}) {
   const { stats: a, settings: s, history } = r
   const solid = hasSolid(s),
     flow = !!r.fields.Flow,
     heat = s.mode === 'heat',
     external = !!r.fields.SurfaceCp,
     viscous = !!r.fields.Tractions
+  const tips = fullSpan && external && viscous ? tipMotion(r) : undefined
   const vector = (...v: number[]) => v.map((x) => fmt(x, 5)).join(' / ')
   const force = a.loadFactor * Math.hypot(a.fx, a.fy, a.fz),
-    imbalance = Math.hypot(
-      a.rx + a.loadFactor * a.fx,
-      a.ry + a.loadFactor * a.fy,
-      a.rz + a.loadFactor * a.fz,
-    )
+    imbalance = r.fields.Inertia
+      ? a.balanceN
+      : Math.hypot(
+          a.rx + a.loadFactor * a.fx,
+          a.ry + a.loadFactor * a.fy,
+          a.rz + a.loadFactor * a.fz,
+        )
   const accepted = [
     { step: 0, maxDispMm: 0, loadFactor: 0 },
     ...history.solid.filter((row) => row.relative <= s.tolerance),
@@ -489,6 +566,7 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
           </button>
         )}
       </div>
+      {r.fields.Inertia && <InertiaPanel r={r} t={t} id={id} />}
       {flow && (
         <div className={'vl-message' + (alert ? ' is-alert' : '')} data-flow-state={r.flowState}>
           {alert ? <TriangleAlert /> : <Info />}
@@ -550,10 +628,15 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                       )}
               </b>{' '}
               {viscous
-                ? t(
-                    '主翼と胴体の半分を乱流モデルSAで解析し、鏡映しています。法線方向の粘性応力は転送されません。表示用の係数とy⁺は構造表面への補間値です。',
-                    'Spalart–Allmaras wing–body half-grid mirrored across the center plane. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated for display.',
-                  )
+                ? fullSpan
+                  ? t(
+                      '主翼と胴体の全幅をSA乱流モデルで解析しました。構造には圧力と接線方向の摩擦を渡し、粘性応力の法線成分を省いています。表面の係数とy⁺は補間値です。',
+                      'Full-span Spalart–Allmaras wing–body solution. Only pressure and tangential shear are transferred. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated.',
+                    )
+                  : t(
+                      '主翼と胴体の半分を乱流モデルSAで解析し、鏡映しています。法線方向の粘性応力は転送されません。表示用の係数とy⁺は構造表面への補間値です。',
+                      'Spalart–Allmaras wing–body half-grid mirrored across the center plane. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated for display.',
+                    )
                 : t(
                     '読み込んだ非粘性流の圧力を使い、構造を再計算します。格子と数値粘性は抗力や変形に影響します。',
                     'The structure is recomputed under the imported inviscid pressure. Grid and numerical dissipation affect drag and deformation.',
@@ -621,6 +704,22 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                       ],
                     ]
                   : []),
+                ...(tips
+                  ? [
+                      [
+                        t('風軸の横力 CSF · 転送値', 'Applied wind side force CSF'),
+                        fmt(a.meanSide, 7),
+                      ],
+                      [
+                        t('翼端の上向き変位 · 左 / 右 (mm)', 'Tip rise · left / right (mm)'),
+                        vector(tips.left, tips.right),
+                      ],
+                      [
+                        t('翼端の差 · 右 − 左 (mm)', 'Tip difference · right − left (mm)'),
+                        fmt(tips.right - tips.left, 6),
+                      ],
+                    ]
+                  : []),
                 ['Fx, Fy, Fz · N', vector(a.fx, a.fy, a.fz)],
                 ['Mx, My, Mz · N·m', vector(a.momentX, a.momentY, a.momentZ)],
                 [t('合力の転送誤差', 'Force transfer error'), a.transferN.toExponential(3) + ' N'],
@@ -649,10 +748,15 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                   ]}
                 />
                 <p>
-                  {t(
-                    '初期面積×厚さ×密度で求めた外板の質量です。機体の総質量や荷重には加算しません。内部と外板の変位は同じで、外板は全表面に一様に付いています。',
-                    'Skin mass equals initial area × thickness × density. It is separate from aircraft mass and applied loads. The uniform membrane shares displacements with the solid over the entire surface.',
-                  )}
+                  {r.fields.Inertia
+                    ? t(
+                        '初期面積×厚さ×密度で外板質量を求め、各面の3節点に等分して慣性力に反映します。',
+                        'Skin mass is initial area × thickness × density. Each triangle contributes one third of its mass to each of its nodes for inertia relief.',
+                      )
+                    : t(
+                        '初期面積×厚さ×密度で求めた外板の質量です。機体の総質量や荷重には加算しません。内部と外板の変位は同じで、外板は全表面に一様に付いています。',
+                        'Skin mass equals initial area × thickness × density. It is separate from aircraft mass and applied loads. The uniform membrane shares displacements with the solid over the entire surface.',
+                      )}
                 </p>
               </div>
             )}
@@ -674,7 +778,9 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                       value(a.misesP999MPa, 'MPa'),
                     ],
                     [
-                      t('支持節点に接しない要素の最大', 'Peak away from fixed nodes'),
+                      r.fields.Inertia
+                        ? t('全要素の最大', 'Peak over all elements')
+                        : t('支持節点に接しない要素の最大', 'Peak away from fixed nodes'),
                       value(a.maxFreeMisesMPa, 'MPa'),
                     ],
                   ]}
@@ -697,10 +803,15 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
               <p>
                 {t('格子の体積', 'Mesh volume')} {value(a.meshVolume, 'm³')} ·{' '}
                 {t('最小四面体品質', 'Minimum tet quality')} {fmt(a.minTetQuality, 4)} ·{' '}
-                {t(
-                  '一次要素の剛性と支持部付近の応力集中に注意してください。',
-                  'Check first-order element stiffness and stress concentrations near restraints.',
-                )}
+                {r.fields.Inertia
+                  ? t(
+                      '局所応力とたわみは格子分割や質量の分布に依存します。',
+                      'Local stress and deflection depend on mesh spacing and mass distribution.',
+                    )
+                  : t(
+                      '一次要素の剛性と支持部付近の応力集中に注意してください。',
+                      'Check first-order element stiffness and stress concentrations near restraints.',
+                    )}
               </p>
             )}
           </section>
@@ -746,8 +857,8 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
             <p>
               {solid
                 ? t(
-                    '発熱時の定常温度を使って熱膨張と拘束応力を計算します。',
-                    'The steady temperature rise drives thermal expansion and support stresses.',
+                    '発熱時の定常温度を使って熱膨張と応力を計算します。',
+                    'The steady temperature rise drives thermal expansion and stress.',
                   )
                 : t('温度のみの計算です。', 'Temperature only.')}
               {r.fields.Plastic &&
@@ -828,7 +939,9 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                   fmt(a.dofs) + ' / ' + fmt(a.fixedNodes),
                 ],
                 [
-                  t('合力 / 反力との不釣り合い', 'Load / imbalance'),
+                  r.fields.Inertia
+                    ? t('外力 / 慣性力との不釣り合い', 'Load / imbalance with inertia')
+                    : t('合力 / 反力との不釣り合い', 'Load / imbalance'),
                   fmt(force) + ' / ' + value(imbalance, 'N'),
                 ],
                 [t('モーメントの不釣り合い', 'Moment imbalance'), value(a.balanceNm, 'N·m')],

@@ -5,12 +5,15 @@ import io
 import sys
 from array import array
 
-from .settings import FEM_COLUMNS, FLOW_COLUMNS, HEAT_COLUMNS
+from .settings import FEM_COLUMNS, FLOW_COLUMNS, HEAT_COLUMNS, RELIEF_COLUMNS
 
 
 def histories(result):
     text = io.StringIO(newline="")
-    w = csv.DictWriter(text, fieldnames=["solver", *FLOW_COLUMNS, *HEAT_COLUMNS, *FEM_COLUMNS])
+    extra = RELIEF_COLUMNS if result.inputs.get("support") == "inertia" else []
+    w = csv.DictWriter(
+        text, fieldnames=["solver", *FLOW_COLUMNS, *HEAT_COLUMNS, *FEM_COLUMNS, *extra]
+    )
     w.writeheader()
     for key, steps in result.history.items():
         for row in steps:
@@ -180,6 +183,11 @@ def vtk(result, kind):
                 data(info["loadFactor"] * x for x in f[key])
                 line("VECTORS reference_load_N double")
             data(f[key])
+        if "Inertia" in f:
+            line("VECTORS inertial_N double")
+            data(f["Inertia"])
+            scalar("nodal_mass_kg", f["NodalMass"])
+            scalar("payload_mass_kg", f["Payload"])
         scalar("clamped", f["Held"], "B")
         line(f"CELL_DATA {e}")
         scalar("peak_von_Mises_MPa", f["Mises"])

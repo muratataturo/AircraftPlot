@@ -43,6 +43,7 @@ import { Figure, fmt } from './Figure'
 import { Evidence, referencePressure } from './Evidence'
 import { caution, review } from './review'
 import { Compare, Details, ExternalHistory, StatsLine } from './Results'
+import { StepView } from './StepView'
 import type { Scene } from './surface'
 import { exportJSON, exportStudy } from './export'
 import {
@@ -169,12 +170,23 @@ const reasons: Record<number, [string, string]> = {
     '四面体格子が必要です。対応するSTL・JSON・TETの3ファイルを一緒に選択してください。',
     'Choose the matching STL, pressure JSON and TET mesh together.',
   ],
+  26: [
+    '質量を配分する領域に4節点以上必要です。中心を動かすか、範囲を広げてください。',
+    'Each mass region needs at least four nodes. Move its centre or increase the radius.',
+  ],
+  27: [
+    '総質量は外板と搭載質量の合計より大きくしてください。',
+    'Gross mass must exceed the combined skin and payload masses.',
+  ],
   25: [
     '外部圧力のデータまたは基準面積を確認してください。',
     'Invalid external pressure field or reference area.',
   ],
 }
-type Progress = { stage: 'stl' | 'mesh' | 'heat' | 'flow' | 'solid'; stats: Stats }
+type Progress = {
+  stage: 'stl' | 'mesh' | 'heat' | 'flow' | 'solid'
+  stats: Stats
+}
 type Issue = { code: number; info?: Stats }
 export default function VolumeLab({
   draft,
@@ -191,21 +203,31 @@ export default function VolumeLab({
     scroll = useRef<HTMLDivElement>(null)
   const solver = useRef<Worker | null>(null)
   const [automatic, setAutoMach] = useState<number>()
-  const [euler, openEuler] = useState(
-    () => new URLSearchParams(location.search).get('case') === 'euler',
-  )
+  const [query] = useState(() => new URLSearchParams(location.search))
+  const initialCase = query.get('case')
+  const importCase =
+    !query.has('draft') &&
+    (initialCase === 'stl' || initialCase === 'su2' || isResearch(initialCase))
+      ? initialCase
+      : undefined
+  const [euler, openEuler] = useState(initialCase === 'euler')
   const [version, revise] = useState(0),
     [edit, editing] = useState(false),
     [copied, shared] = useState(false)
   const [error, fail] = useState<Issue>()
   const [stopped, stop] = useState(false)
-  const [progress, report] = useState<Progress>()
+  // A linked surface must be resolved before the run button can start an analysis.
+  const [progress, report] = useState<Progress | undefined>(
+    importCase ? { stage: 'stl', stats: {} } : undefined,
+  )
   const [preview, show] = useState<Scene>()
   const [rows, save] = useState<Summary[]>([])
   const [result, finish] = useState<Result>()
   const [serial, advance] = useState(0)
   const [local, select] = useState<LocalStudy>()
   const [displayedPlot, displayPlot] = useState<string>()
+  const [displayedStep, displayStep] = useState<number>()
+  const increment = Number(query.get('increment'))
   const s = local?.settings ?? defaults(draft)
   const id = local
     ? isResearch(local.demo)
@@ -292,7 +314,9 @@ export default function VolumeLab({
     stop(false)
     fail(undefined)
     scroll.current?.scrollTo(0, 0)
-    const worker = new Worker(new URL('./stl.worker.ts', import.meta.url), { type: 'module' })
+    const worker = new Worker(new URL('./stl.worker.ts', import.meta.url), {
+      type: 'module',
+    })
     solver.current = worker
     report({ stage: 'stl', stats: {} })
     const end = () => {
@@ -396,11 +420,18 @@ export default function VolumeLab({
     stop(false)
     show(undefined)
     scroll.current?.scrollTo(0, 0)
-    if (study && !study.geometry.massKg && settings.mode === 'solid') {
+    if (
+      study &&
+      !study.geometry.massKg &&
+      settings.mode === 'solid' &&
+      !(settings.support === 'inertia' && settings.inertiaKg)
+    ) {
       fail({ code: 22 })
       return
     }
-    const worker = new Worker(new URL('./volume.worker.ts', import.meta.url), { type: 'module' })
+    const worker = new Worker(new URL('./volume.worker.ts', import.meta.url), {
+      type: 'module',
+    })
     solver.current = worker
     report({ stage: 'mesh', stats: {} })
     const terminate = () => {
@@ -434,7 +465,11 @@ export default function VolumeLab({
         })
       } else if (data.kind === 'progress') report({ stage: data.stage, stats: data.stats })
       else if (data.kind === 'error') {
-        fail({ code: -data.code, info: data.stats })
+        // File import uses codes 17–25 in a separate namespace.
+        fail({
+          code: data.code === -17 ? 26 : data.code === -18 ? 27 : -data.code,
+          info: data.stats,
+        })
         terminate()
       } else {
         const r = data.result
@@ -460,6 +495,7 @@ export default function VolumeLab({
       }
     }
     worker.postMessage({
+      increment,
       d: draft.d,
       s: settings,
       surface: study
@@ -481,11 +517,8 @@ export default function VolumeLab({
     const dialog = ref.current!
     dialog.showModal()
     // Known examples may run on open. Large user imports require an explicit click.
-    const query = new URLSearchParams(location.search)
-    const demo = query.get('case')
-    if ((demo === 'stl' || demo === 'su2' || isResearch(demo)) && !query.has('draft'))
-      void attach(undefined, demo, query.get('fem') ?? undefined)
-    else if (demo !== 'euler' && auto(s)) solve()
+    if (importCase) void attach(undefined, importCase, query.get('fem') ?? undefined)
+    else if (initialCase !== 'euler' && auto(s)) solve()
     return () => {
       solver.current?.terminate()
       solver.current = null
@@ -498,10 +531,14 @@ export default function VolumeLab({
     return () => clearTimeout(id)
   }, [copied])
   const link = (to?: string) => {
-    if (local?.pressure && isResearch(local.demo))
-      return researchLink(local.demo, s, local.pressure, lang, to, displayedPlot)
-    const url = new URL(href({ ...draft, volume: volume(s) }, lang, pins, to, view))
+    const url = new URL(
+      local?.pressure && isResearch(local.demo)
+        ? researchLink(local.demo, s, local.pressure, lang, to, displayedPlot)
+        : href({ ...draft, volume: volume(s) }, lang, pins, to, view),
+    )
     url.searchParams.set('show', 'volume')
+    if (displayedStep && result && !stale) url.searchParams.set('increment', String(displayedStep))
+    else url.searchParams.delete('increment')
     return url.href
   }
   const copy = async () => {
@@ -551,7 +588,12 @@ export default function VolumeLab({
           direct={
             automatic === undefined
               ? undefined
-              : { mach: automatic, angle: s.angle, sideslip: s.sideslip, young: s.youngGpa }
+              : {
+                  mach: automatic,
+                  angle: s.angle,
+                  sideslip: s.sideslip,
+                  young: s.youngGpa,
+                }
           }
           surface={local && (!local.demo || local.demo === 'stl') ? local : undefined}
           lang={lang}
@@ -672,9 +714,11 @@ export default function VolumeLab({
             </button>
             <span>
               {t('概念設計用', 'Concept study')} ·{' '}
-              {local && !local.geometry.massKg
-                ? 'STL'
-                : fmt(local?.geometry.massKg ?? draft.d.mass, 2) + ' kg'}
+              {s.support === 'inertia' && s.inertiaKg && s.mode !== 'flow'
+                ? fmt(s.inertiaKg, 2) + ' kg'
+                : local && !local.geometry.massKg
+                  ? 'STL'
+                  : fmt(local?.geometry.massKg ?? draft.d.mass, 2) + ' kg'}
             </span>
           </nav>
           <button className="vl-mobile" onClick={() => editing(!edit)} aria-expanded={edit}>
@@ -808,16 +852,31 @@ export default function VolumeLab({
               {busy ? (
                 preview ? (
                   <div className="vl-complete" key={serial + 1}>
-                    <Figure
-                      key={external ? 'field' : 'preview'}
-                      id={id}
-                      triangles={local?.triangles}
-                      demo={local?.demo}
-                      scene={preview}
-                      d={draft.d}
-                      settings={s}
-                      t={t}
-                    />
+                    {external ? (
+                      <StepView
+                        key="field"
+                        id={id}
+                        triangles={local?.triangles}
+                        demo={local?.demo}
+                        result={{ preview, settings: s }}
+                        onPlot={displayPlot}
+                        initialStep={increment}
+                        onStep={displayStep}
+                        d={draft.d}
+                        t={t}
+                      />
+                    ) : (
+                      <Figure
+                        key="preview"
+                        id={id}
+                        triangles={local?.triangles}
+                        demo={local?.demo}
+                        scene={preview}
+                        d={draft.d}
+                        settings={s}
+                        t={t}
+                      />
+                    )}
                   </div>
                 ) : (
                   <div className="vl-loading">{t('数値計算を準備中…', 'Preparing solver…')}</div>
@@ -825,15 +884,16 @@ export default function VolumeLab({
               ) : result ? (
                 <div className="vl-complete" key={serial} data-volume-ready={serial}>
                   <StatsLine r={result} t={t} />
-                  <Figure
+                  <StepView
                     key="field"
                     id={id}
                     triangles={local?.triangles}
                     demo={local?.demo}
-                    scene={result}
+                    result={result}
                     onPlot={displayPlot}
+                    initialStep={increment}
+                    onStep={displayStep}
                     d={draft.d}
-                    settings={result.settings}
                     t={t}
                   />
                   <div className="vl-row">
@@ -914,7 +974,10 @@ export default function VolumeLab({
                       <button
                         data-switch-mesh
                         onClick={() =>
-                          repeat({ ...result.settings, pressureGrid: fitted ? 'hex8' : 'tet4' })
+                          repeat({
+                            ...result.settings,
+                            pressureGrid: fitted ? 'hex8' : 'tet4',
+                          })
                         }
                       >
                         <ArrowRightLeft />
@@ -939,7 +1002,10 @@ export default function VolumeLab({
                       <button
                         data-extend-time
                         onClick={() =>
-                          repeat({ ...result.settings, lengths: Math.min(8, 2 * s.lengths) })
+                          repeat({
+                            ...result.settings,
+                            lengths: Math.min(8, 2 * s.lengths),
+                          })
                         }
                       >
                         <Wind />
@@ -950,7 +1016,10 @@ export default function VolumeLab({
                       <button
                         data-law-compare
                         onClick={() =>
-                          repeat({ ...result.settings, law: s.law === 'neo' ? 'linear' : 'neo' })
+                          repeat({
+                            ...result.settings,
+                            law: s.law === 'neo' ? 'linear' : 'neo',
+                          })
                         }
                       >
                         <ArrowRightLeft />
@@ -972,7 +1041,7 @@ export default function VolumeLab({
                       initial={id}
                     />
                   )}
-                  <Details r={result} t={t} id={id} />
+                  <Details r={result} t={t} id={id} fullSpan={local?.pressure?.domain === 'full'} />
                 </div>
               ) : (
                 <div className="vl-loading">

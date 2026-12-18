@@ -15,6 +15,8 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 | [外部流れ](https://muratataturo.github.io/IAEA/?creative=solar&lang=ja&show=volume&case=solar) | 迎角、横滑り、Re、格子幅、領域、時間 | 流線、速度・圧力断面、圧力係数、力・モーメント |
 | [流体から構造へ](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) | 内蔵CFDまたは外部圧力、換算動圧、構造条件 | 表面圧力、荷重の合力とモーメント、変位と応力 |
 | [温度による変形](https://muratataturo.github.io/AircraftPlot/?creative=evlift&lang=ja&show=volume&case=heat) | 発熱部、総発熱、熱伝導率、熱伝達率、線膨張係数 | 温度、熱収支、熱膨張、拘束応力 |
+| [支持なしの全機と搭載位置](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=relief) | 総質量、搭載位置、外板厚さ | 慣性力、重心、加速度、左右の変形 |
+| [除荷後に残る変形](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=cycle) | 負荷・除荷の段階数、材料、支持 | 圧力に対する変形履歴、内部断面、塑性とエネルギー収支 |
 | [横滑りと尾翼](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=fin85p&plot=stress) | 垂直尾翼の有無、β ±3°・0°、材料・支持 | 横力・ヨー、最大応力と体積重み付きP99 |
 | [粘性流と壁面摩擦](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=rans&plot=friction) | RANSの圧力＋せん断力、圧力のみ | 壁面摩擦・y⁺、抗力の内訳、全幅の変形 |
 | [変形後の流れ](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=elastic) | 非変形・変形後の圧力、SU2とFEMの反復 | 界面のずれ、揚力・抗力・ピッチモーメント、変位 |
@@ -165,7 +167,7 @@ NASA DPW6の全幅WBNPTにONERAの垂直尾翼を組み合わせた派生形状�
 
 [外板2 mmの応力を見る](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=fin85p&lang=ja&plot=membrane&fem=%7B%22pressurePa%22%3A500%2C%22youngGpa%22%3A0.7%2C%22skinThicknessMm%22%3A2%7D) · [7種類の厚さと検算](examples/volume/vertical/README.md#skin)
 
-外部荷重を与える四面体モデルでは、`skinThicknessMm` を0より大きくすると、外表面の三角形が等方性の膜要素（TRI3）として構造に参加します。厚さ0では従来の中実モデルです。内部のヤング率とポアソン比は `youngGpa` と `poisson`、膜は `skinYoungGpa` と `skinPoisson`、密度は `skinDensity`（kg/m³）です。全表面が対象で、外板が内部と同じ節点変位をとります。形状は変更しません。密度は面積×厚さ×密度の集計だけに使います。
+外部荷重を与える四面体モデルでは、`skinThicknessMm` を0より大きくすると、外表面の三角形が等方性の膜要素（TRI3）として構造に参加します。厚さ0では従来の中実モデルです。内部のヤング率とポアソン比は `youngGpa` と `poisson`、膜は `skinYoungGpa` と `skinPoisson`、密度は `skinDensity`（kg/m³）です。全表面が対象で、外板が内部と同じ節点変位をとります。形状は変更しません。中央固定では質量を集計し、慣性リリーフ時には外板質量も節点慣性力に反映します。
 
 1. 有限変形では基準面の直交基底に対する接線変形勾配 A（3×2）を求め、面積比 j = √det(AᵀA) と厚さ伸び ζ から J = jζ とします。圧縮性Neo-Hookean膜の単位基準体積当たりのエネルギーは `μ/2 (tr(AᵀA) + ζ² − 3) − μ ln J + λ/2 (ln J)²` です。
 2. 厚さ方向の応力をゼロにする条件 `μ(ζ² − 1) + λ ln J = 0` を各要素で解きます。面内の第一Piola応力は `μA + (λ ln J − μ) A (AᵀA)⁻¹` です。厚さの自由度を消去して一貫接線を作り、四面体と同じ全体方程式に内力・接線剛性を加えます。微小ひずみの線形弾性またはJ2を選択した場合、膜は線形平面応力、塑性は内部のみです。
@@ -173,7 +175,40 @@ NASA DPW6の全幅WBNPTにONERAの垂直尾翼を組み合わせた派生形状�
 
 独立の有限差分で接線、剛体回転で応力、軸方向の引張問題で内部と膜の荷重分担を検査します。膜の曲げ抵抗、しわ、局所座屈、はく離、接触、破壊、桁やリブは扱いません。参考資料に [Ahmadi ほか、平面応力の有限変形と接線の縮約](https://doi.org/10.1007/s00707-025-04310-z) と [膜の仮定と限界](https://doc.comsol.com/6.1/doc/com.comsol.help.sme/StructuralMechanicsModuleUsersGuide.pdf#page=1476) があります。
 
-### 粘性を含む圧縮性流れから全幅へ荷重を渡す
+### 支持を外して搭載位置を変える
+
+[全12条件の比較と再現手順](examples/volume/relief/) · [3Dで左右に5 tずつ配分する](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=fin85p&lang=ja&plot=movement&fem=%7B%22steps%22%3A2%2C%22pressurePa%22%3A12000%2C%22support%22%3A%22inertia%22%2C%22inertiaKg%22%3A233000%2C%22skinThicknessMm%22%3A2%2C%22payloadKg%22%3A10000%2C%22payloadLayout%22%3A%22pair%22%2C%22payloadXPct%22%3A52%2C%22payloadYPct%22%3A48%2C%22payloadZPct%22%3A26%2C%22payloadRadiusPct%22%3A8%7D)
+
+「荷重と支持」で `support=clamp`（初期設定の中央固定）と `support=inertia`（慣性リリーフ）を選べます。慣性リリーフでは6つの剛体運動を除き、各節点の質量と機体の並進・角加速度による慣性力で外力を釣り合わせます。相対変位と、変形前の座標で集計した41区間の荷重・質量を調べられます。初期角速度はゼロです。支持反力はゼロで、重力の自動付加や飛行経路の時間積分は行いません。
+
+- 総質量は `inertiaKg` が正ならその値、ゼロなら機体またはSTLの質量です。総質量から外板と `payloadKg` を差し引き、残りを内部体積に配分します。質量がないSTLでは `solidDensity`（kg/m³、初期値2700）から内部質量を計算し、外板・搭載質量を加えます。荷重倍数を使うときは総質量の指定が必要です。
+- `payloadLayout=single` は1か所、`pair` は左右に等分です。`payloadXPct` と `payloadZPct` は構造格子の外接箱の0〜100%、`payloadYPct` は−100〜100%、`payloadRadiusPct` は最長辺を基準にした分布半径です。搭載質量は剛性を変えません。節点の分布により搭載重心は指定中心からずれるため、計算後の値も確認してください。
+- 中実のTET4とHEX8で使えます。非線形弾性・有限ひずみJ2では変形後の座標で慣性を更新します。熱応力だけのときは加速度ゼロで自由熱膨張を許します。ブラウザでは指定した段階の変形を表示中でも、質量・加速度の集計と通常のVTKは最終状態を示します。
+- 全機の自由変形、中央固定での変位、実機の飛行中の運動は基準が異なります。変形を直接比較するときは同じ支持条件を使ってください。
+
+### 荷重を取り除いた後の変形と内部を調べる
+
+[慣性リリーフと搭載位置を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=relief) · [荷重と除荷で残る変形](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=cycle) · [4段階ずつ負荷と除荷を実行](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=fin85p&plot=plastic&fem=%7B%22law%22%3A%22finiteJ2%22%2C%22cycle%22%3A%22unload%22%2C%22steps%22%3A4%2C%22yieldMpa%22%3A20%2C%22hardeningGpa%22%3A1.5%7D)
+
+- 収束した静的荷重段階を選ぶと、表示中の変形、応力、相当塑性ひずみ、内部断面が連動します。スライダーはNewtonの途中の試行や物理時間を表しません。段階ごとに色の範囲が変わります。変形の表示倍率は共通です。
+- 「内部断面の応力と変位」で x、y、z のどれかを固定します。位置は初期形状の座標をメートルで指定します。「全機の最大値を通す」で選択中の応力または塑性ひずみが最大になった要素の中心を通ります。数字は断面の外周や付加外板を含まない中実要素の値です。共通面に一致する場合は座標が増える側のセルを採ります。
+- 三角形・四角形の切断面には、元の要素番号（0始まり）、初期面積、図心、断面平均変位、ミーゼス応力などを付けてCSVとVTKに保存します。TET4内では応力一定、規則的なHEX8では応力成分は8積分点の平均で、ミーゼス応力と塑性ひずみは最大です。要素をまたぐ平滑化はしません。縦倍率と色範囲は表示用です。
+- TET4では「曲げとねじれ」で、半幅20〜98%を2%刻み、さらに99%を左右1か所ずつ調べます。初期のy断面で切断面を三角形に分け、2次式まで正確な3点求積を行います。回転角はx–z面内で面積重み付き二乗誤差が最小になる剛体回転です。前縁が上がる向きが正です。翼だけを分離せず、同じ面と交わる全ての部材を含みます。
+- 途中の場をブラウザで保持する追加メモリは64 MiBまでです。段階を省く場合は共有リンクで選んだ段階と最大荷重時を優先します。途中の出力は変位、ミーゼス応力、該当する場合は相当塑性ひずみなどに限ります。反力と応力テンソルは最終結果かPythonの全段階出力で取得します。通常の集計、比較、JSONは最終状態を維持します。
+- Pythonで `--series 新しいフォルダ` を指定すると、構造解析が完了した後に全段階のVTK、SHA-256一覧、条件、ParaView用の `solid.vtk.series` が揃います。途中で失敗した計算は出力先に採用しません。`simulate(..., on_equilibrium=callback)` で平衡ごとの場を取得することもできます。
+
+```sh
+python -m pip install '.[volume]' 'numpy>=1.26'
+d=examples/volume/vertical
+python -m iaea.creative.volume --stl "$d/loads.stl" --tetra "$d/loads.tet" \
+  --read "$d/fin85p.json" --set law=finiteJ2 --set cycle=unload \
+  --set yieldMpa=20 --set hardeningGpa=1.5 --set steps=4 \
+  --series increments --sections span.csv --cut y=14.5 --vtk unloaded
+```
+
+[192段階の検算](examples/volume/cycle/)では、材料に低い降伏応力を仮定して荷重分割数だけを変えました。4段階ずつ負荷と除荷を行うと最大残留変位は209.314 mm、32段階ずつなら204.741 mmです。節点力がした仕事と、除荷後の蓄積エネルギーと散逸の和との差は −4.61% から −0.074% になりました。空間格子と実際の構造に関する誤差は別に残ります。
+
+### 対称半機で粘性を含む圧縮性流れを解く
 
 [せん断力の分布](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=rans&plot=friction) · [壁面距離 y⁺](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=rans&plot=yplus) · [格子・履歴・風洞値](examples/volume/rans/README.md) · [新しいSU2出力](https://github.com/muratataturo/IAEA/releases/download/v1.4.0/su2-research-1.4.0.zip)
 
@@ -307,6 +342,8 @@ python -m scripts.verify_volume --refine refinement.csv --sphere sphere.csv
 
 ## English guide
 
+[Inspect six finite-strain load histories](examples/volume/cycle/) on a separate transport with tails and nacelles. Select an accepted load step and cut through the internal solid by element. Python supports `--series DIR` for a complete ParaView series, `--sections span.csv` for a TET4 model, and `--cut y=14.5 --vtk result` for reference-plane CSV and VTK output on both TET4 and regular HEX8 grids. A smaller work gap with more increments is a discretization check. It provides no evidence of real aircraft performance or structural limits.
+
 [Mesh a Creative design directly](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&lang=en). You can also open a closed STL in the 3D lab, specify the units and reference area, then switch to Euler 3D. Review the [grid and farfield studies](examples/volume/paired/#english) before interpreting loads or displacements.
 
 [Run 3D Euler flow in your browser](https://muratataturo.github.io/IAEA/?creative=bwb&lang=en&show=volume&case=euler&body=fin) or [start with the lifting body](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en&show=volume&case=euler&body=body). Choose **Solve flow**, then **Run two-way coupling**. The solver updates the full fluid mesh around a nonlinear TET4 solid, checking force, moment, cell volume and convergence. [View the 21 runs](https://muratataturo.github.io/IAEA/examples/?lang=en&study=euler) or [make your own mesh and replay the benchmarks in Python](examples/volume/euler/#local-replay). The numerical dissipation, inviscid assumptions and filled structure limit the interpretation of these results.
@@ -325,7 +362,7 @@ A [separate five-condition comparison](examples/volume/tunnel/README.md#english)
 
 The Python commands above work in either checkout. Replace `iaea.creative` with `aircraftplot.creative` in AircraftPlot. For custom geometry choose a watertight STL, unit, mass and reference area. Axes are +x aft, +y starboard, +z up. Files stay on the device. Keep the original STL and optional TET4 mesh with the JSON recipe. The recipe includes pressure samples for imported load cases.
 
-Fitted TET4 studies optionally add a [bonded elastic membrane](examples/volume/vertical/README.md#skin) on every boundary triangle. Set skin thickness to zero to restore the bare core. It has no independent bending or wrinkling model. Density affects the separately reported skin mass only.
+Fitted TET4 studies optionally add a [bonded elastic membrane](examples/volume/vertical/README.md#skin) on every boundary triangle. Set skin thickness to zero to restore the bare core. It has no independent bending or wrinkling model. For a central clamp, density sets the reported skin mass. [Inertia relief](examples/volume/relief/#english) also uses that mass in the free-body balance. Set `support=inertia` and specify a total mass with `inertiaKg` or keep the catalog mass. Give the payload mass and centre in the solid bounding box. Each equilibrium uses instantaneous translational and angular acceleration with zero spin. Deflections are relative to the moving frame.
 
 The structural options include compressible neo-Hookean elasticity, small-strain linear elasticity and both small-strain and finite-strain J2 plasticity with isotropic hardening. [Inspect the 18 load cycles and independent material checks](examples/volume/material/). The homogeneous filled shape, fixed central support, frozen or omitted propulsors, steady thermal boundary and one-way loads are modeling assumptions. The D3Q19 flow is a low-Reynolds-number numerical experiment. The external SU2 examples use precomputed Euler pressures or a steady RANS wall solution. Drag is sensitive to the mesh, closure and numerical diffusion. Engine operation, as-built airframes and unsteady aeroelasticity are outside these models. These models are for education and conceptual comparisons only. Do not use them for manufacturing, flight, certification or safety decisions.
 

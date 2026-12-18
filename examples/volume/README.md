@@ -1,6 +1,10 @@
-# 全機3D解析の10の実験、NASA CRMの12例と翼箱
+# 全機3D解析の実験、NASA CRMと翼箱
 
 [IAEA の Examples](https://muratataturo.github.io/IAEA/examples/?lang=ja) · [AircraftPlot の Examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [10例の入力と計算結果をZIPで保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [解法と検証](../../VOLUME.md)
+
+[慣性リリーフと搭載位置を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=relief) · [荷重と除荷で残る変形](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=cycle)
+
+[慣性リリーフ](relief/)では、全機の支持と搭載質量の位置を変えた12条件を比較します。[全機の有限ひずみ弾塑性](cycle/)では、尾翼とナセルのある機体で荷重を増減し、最大変位と残留変位を6通りの分割数で比較できます。どちらも、構造内部を任意の座標で切り、要素ごとの値を保存できます。
 
 [設計から自動格子を作る](paired/)と、編集した形状やSTLで圧縮性流れと非線形FEMをその場で反復できます。[6機体・18条件の比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=paired)で格子幅の影響を確認してください。
 

@@ -10,6 +10,8 @@ export type Inputs = Record<Field, number> & {
   source: 'all' | 'body' | 'wing' | 'motor'
   heatApply: 'stress' | 'temperature'
   load: 'upper' | 'wing'
+  support: 'clamp' | 'inertia'
+  payloadLayout: 'single' | 'pair'
   blades: 'omit' | 'fixed'
   pressureGrid: 'hex8' | 'tet4'
   wallLoad: 'total' | 'pressure'
@@ -20,7 +22,10 @@ export const hasSolid = (s: Inputs) =>
   s.mode === 'solid' || s.mode === 'coupled' || (s.mode === 'heat' && s.heatApply === 'stress')
 export const hasFlow = (s: Inputs) => s.mode === 'flow' || s.mode === 'coupled'
 export type Volume = { schema: 'aero-volume/1'; settings: Partial<Inputs> }
-export const volume = (settings: Partial<Inputs>): Volume => ({ schema: 'aero-volume/1', settings })
+export const volume = (settings: Partial<Inputs>): Volume => ({
+  schema: 'aero-volume/1',
+  settings,
+})
 export const cases = meta.examples as Record<string, Partial<Inputs>>
 export const defaults = (draft: Draft): Inputs => {
   const from = draft.engineering?.settings
@@ -123,6 +128,9 @@ export type Mesh = {
   Hex?: Int32Array
   Points?: Float64Array
   Disp?: Float64Array
+  Inertia?: Float64Array
+  NodalMass?: Float64Array
+  Payload?: Float64Array
   Stress?: Float64Array
   Held?: Uint8Array
   Mises?: Float64Array
@@ -142,7 +150,16 @@ export type Summary = {
   solidState: 'off' | 'converged'
   flowState: 'off' | 'snapshot' | 'settled' | 'external'
 }
-export type Result = Summary & { history: Trace; fields: Mesh; sections: Stats[] }
+export type SolidStep = {
+  stats: Stats
+  fields: Pick<Mesh, 'Disp' | 'Mises' | 'Plastic' | 'SkinMises'>
+}
+export type Result = Summary & {
+  history: Trace
+  fields: Mesh
+  sections: Stats[]
+  path?: SolidStep[]
+}
 export type EventData =
   | { kind: 'preview'; stats: Stats; fields: Mesh }
   | { kind: 'progress'; stage: 'heat' | 'flow' | 'solid'; stats: Stats }

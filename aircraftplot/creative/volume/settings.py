@@ -18,6 +18,13 @@ FIELDS = {
     "biasPct": (0, -90, 90, 90),
     "mountPct": (42, 5, 95, 95),
     "clampPct": (12, 2, 45, 45),
+    "inertiaKg": (0, 0, 1e7, 1e7),
+    "solidDensity": (2700, 0.01, 30000, 30000),
+    "payloadKg": (0, 0, 1e7, 1e7),
+    "payloadXPct": (42, 0, 100, 100),
+    "payloadYPct": (0, -100, 100, 100),
+    "payloadZPct": (50, 0, 100, 100),
+    "payloadRadiusPct": (12, 1, 100, 100),
     "youngGpa": (70, 0.001, 1000, 1000),
     "poisson": (0.3, 0, 0.48, 0.48),
     "skinThicknessMm": (0, 0, 50, 50),
@@ -31,7 +38,7 @@ FIELDS = {
     "film": (25, 0.1, 5000, 5000),
     "conductivity": (150, 0.01, 2000, 2000),
     "alphaMicro": (23, -50, 200, 200),
-    "steps": (3, 1, 32, 12),
+    "steps": (3, 1, 32, 32),
     "tolerance": (1e-6, 1e-9, 1e-3, 1e-3),
 }
 CHOICES = {
@@ -41,6 +48,8 @@ CHOICES = {
     "law": ("neo", "linear", "j2", "finiteJ2"),
     "cycle": ("hold", "unload"),
     "load": ("upper", "wing"),
+    "support": ("clamp", "inertia"),
+    "payloadLayout": ("single", "pair"),
     "pressureGrid": ("hex8", "tet4"),
     "wallLoad": ("total", "pressure"),
     "blades": ("omit", "fixed"),
@@ -122,6 +131,21 @@ FEM_COLUMNS = [
     "skinMisesMPa",
     "skinEnergyJ",
     "minSkinStretch",
+]
+RELIEF_COLUMNS = [
+    "inertialMassKg",
+    "cgX",
+    "cgY",
+    "cgZ",
+    "accelX",
+    "accelY",
+    "accelZ",
+    "alphaX",
+    "alphaY",
+    "alphaZ",
+    "balanceN",
+    "frameShiftM",
+    "frameTwistRad",
 ]
 
 

@@ -42,6 +42,8 @@ ERRORS = [
     "no cells match the selected heat source",
     "thermal equilibrium not reached",
     "temperature outside model range, reduce heat or improve cooling",
+    "added mass requires at least four nodes per region, move the centre or increase its radius",
+    "total mass must be greater than the skin and payload masses together",
 ]
 
 

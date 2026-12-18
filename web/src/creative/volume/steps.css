@@ -1,0 +1,53 @@
+.vl-step-path {
+  display: grid;
+  gap: 7px;
+  margin: 11px 0 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: var(--tint);
+}
+.vl-step-path > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.vl-step-path > div:first-child {
+  justify-content: space-between;
+}
+.vl-step-path input[type='range'] {
+  flex: 1;
+  min-width: 122px;
+  max-width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.vl-step-path button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: white;
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 12px;
+}
+.vl-step-path button:hover,
+.vl-step-path button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.vl-step-path svg {
+  height: 14px;
+  width: 14px;
+}
+.vl-step-path small {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}

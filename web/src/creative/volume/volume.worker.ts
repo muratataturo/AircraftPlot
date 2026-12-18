@@ -18,6 +18,7 @@ import {
   type Inputs,
   type Stats,
   type Trace,
+  type SolidStep,
   type Mesh,
   type EventData,
 } from './inputs'
@@ -27,7 +28,14 @@ type Kernel = WebAssembly.Exports & { memory: WebAssembly.Memory } & Record<
     (...args: number[]) => number
   >
 const worker = self as unknown as {
-  onmessage: (e: MessageEvent<{ d: Design; s: Inputs; surface?: Surface }>) => void
+  onmessage: (
+    e: MessageEvent<{
+      d: Design
+      s: Inputs
+      surface?: Surface
+      increment?: number
+    }>,
+  ) => void
   postMessage: (m: EventData, t?: Transferable[]) => void
 }
 function settled(rows: Stats[]) {
@@ -47,7 +55,7 @@ function settled(rows: Stats[]) {
 const pick = (obj: Stats, keys: string[]) => Object.fromEntries(keys.map((k) => [k, obj[k]]))
 const publicInfo = (v: Stats) =>
   Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('ptr')))
-worker.onmessage = async ({ data: { d, s, surface } }) => {
+worker.onmessage = async ({ data: { d, s, surface, increment } }) => {
   let current: Stats | undefined
   try {
     checkedVolume(volume(s))
@@ -91,6 +99,7 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
     worker.postMessage({ kind: 'preview', stats: publicInfo(r), fields })
     if (solid && !fitted && r.components !== 1) throw -4
     const history: Trace = { solid: [], flow: [], heat: [] }
+    const path: SolidStep[] = []
     let areaM2 = 0
     if (heat) {
       call(
@@ -115,7 +124,12 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
         r.solidCells,
       ).slice()
       fields.Cooling = new Float64Array(wasm.memory.buffer, r.ptrCooling, r.solidCells).slice()
-      if (solid) worker.postMessage({ kind: 'progress', stage: 'solid', stats: publicInfo(r) })
+      if (solid)
+        worker.postMessage({
+          kind: 'progress',
+          stage: 'solid',
+          stats: publicInfo(r),
+        })
     }
     if (fluid) {
       const a = (s.angle * Math.PI) / 180,
@@ -141,7 +155,11 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
         const more = call('flow_next', meta.interval)
         r = info()
         history.flow.push(pick(r, flowKeys))
-        worker.postMessage({ kind: 'progress', stage: 'flow', stats: publicInfo(r) })
+        worker.postMessage({
+          kind: 'progress',
+          stage: 'flow',
+          stats: publicInfo(r),
+        })
         if (!more) break
       }
       fields.Flow = new Float32Array(wasm.memory.buffer, r.ptrFlow, 4 * r.gridCells).slice()
@@ -196,17 +214,36 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
         call('tetra_mesh', p + 56, n, p + 56 + 24 * n, e, p + 56 + 24 * n + 16 * e, f)
       }
       r = info()
-      worker.postMessage({ kind: 'progress', stage: 'solid', stats: publicInfo(r) })
+      worker.postMessage({
+        kind: 'progress',
+        stage: 'solid',
+        stats: publicInfo(r),
+      })
     }
     if (solid) {
       const coupled = s.mode === 'coupled'
+      const relief = s.support === 'inertia'
+      const gross = (relief ? s.inertiaKg : 0) || (surface?.geometry.massKg ?? d.mass)
+      const keys = relief ? [...solidKeys, ...meta.reliefColumns] : solidKeys
+      if (relief)
+        call(
+          'relief_set',
+          gross,
+          s.solidDensity,
+          s.payloadKg,
+          s.payloadXPct / 100,
+          s.payloadYPct / 100,
+          s.payloadZPct / 100,
+          s.payloadRadiusPct / 100,
+          Number(s.payloadLayout === 'pair'),
+        )
       call(
         'fem_init',
         s.youngGpa * 1e9,
         s.poisson,
         s.mountPct / 100,
         s.clampPct / 100,
-        coupled ? s.pressurePa : 9.80665 * (surface?.geometry.massKg ?? d.mass) * s.gLoad,
+        coupled ? s.pressurePa : 9.80665 * gross * s.gLoad,
         s.biasPct / 100,
         heat ? 4 : external ? 5 : coupled ? 2 : Number(s.load === 'wing'),
         Number(largeStrain(s)),
@@ -226,8 +263,42 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
       for (;;) {
         const more = call('fem_next')
         r = info()
-        history.solid.push(pick(r, solidKeys))
-        worker.postMessage({ kind: 'progress', stage: 'solid', stats: publicInfo(r) })
+        history.solid.push(pick(r, keys))
+        if (more && r.relative <= s.tolerance) {
+          // Retain only accepted equilibria. Share topology and the last frame
+          // with the ordinary result. Cap the additional payload at 64 MiB.
+          const count = s.steps * (hasPlastic(s) && s.cycle === 'unload' ? 2 : 1)
+          const bytes =
+            8 *
+            (3 * r.nodes +
+              r.solidCells * (r.ptrPlastic ? 2 : 1) +
+              (r.ptrSkinMises ? r.skinFaces : 0))
+          const budget = Math.floor((64 * 1024 ** 2) / bytes)
+          const keep = new Set<number>()
+          if (increment && Number.isInteger(increment) && increment > 0 && increment < count)
+            keep.add(increment)
+          if (s.steps < count && keep.size < budget) keep.add(s.steps)
+          const slots = budget - keep.size
+          const stride = Math.ceil((count - 1) / Math.max(1, slots))
+          if (budget > 0 && (keep.has(r.step) || (slots > 0 && r.step % stride === 0))) {
+            const take = (ptr: number, n: number) =>
+              new Float64Array(wasm.memory.buffer, ptr, n).slice()
+            path.push({
+              stats: pick(r, keys),
+              fields: {
+                Disp: take(r.ptrDisp, 3 * r.nodes),
+                Mises: take(r.ptrMises, r.solidCells),
+                ...(r.ptrPlastic ? { Plastic: take(r.ptrPlastic, r.solidCells) } : {}),
+                ...(r.ptrSkinMises ? { SkinMises: take(r.ptrSkinMises, r.skinFaces) } : {}),
+              },
+            })
+          }
+        }
+        worker.postMessage({
+          kind: 'progress',
+          stage: 'solid',
+          stats: publicInfo(r),
+        })
         if (!more) break
       }
       const n = r.nodes,
@@ -244,6 +315,11 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
         }
         fields.Volumes = new Float64Array(buf, r.ptrVolumes, e).map((v) => v * r.h ** 3)
       } else fields.Hex = new Int32Array(buf, r.ptrHex, e * 8).slice()
+      if (r.ptrNodalMass) {
+        fields.NodalMass = new Float64Array(buf, r.ptrNodalMass, n).slice()
+        fields.Inertia = new Float64Array(buf, r.ptrInertia, n * 3).slice()
+        fields.Payload = new Float64Array(buf, r.ptrPayload, n).slice()
+      }
       fields.Held = new Uint8Array(buf, r.ptrHeld, n).slice()
       fields.Points = new Float64Array(buf, r.ptrPoints, n * 3).slice()
       fields.Disp = new Float64Array(buf, r.ptrDisp, n * 3).slice()
@@ -332,7 +408,11 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
       Object.assign(r, {
         solverMach: external.mach,
         ...(external.solver === 'Euler 3D'
-          ? { solverLocal: 1, solverGap: external.pressureGap!, solverRelative: external.relative! }
+          ? {
+              solverLocal: 1,
+              solverGap: external.pressureGap!,
+              solverRelative: external.relative!,
+            }
           : {}),
         solverIterations: external.iterations,
         solverLogRho: external.logRho,
@@ -357,10 +437,13 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
               : 'off',
           history,
           fields,
+          ...(path.length ? { path } : {}),
           sections,
         },
       },
-      Object.values(fields).map((v) => v.buffer),
+      [...Object.values(fields), ...path.flatMap((step) => Object.values(step.fields))].map(
+        (v) => v.buffer,
+      ),
     )
   } catch (e) {
     worker.postMessage({

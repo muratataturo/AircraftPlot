@@ -13,7 +13,7 @@ import {
 } from './paint'
 import type { Inputs } from './inputs'
 import { streamlines } from './streams'
-import { flowReference, paintTetSlice, readFlow, tetPlane, tetRange, type Flow } from './tetSlice'
+import { flowReference, paintTetSlice, fetchFlow, tetPlane, tetRange, type Flow } from './tetSlice'
 import { crmCases, isCRM, type Demo } from './stl'
 
 export const fmt = (n: number, digits = 3) => {
@@ -61,7 +61,9 @@ export function Figure({
   triangles,
   demo,
   onPlot,
+  maxMovement,
 }: {
+  maxMovement?: number
   onPlot?: (plot: Plot) => void
   demo?: Demo
   triangles?: Float64Array
@@ -128,10 +130,8 @@ export function Figure({
     const controller = new AbortController()
     const { signal } = controller
     setError(false)
-    void fetch(source.url, { signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('VTK')
-        const next = await readFlow(source, await response.arrayBuffer())
+    void fetchFlow(source, signal)
+      .then((next) => {
         if (!signal.aborted) setVolume(next)
       })
       .catch(() => {
@@ -165,7 +165,12 @@ export function Figure({
   const mesh = grid || gridOnly || plot === 'mesh'
   const ref = useRef<HTMLCanvasElement>(null)
   const pick = useRef<Picker>(() => undefined)
-  const drag = useRef<{ px: number; py: number; pan: boolean; camera: Camera } | null>(null)
+  const drag = useRef<{
+    px: number
+    py: number
+    pan: boolean
+    camera: Camera
+  } | null>(null)
   const surf = useMemo(
     () =>
       section
@@ -187,7 +192,9 @@ export function Figure({
   const factor =
     solid && exaggerated
       ? clip(
-          Math.round((0.06 * stats.extent * 1000) / Math.max(stats.maxDispMm, 1e-12)),
+          Math.round(
+            (0.06 * stats.extent * 1000) / Math.max(maxMovement ?? stats.maxDispMm, 1e-12),
+          ),
           1,
           1000000,
         )
@@ -295,8 +302,8 @@ export function Figure({
         (external
           ? '   ·   M ' +
             external.mach +
-            (demo === 'rans'
-              ? ' RANS · SA'
+            (external.cellType === 'HEX8'
+              ? ' RANS · SA' + (external.halfDomain ? '' : ' · β ' + settings.sideslip + '°')
               : demo === 'bwb35' || (isCRM(demo) && crmCases[demo].muscl)
                 ? ' MUSCL'
                 : ' Roe 1')
@@ -308,10 +315,17 @@ export function Figure({
             ? '   ·   TET4' +
               (fields.SkinMises ? ' + ' + settings.skinThicknessMm + ' mm TRI3' : '') +
               '   ·   ' +
-              fmt(settings.pressurePa, 2) +
+              fmt(settings.pressurePa * (solid ? stats.loadFactor : 1), 2) +
               ' Pa'
             : '   ·   N=' + settings.resolution) +
-        (solid ? '  ·  displacement ×' + factor : ''),
+        (solid
+          ? '  ·  step ' +
+            stats.step +
+            ' · ' +
+            fmt(100 * stats.loadFactor, 2) +
+            '% · displacement ×' +
+            factor
+          : ''),
       20,
       32,
       c.width - 40,
@@ -417,7 +431,12 @@ export function Figure({
             if (e.key === '-') zoom(0.8)
           }}
           onPointerDown={(e) => {
-            drag.current = { px: e.clientX, py: e.clientY, camera, pan: section || e.shiftKey }
+            drag.current = {
+              px: e.clientX,
+              py: e.clientY,
+              camera,
+              pan: section || e.shiftKey,
+            }
             e.currentTarget.setPointerCapture(e.pointerId)
             describe(e.clientX, e.clientY)
           }}
@@ -438,7 +457,11 @@ export function Figure({
                     x: clip(m.x + dx / size[0], -0.75, 0.75),
                     y: clip(m.y + dy / size[1], -0.75, 0.75),
                   }
-                : { ...m, yaw: m.yaw + dx * 0.55, pitch: clip(m.pitch + dy * 0.55, -90, 90) },
+                : {
+                    ...m,
+                    yaw: m.yaw + dx * 0.55,
+                    pitch: clip(m.pitch + dy * 0.55, -90, 90),
+                  },
             )
           }}
           onPointerUp={() => {
@@ -494,7 +517,13 @@ export function Figure({
                   : fields.Tets
                     ? t('四面体の表面', 'TET4 surface')
                     : t('外形に補間', 'Interpolated skin')}
-          {solid && fields.SurfaceCp && ' · q = ' + fmt(settings.pressurePa, 1) + ' Pa'}
+          {solid &&
+            fields.SurfaceCp &&
+            ' · q × λ = ' + fmt(settings.pressurePa * stats.loadFactor, 1) + ' Pa'}
+          {solid &&
+            stats.step > 0 &&
+            (settings.steps > 1 || settings.cycle === 'unload') &&
+            ' · ' + t('段階 ', 'Step ') + stats.step}
           {fields.Flow &&
             plot === 'pressure' &&
             streams &&
@@ -504,7 +533,11 @@ export function Figure({
       {plot !== 'mesh' && (
         <div className="vl-bar">
           <b>{minLabel}</b>
-          <span style={{ background: 'linear-gradient(90deg,' + colors[plot].join(',') + ')' }} />
+          <span
+            style={{
+              background: 'linear-gradient(90deg,' + colors[plot].join(',') + ')',
+            }}
+          />
           <b>
             {maxLabel} {unit}
           </b>
@@ -583,10 +616,26 @@ export function Figure({
           <button aria-pressed={arrows} onClick={() => showArrows(!arrows)}>
             {t('速度ベクトル', 'Vectors')}
           </button>
-          {source && (
-            <a data-external-flow href={source.url} download={demo + '-flow.vtk'}>
+          {source?.meshUrl ? (
+            <button
+              data-external-flow
+              disabled={!flow?.vtk}
+              onClick={() =>
+                flow?.vtk &&
+                download(
+                  new Blob([flow.vtk], { type: 'application/octet-stream' }),
+                  demo + '-flow.vtk',
+                )
+              }
+            >
               CFD · VTK
-            </a>
+            </button>
+          ) : (
+            source && (
+              <a data-external-flow href={source.url} download={demo + '-flow.vtk'}>
+                CFD · VTK
+              </a>
+            )
           )}
         </div>
       ) : (
@@ -624,9 +673,11 @@ export function Figure({
           )}
           {solid && (
             <>
-              <button aria-pressed={hold} onClick={() => showHold(!hold)}>
-                {t('支持部', 'Supports')}
-              </button>
+              {settings.support === 'clamp' && (
+                <button aria-pressed={hold} onClick={() => showHold(!hold)}>
+                  {t('支持部', 'Supports')}
+                </button>
+              )}
               <button aria-pressed={exaggerated} onClick={() => magnify(!exaggerated)}>
                 {t('変位', 'Deform')} ×{fmt(factor)}
               </button>

@@ -81,7 +81,26 @@ python -m iaea.creative.volume.rans prepare "$g" run-131 --level 131 --iteration
 python -m scripts.benchmark_rans "$g" tunnel/wb-dpw tables run2 run-222 run-131
 ```
 
+## 横滑りを含む全幅格子を作る
+
+同じNASA UGRIDから、`--level full-131` または `full-L1` で中心面の節点を共有した全幅格子を作れます。半機の境界条件では横滑りは0°に限ります。全幅の場合は左右の流れを同じ領域内で解き、独立に積分した圧力と摩擦を構造へ写します。横滑りが0°の場合も荷重は反転しません。転送ファイルでは `aero-traction/1` の `domain` を `full` と記録します。
+
+```sh
+g=L1.T.rev01.p3d.hex.r8.ugrid
+b=examples/volume/rans
+python -m iaea.creative.volume.rans prepare "$g" yaw --level full-131 --sideslip 3 --iterations 2850
+(cd yaw && SU2_CFD -t 2 wing.cfg)
+python -m iaea.creative.volume.rans status yaw
+python -m iaea.creative.volume.rans collect "$g" yaw "$b" full-load
+python -m iaea.creative.volume --stl full-load/loads.stl --tetra full-load/loads.tet \
+  --read full-load/loads.json --sections stations.csv --vtk full-load/solved
+```
+
+`full-222` は粗い流体格子の検査向けです。胴体前端に構造格子との距離が0.1 mの上限を超える箇所があり、公開の構造面には転送できません。全幅の構成でも対象は主翼と胴体だけです。上記の対称半機から作った既存の比較表やWeb例とは計算条件が異なります。
+
 ## English
+
+The command above uses a full-span grid for nonzero sideslip. It joins nodes at the symmetry plane, removes the symmetry condition and integrates the two sides of the solved flow independently. Use `full-131` or `full-L1` for transfer to the supplied structural mesh. The coarse `full-222` surface exceeds the geometric gap tolerance at the nose.
 
 This example transfers a symmetric transonic **wing–body** solution to a full-span structural mesh. Open the [friction field](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=rans&lang=en&plot=friction) and compare pressure plus tangential shear with pressure alone. Pressure alone still uses the RANS pressure distribution. The SU2 field is precomputed. The finite-deformation structural solve runs locally. Instructions above use the IAEA package name. Substitute `aircraftplot` for AircraftPlot.
 

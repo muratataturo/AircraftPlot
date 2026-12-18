@@ -19,6 +19,10 @@ SU2_MESH = "65decf508a98e12732dbe969848d975160dd994da8674354124fe53f0a1b1e8b"
 # not official workshop grids. Every supported SU2 file is fingerprinted.
 MESHES = {
     "L1": SU2_MESH,
+    "full-L1": "96b6b643f43b93daeba7251562afcb1f9db81b62f523c7212eb4f3269b9935fb",
+    "full-222": "7612367756393192601ede7a0796627d8d2c92bf6c613da398215be4248a6b8a",
+    "full-131": "ff35ece6e24502ba88dd4741a72d0039a645a8a74586cc170b1528da4d8b600d",
+    "full-212": "6cff99682352e1d884724061ef02e460c2c8f62e4dbfe920c76a606cb51eea88",
     "222": "0e3e340aaf10bc1d739b63afc75d2c17e49455f0a7afd6858e00d5e88ebde2d1",
     "212": "569f16613d50265e8b72b57911585c0e9155ff8416a7f37b63f9c941d1ae69c1",
     "131": "fcfc4594f3aa566a17a67df7f9d56015f8e2860f76cc2463d7478c515c404153",
@@ -43,6 +47,10 @@ class Grid:
     level: str = "L1"
 
     @property
+    def full(self):
+        return self.level.startswith("full-")
+
+    @property
     def body(self):
         return self.quad[(self.marker > 8) & (self.marker < 14)]
 
@@ -51,6 +59,10 @@ def read(path, level="L1"):
     """Exactly two unformatted, big-endian records. Connectivity is one-based."""
     import numpy as np
 
+    if level not in MESHES:
+        raise ValueError("Unrecognized DPW5 grid")
+    if level.startswith("full-"):
+        return full_span(read(path, level[5:]))
     path = Path(path)
     if path.stat().st_size != 37131204:
         raise ValueError("Expected DPW5 L1 REV01 hex grid")
@@ -83,6 +95,35 @@ def read(path, level="L1"):
     return g if level == "L1" else coarsen(g, level)
 
 
+def full_span(g):
+    """Join both sides before solving. No flow result is reflected.
+
+    Eliminate the symmetry patch, weld every vertex on y=0 and reflect each
+    off-plane node once. Flip one local brick axis and reverse face winding to
+    maintain positive cell orientation and the SU2 inward boundary order.
+    """
+    import numpy as np
+
+    xyz = g.xyz
+    seam = np.unique(g.quad[g.marker <= 8])
+    if (
+        g.full
+        or not len(seam)
+        or not np.array_equal(np.flatnonzero(xyz[:, 1] == 0), seam)
+        or (xyz[:, 1] < 0).any()
+    ):
+        raise ValueError("Expected a half grid with every centre-plane vertex identified")
+    outer = np.flatnonzero(xyz[:, 1] > 0)
+    mirror = np.arange(len(xyz), dtype=np.int32)
+    mirror[outer] = np.arange(len(outer)) + len(xyz)
+    points = np.vstack((xyz, xyz[outer] * [1.0, -1.0, 1.0]))
+    q = g.quad[g.marker > 8]
+    quad = np.vstack((q, mirror[q][:, [0, 3, 2, 1]]))
+    marker = np.tile(g.marker[g.marker > 8], 2)
+    hexes = np.vstack((g.hexes, mirror[g.hexes][:, [1, 0, 3, 2, 5, 4, 7, 6]]))
+    return Grid(points, quad, marker, hexes, "full-" + g.level)
+
+
 def coarsen(g, level):
     """Aggregate complete brick groups without changing the physical scale.
 
@@ -92,7 +133,7 @@ def coarsen(g, level):
     """
     import numpy as np
 
-    if g.level != "L1" or level == "L1" or level not in MESHES:
+    if g.level != "L1" or level == "L1" or level not in MESHES or level.startswith("full-"):
         raise ValueError("Expected a supported reduction of the original L1")
     step = tuple(map(int, level))
     corner = np.array(
@@ -167,7 +208,10 @@ def grid_report(g):
     )
     if len(edges) != 4 * len(q) or any((b, a) not in edges for a, b in edges):
         raise ValueError("Boundary is not closed and consistently oriented")
-    if np.any(x[np.unique(q[g.marker <= 8]), 1] != 0) or x[:, 1].min() < 0:
+    if g.full:
+        if (g.marker <= 8).any() or not x[:, 1].min() < 0 < x[:, 1].max():
+            raise ValueError("A full-span domain cannot contain a symmetry plane boundary")
+    elif np.any(x[np.unique(q[g.marker <= 8]), 1] != 0) or x[:, 1].min() < 0:
         raise ValueError("Expected a y-symmetric half domain")
     corners = np.array(
         [
@@ -244,7 +288,8 @@ def grid_report(g):
         "minGaussRatio": min_ratio,
         "lowOrNegativeCornerCells": low,
         "cornerThresholdRelative": 1e-10,
-        "symmetric": True,
+        "symmetric": not g.full,
+        **({"halfDomain": False, "centrePlaneNodes": int(np.sum(x[:, 1] == 0))} if g.full else {}),
         "units": "m",
     }
 
@@ -258,12 +303,14 @@ def mesh(g, path):
         np.savetxt(f, np.c_[g.hexes, np.arange(len(g.hexes))], fmt="12 " + " ".join(["%i"] * 9))
         print("NPOIN=", len(g.xyz), file=f)
         np.savetxt(f, np.c_[g.xyz, np.arange(len(g.xyz))], fmt="%.16g %.16g %.16g %i")
-        print("NMARK= 3", file=f)
+        print("NMARK= 2" if g.full else "NMARK= 3", file=f)
         for name, patch in (
             ("body", g.body),
             ("symmetry", g.quad[g.marker <= 8]),
             ("farfield", g.quad[g.marker >= 14]),
         ):
+            if g.full and name == "symmetry":
+                continue
             print("MARKER_TAG=", name, file=f)
             print("MARKER_ELEMS=", len(patch), file=f)
             np.savetxt(f, patch, fmt="9 %i %i %i %i")
@@ -294,6 +341,8 @@ def configuration(
     cfl=50.0,
     linear_steps=5,
     restart=False,
+    full=False,
+    sideslip=0.0,
 ):
     if (
         not 0.2 <= mach <= 0.9
@@ -303,20 +352,26 @@ def configuration(
         or type(iterations) != int
         or not 100 <= iterations <= 20000
         or type(restart) is not bool
+        or type(full) is not bool
+        or type(sideslip) not in (int, float)
+        or not -10 <= sideslip <= 10
+        or (not full and sideslip != 0)
         or type(linear_steps) is not int
         or not 1 <= linear_steps <= 15
         or not 1 <= cfl <= 500
     ):
         raise ValueError(
-            "Check Mach, incidence, temperature, Reynolds number, CFL and iteration budgets"
+            "Check Mach, incidence, sideslip (nonzero requires full span), temperature, "
+            "Reynolds number, CFL and iteration budgets"
         )
+    symmetry = "" if full else "MARKER_SYM= ( symmetry )\n"
     return f"""SOLVER= RANS
 KIND_TURB_MODEL= SA
 MATH_PROBLEM= DIRECT
 RESTART_SOL= {"YES" if restart else "NO"}
 MACH_NUMBER= {mach:.16g}
 AOA= {angle:.16g}
-SIDESLIP_ANGLE= 0.0
+SIDESLIP_ANGLE= {float(sideslip)}
 INIT_OPTION= REYNOLDS
 FREESTREAM_OPTION= TEMPERATURE_FS
 FREESTREAM_TEMPERATURE= {temperature:.16g}
@@ -335,11 +390,10 @@ REF_ORIGIN_MOMENT_X= 33.67786
 REF_ORIGIN_MOMENT_Y= 0.0
 REF_ORIGIN_MOMENT_Z= 4.51993
 REF_LENGTH= 7.00532
-REF_AREA= 191.8447776
+REF_AREA= {AREA if full else AREA / 2}
 MARKER_HEATFLUX= ( body, 0.0 )
 MARKER_FAR= ( farfield )
-MARKER_SYM= ( symmetry )
-MARKER_PLOTTING= ( body )
+{symmetry}MARKER_PLOTTING= ( body )
 MARKER_MONITORING= ( body )
 NUM_METHOD_GRAD= GREEN_GAUSS
 CFL_NUMBER= {float(cfl)}
@@ -380,8 +434,8 @@ BREAKDOWN_FILENAME= forces_breakdown.dat
 
 
 def prepare(source, destination, *, level="L1", **options):
-    cfg = configuration(restart=False, **options)
     grid = read(source, level=level)
+    cfg = configuration(restart=False, full=grid.full, **options)
     report = grid_report(grid)
     destination = Path(destination)
     destination.mkdir(exist_ok=False, parents=True)

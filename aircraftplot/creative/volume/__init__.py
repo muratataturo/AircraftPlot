@@ -19,6 +19,7 @@ from .settings import (
     FLOW_COLUMNS,
     HEAT_COLUMNS,
     INTERVAL,
+    RELIEF_COLUMNS,
     SCHEMA,
     SPEED,
     settings,
@@ -91,6 +92,8 @@ def solid_parameters(d, s, surface=None):
     if surface is not None and coupled and surface.pressure is not None:
         kind = 5
     mass = surface.mass_kg if surface is not None else d["mass"]
+    if s["support"] == "inertia" and s["inertiaKg"]:
+        mass = s["inertiaKg"]
     magnitude = s["pressurePa"] if coupled else 9.80665 * mass * s["gLoad"]
     return (
         s["youngGpa"] * 1e9,
@@ -121,6 +124,8 @@ def capture(m, info, solid, fluid):
             Load=("d", 3 * n),
             Reaction=("d", 3 * n),
         )
+        if info["ptrNodalMass"]:
+            spec.update(NodalMass=("d", n), Payload=("d", n), Inertia=("d", 3 * n))
         if info["ptrTetra"]:
             del spec["Hex"]
             spec.update(
@@ -169,8 +174,14 @@ def stress_diagnostics(values, volumes, elements, held):
     return result
 
 
-def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progress=None):
-    """Run a study. A callback receives independent progress dictionaries."""
+def simulate(
+    d, values=None, *, engineering=None, budget=512, fields=True, progress=None, on_equilibrium=None
+):
+    """Run a study. Progress includes trial updates. on_equilibrium receives
+    a separate solid Result for each accepted quasi-static load increment only.
+    Its fields omit fluid/skin tractions and sections. Stream or discard large
+    frames as needed. A later increment can still fail to converge.
+    """
     surface = d if isinstance(d, Surface) else None
     if surface is None:
         validate(d)
@@ -191,7 +202,12 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
         raise ValueError(
             "Local STL is a single region. Use blades=omit, source=all and load=upper."
         )
-    if surface is not None and s["mode"] == "solid" and not surface.mass_kg:
+    if (
+        surface is not None
+        and s["mode"] == "solid"
+        and not surface.mass_kg
+        and not (s["support"] == "inertia" and s["inertiaKg"])
+    ):
         raise ValueError("Give the STL mass in kg to apply a distributed g-load")
     body = surface.triangles if surface is not None else facets(d, s["blades"] == "fixed")
     m.mesh(body, s["resolution"], s["margin"] if fluid else 0)
@@ -250,6 +266,18 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
         if fitted:
             m.tetra_mesh(surface.tetra)
     if solid:
+        if s["support"] == "inertia":
+            m.call(
+                "relief_set",
+                s["inertiaKg"] or (surface.mass_kg if surface else d["mass"]),
+                s["solidDensity"],
+                s["payloadKg"],
+                s["payloadXPct"] / 100,
+                s["payloadYPct"] / 100,
+                s["payloadZPct"] / 100,
+                s["payloadRadiusPct"] / 100,
+                int(s["payloadLayout"] == "pair"),
+            )
         m.call("fem_init", *solid_parameters(d, s, surface))
         if s["skinThicknessMm"]:
             m.call(
@@ -266,13 +294,32 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
                 s["hardeningGpa"] * 1e9,
                 int(s["cycle"] == "unload"),
             )
+        solid_keys = FEM_COLUMNS + RELIEF_COLUMNS if s["support"] == "inertia" else FEM_COLUMNS
         more = True
         while more:
             more = m.call("fem_next")
             info = m.info()
-            trace["solid"].append(record(info, FEM_COLUMNS))
+            trace["solid"].append(record(info, solid_keys))
             if progress:
                 progress("solid", info.copy())
+            if on_equilibrium is not None and info["relative"] <= s["tolerance"]:
+                step_fields = capture(m, info, True, False)
+                if fitted:
+                    step_fields["Volumes"] = array(
+                        "d", (w * info["h"] ** 3 for w in step_fields["Volumes"])
+                    )
+                state = {k: v for k, v in info.items() if not k.startswith("ptr")}
+                state.update(solidState="converged", flowState="off", heatState="off")
+                accepted = record(info, solid_keys)
+                on_equilibrium(
+                    Result(
+                        s.copy(),
+                        state,
+                        {"solid": [accepted], "flow": [], "heat": []},
+                        step_fields,
+                        [],
+                    )
+                )
     m.call("sections", int(solid), int(fluid or bool(external)), int(heat))
     info = m.info()
     width = len(BAND_COLUMNS)

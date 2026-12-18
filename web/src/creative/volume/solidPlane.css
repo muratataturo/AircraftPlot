@@ -1,0 +1,160 @@
+.vl-interior {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 16px 0 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.vl-interior-tools,
+.vl-interior label,
+.vl-cut-slider,
+.vl-cut-stats,
+.vl-cut-view > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.vl-interior label {
+  gap: 6px;
+}
+.vl-interior-tools select,
+.vl-interior input[type='number'],
+.vl-cut-slider button {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--paper);
+  color: var(--ink);
+  max-width: 100%;
+  font: inherit;
+}
+.vl-cut-slider button {
+  color: var(--hover);
+  font-weight: 650;
+}
+.vl-interior input[type='number'] {
+  width: 110px;
+}
+.vl-interior input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.vl-cut-slider input[type='range'] {
+  flex: 1;
+  min-width: 96px;
+  max-width: 100%;
+}
+.vl-cut-view {
+  position: relative;
+  background: #102336;
+  color: #d7edfa;
+  font-size: 12px;
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+.vl-cut-dimension,
+.vl-cut-xyz {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  font-size: 12px;
+}
+.vl-cut-dimension > span:nth-child(2) {
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1px 1px;
+}
+.vl-cut-xyz {
+  color: var(--muted);
+}
+.vl-cell-path {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.vl-cell-path small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.vl-cell-path button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vl-cell-path svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.vl-cell-path button svg {
+  width: 14px;
+  height: 14px;
+}
+.vl-cell-graphs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.vl-cell-graphs > div {
+  max-width: 480px;
+  width: 100%;
+}
+.vl-cell-graphs > div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+@media (max-width: 620px) {
+  .vl-cell-graphs {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.vl-cut-view canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.vl-cut-view > div {
+  justify-content: center;
+  gap: 7px;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+}
+.vl-cut-view i {
+  height: 8px;
+  flex: 1;
+  min-width: 35px;
+  max-width: 260px;
+  border-radius: 6px;
+}
+.vl-cut-stats {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+.vl-cut-stats b {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .vl-cut-slider input[type='range'] {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .vl-cut-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

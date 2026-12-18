@@ -130,9 +130,74 @@ def material_examples(source):
     return results
 
 
+def relief_data(folder, dist):
+    """Expose only accepted load cases and whitelisted FEM input edits."""
+    settings = json.loads((folder / "recipes.json").read_bytes())
+    allowed = {
+        "steps",
+        "pressureGrid",
+        "pressurePa",
+        "support",
+        "inertiaKg",
+        "skinThicknessMm",
+        "payloadKg",
+        "payloadXPct",
+        "payloadYPct",
+        "payloadZPct",
+        "payloadRadiusPct",
+        "payloadLayout",
+    }
+
+    def read(name):
+        with (folder / name).open(encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    groups = {key: [] for key in settings}
+    for r in read("sections.csv"):
+        groups[r["name"]].append(
+            dict(
+                side=r["side"],
+                **{
+                    k: float(r[k])
+                    for k in ("yM", "etaPct", "zMm", "twistDeg", "fitRmsMm", "areaM2")
+                },
+            )
+        )
+    results = []
+    for row in read("comparison.csv"):
+        key = row["name"]
+        if len(groups[key]) != 82 or float(row["relative"]) > 1e-6 or float(row["minJ"]) <= 0:
+            raise ValueError("Incomplete FEM case " + key)
+        results.append(
+            dict(
+                code=row["code"],
+                level=row["level"],
+                cuts=groups[key],
+                fem={k: v for k, v in settings[key].items() if k in allowed},
+                **{
+                    k: float(row[k])
+                    for k in (
+                        "pressurePa",
+                        "maxDispMm",
+                        "maxMisesMPa",
+                        "misesP99MPa",
+                        "skinMisesMPa",
+                        "fixedNodes",
+                        "leftZmm",
+                        "rightZmm",
+                    )
+                },
+            )
+        )
+    if len(results) != 12 or len({(r["code"], r["level"]) for r in results}) != 12:
+        raise ValueError("Incomplete support and payload study")
+    (dist / "relief.json").write_bytes(encode(results))
+
+
 def validation_data(root, dist):
     """Keep the sensitivity view and downloadable numerical tables in sync."""
     source = root / "examples/volume"
+    relief_data(source / "relief", dist)
 
     def read(name, columns):
         with (source / name).open(encoding="utf-8-sig", newline="") as stream:
@@ -145,6 +210,8 @@ def validation_data(root, dist):
                             "id",
                             "case",
                             "method",
+                            "wallLoad",
+                            "side",
                             "source",
                             "level",
                             "configuration",
@@ -161,6 +228,16 @@ def validation_data(root, dist):
 
     data = {
         "material": material_examples(source),
+        "cycle": read(
+            "cycle/comparison.csv",
+            "increments totalSteps atLoadMm residualMm maxPlasticPct plasticVolumePct "
+            "maxStressRelL2 maxForceRelL2 dissipatedJ storedJ externalWorkJ workGapPct",
+        ),
+        "cycleTrace": read(
+            "cycle/steps.csv",
+            "increments step loadFactor maxDispMm maxMisesMPa maxPlasticPct plasticVolumePct "
+            "dissipatedJ strainEnergyJ relative minJ",
+        ),
         "regular": read("refinement-both.csv", "id N margin lengths meanLift meanDrag maxDispMm"),
         "sphere": read("sphere.csv", "N margin CD reference difference_pct"),
         "su2": read("su2/sensitivity.csv", "case cells flowMeshWarning solidCells CL CD maxDispMm"),
@@ -250,6 +327,7 @@ def prepare(lib, root, dist):
         "bandColumns": cfg.BAND_COLUMNS,
         "heatColumns": cfg.HEAT_COLUMNS,
         "solidColumns": cfg.FEM_COLUMNS,
+        "reliefColumns": cfg.RELIEF_COLUMNS,
         "flowColumns": cfg.FLOW_COLUMNS,
         "examples": examples,
         "sha256": sha256(binary.read_bytes()).hexdigest(),
@@ -284,17 +362,18 @@ def worked_files(output, z, key, record, study, guide, export):
             add(z, key + "-" + kind + ".vtk", study.vtk(kind))
 
 
-def fitted_case(volume, folder, key):
+def fitted_case(volume, folder, key, *, geometry=None):
+    geometry = geometry or folder
     record = json.loads((folder / (key + ".json")).read_bytes())
     geo = record["geometry"]
     fitted = volume.Surface.load(
-        folder / "loads.stl",
+        geometry / "loads.stl",
         unit=geo["unit"],
         mass_kg=geo["massKg"],
         area_m2=geo["areaM2"],
         expected=geo["sha256"],
         pressure=record["pressure"],
-        tetra=folder / "loads.tet",
+        tetra=geometry / "loads.tet",
         expected_tetra=record["tetraSha256"],
     )
     params = volume.validate_volume(record["volume"])["settings"]
@@ -643,6 +722,18 @@ def build_volume(lib, root, dist, public):
             "examples/volume/README.md",
         ):
             add(z, Path(f).name, (root / f).read_bytes())
+        relief = output / "relief"
+        relief.mkdir(exist_ok=True, parents=True)
+        for name in ("README.md", "comparison.csv", "sections.csv", "checks.csv", "recipes.json"):
+            file = root / "examples/volume/relief" / name
+            shutil.copyfile(file, relief / name)
+            add(z, "relief/" + name, file.read_bytes())
+        cycle = output / "cycle"
+        cycle.mkdir(exist_ok=True, parents=True)
+        for name in ("README.md", "comparison.csv", "steps.csv", "checks.csv"):
+            file = root / "examples/volume/cycle" / name
+            shutil.copyfile(file, cycle / name)
+            add(z, "cycle/" + name, file.read_bytes())
         material = output / "material"
         material.mkdir(exist_ok=True, parents=True)
         for f in sorted((root / "examples/volume/material").iterdir()):

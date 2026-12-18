@@ -1,0 +1,39 @@
+.ir-panel {
+  container-type: inline-size;
+}
+.ir-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 14px;
+  gap: 16px;
+  align-items: center;
+}
+.ir-grid .sc-values {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+.ir-grid .sc-values b {
+  font-size: 14px;
+}
+.ir-grid .sc-values div:nth-child(2) span::before {
+  border-top-style: dashed;
+}
+.ir-grid .sc-values div:nth-child(3) span::before {
+  border-top-style: dotted;
+}
+.ir-grid .vl-facts {
+  margin-top: 0;
+  min-width: 0;
+}
+.ir-grid .vl-facts > div {
+  flex-wrap: wrap;
+  gap: 3px 9px;
+}
+.ir-grid .vl-facts dd {
+  margin-inline-start: auto;
+}
+@container (min-width:860px) {
+  .ir-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }
+}

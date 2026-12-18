@@ -125,11 +125,14 @@ def check_pressure(profile, count):
     base = {"schema", "solver", "cp"}
     if profile.get("schema") == TRACTION_SCHEMA:
         fields = fields | TRACTION_FIELDS
+        if profile.get("domain") == "full":
+            base.add("domain")
+            fields["sideslip"] = (-10, 10)
         if (
             profile.get("solver") != "SU2 RANS"
             or profile.get("method") != "jst-sa"
             or set(profile) != set(fields) | base | {"vectors", "method"}
-            or profile.get("sideslip") != 0
+            or ("domain" not in base and profile.get("sideslip") != 0)
         ):
             raise ValueError("Invalid external traction field")
         values = profile["vectors"]

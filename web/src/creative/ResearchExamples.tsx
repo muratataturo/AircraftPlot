@@ -1,6 +1,8 @@
 import { useState, type CSSProperties } from 'react'
 import { ArrowRight, Download } from 'lucide-react'
 import { Tunnel } from './Tunnel'
+import { ReliefExample } from './ReliefExample'
+import { CycleExample } from './CycleExample'
 import { PairedExamples } from './PairedExamples'
 import { EulerExamples } from './EulerExamples'
 import { MaterialCycles } from './MaterialCycles'
@@ -25,8 +27,18 @@ function Sideslip({ t, lang, app }: Props) {
   ]
   const values = refs.vertical.filter((r) => r.mach === 0.85)
   const groups = [
-    { name: t('垂直尾翼あり', 'With fin'), shape: 'WBNPTV', color: '#6ee5d5', folder: 'vertical' },
-    { name: t('垂直尾翼なし', 'Without fin'), shape: 'WBNPT', color: '#ffbc74', folder: 'crm' },
+    {
+      name: t('垂直尾翼あり', 'With fin'),
+      shape: 'WBNPTV',
+      color: '#6ee5d5',
+      folder: 'vertical',
+    },
+    {
+      name: t('垂直尾翼なし', 'Without fin'),
+      shape: 'WBNPT',
+      color: '#ffbc74',
+      folder: 'crm',
+    },
   ].map((g) => ({
     ...g,
     series: values
@@ -387,7 +399,11 @@ function Skin({ t, lang, app }: Props) {
           <input
             type="range"
             data-skin-thickness
-            style={{ '--pct': (index / (cases.length - 1)) * 100 + '%' } as CSSProperties}
+            style={
+              {
+                '--pct': (index / (cases.length - 1)) * 100 + '%',
+              } as CSSProperties
+            }
             min={0}
             max={cases.length - 1}
             step={1}
@@ -450,6 +466,8 @@ export function ResearchExamples(props: Props) {
       <Sideslip {...props} />
       <Skin {...props} />
       <Viscous {...props} />
+      <CycleExample {...props} />
+      <ReliefExample {...props} />
     </>
   )
 }

@@ -1828,3 +1828,177 @@ def test_finite_j2_fitted_tet4_unloading_and_hyperelastic_skin():
         assert r.stats["minJ"] > 0
         if thickness:
             assert r.stats["skinMisesMPa"] > 0
+
+
+def test_quasistatic_series_stores_only_accepted_states_in_load_order(tmp_path):
+    from hashlib import sha256
+
+    pytest.importorskip("meshio")
+    check = importlib.import_module("scripts.verify_cycle")
+    data, options = fitted_box()
+    inputs = {
+        "pressureGrid": "tet4",
+        "mode": "coupled",
+        "youngGpa": 0.001,
+        "poisson": 0,
+        "mountPct": 5,
+        "clampPct": 34,
+        "law": "finiteJ2",
+        "pressurePa": 10000,
+        "tolerance": 1e-9,
+        "steps": 8,
+        "cycle": "unload",
+        "yieldMpa": 0.008,
+        "hardeningGpa": 0.0001,
+    }
+    body = v.Surface.load(data, **options)
+    (tmp_path / "patch.stl").write_bytes(data)
+    (tmp_path / "patch.tet").write_bytes(options["tetra"])
+    (tmp_path / "model.json").write_text(
+        json.dumps(
+            {
+                "geometry": body.metadata(),
+                "schema": "aero-surface/1",
+                "volume": {"schema": "aero-volume/1", "settings": inputs},
+                "pressure": options["pressure"],
+                "tetraSha256": sha256(options["tetra"]).hexdigest(),
+            }
+        )
+    )
+    folder = tmp_path / "path"
+    args = [
+        "--stl",
+        str(tmp_path / "patch.stl"),
+        "--tetra",
+        str(tmp_path / "patch.tet"),
+        "--read",
+        str(tmp_path / "model.json"),
+        "--sections",
+        str(tmp_path / "cuts.csv"),
+        "--series",
+        str(folder),
+        "--vtk",
+        str(tmp_path / "end"),
+        "--save",
+        str(tmp_path / "record.json"),
+    ]
+    cli.main(args)
+    cuts = list(csv.DictReader((tmp_path / "cuts.csv").open(encoding="utf-8-sig")))
+    assert len(cuts) == 82 and cuts[0]["side"] == "left" and cuts[-1]["etaPct"] == "99"
+    assert all(abs(float(r["areaM2"]) - 0.25) < 1e-13 for r in cuts)
+    r = json.loads((tmp_path / "record.json").read_bytes())["volumeResult"]
+    manifest = json.loads((folder / "solid.vtk.series").read_bytes())
+    assert [f["time"] for f in manifest["files"]] == list(range(1, 17))
+    checks = check.check_series(folder)
+    assert [r["factor"] for r in checks] == [k / 8 for k in (*range(1, 9), *range(7, -1, -1))]
+    assert len(r["history"]["solid"]) > 16
+    assert 0 < checks[-1]["tipOrBodyPeakMm"] < checks[7]["tipOrBodyPeakMm"]
+    assert 0 < checks[-1]["dissipatedJ"] == approx(r["stats"]["dissipatedJ"])
+    last = (folder / "solid-016.vtk").read_bytes()
+    assert last == (tmp_path / "end-solid.vtk").read_bytes()
+    with pytest.raises(SystemExit):
+        cli.main(args)
+    assert last == (folder / "solid-016.vtk").read_bytes()
+    (folder / "solid-002.vtk").write_bytes(last)
+    with pytest.raises(ValueError, match="Modified"):
+        check.check_series(folder)
+
+
+def test_series_removes_partial_runs_and_constrains_output_types(tmp_path, monkeypatch):
+    series = importlib.import_module(v.__name__ + ".series")
+    out = tmp_path / "attempt"
+    cli.main(["box", "--grid", "16", "--mode", "solid", "--set", "steps=2", "--series", str(out)])
+    assert json.loads((out / "conditions.json").read_bytes())["grid"] == "HEX8"
+    assert len(list(out.glob("solid-*.vtk"))) == 2
+    for options in (
+        ["--mode", "flow", "--series"],
+        ["--mode", "solid", "--sections"],
+        ["--mode", "heat", "--set", "heatApply=temperature", "--series"],
+    ):
+        with pytest.raises(SystemExit):
+            cli.main(["box", *options, str(tmp_path / "other")])
+    assert not (tmp_path / "other").exists()
+    run = series.simulate
+
+    def stop(*args, **kwargs):
+        save = kwargs.pop("on_equilibrium")
+
+        def reject(frame):
+            save(frame)
+            assert not (tmp_path / "partial").exists()
+            raise ValueError("Interrupted output")
+
+        return run(*args, **kwargs, on_equilibrium=reject)
+
+    monkeypatch.setattr(series, "simulate", stop)
+    with pytest.raises(ValueError, match="Interrupted"):
+        series.solve_series(
+            creative.design("box"), {"mode": "solid", "resolution": 16}, tmp_path / "partial"
+        )
+    assert not list(tmp_path.glob(".solid-*")) and not (tmp_path / "partial").exists()
+
+
+@pytest.mark.parametrize(
+    ("axis", "metre", "area"),
+    [("x", 0.35, 1 / 16), ("y", 0.1, 0.25), ("z", 0.12, 0.25), ("x", 0, 1 / 16)],
+)
+def test_reference_plane_reproduces_tet4_pressure_patch(tmp_path, axis, metre, area):
+    meshio = pytest.importorskip("meshio")
+    np = pytest.importorskip("numpy")
+    plane = importlib.import_module(v.__name__ + ".plane")
+    data, options = fitted_box()
+    body = v.Surface.load(data, **options)
+    result = v.solve(
+        body,
+        {
+            "mode": "coupled",
+            "pressureGrid": "tet4",
+            "mountPct": 5,
+            "clampPct": 34,
+            "youngGpa": 0.001,
+            "poisson": 0,
+            "pressurePa": 10000,
+            "law": "linear",
+            "steps": 2,
+        },
+    )
+    rows = plane.intersect(result, *plane.parse(f"{axis}={metre}"))
+    assert sum(row["area_m2"] for row, _ in rows) == approx(area, abs=1e-13)
+    for row, points in rows:
+        assert row["step"] == 2 and row["factor"] == 1
+        assert row[axis + "_m"] == approx(metre)
+        assert row["sxx_MPa"] == approx(0.01, abs=1e-9) and row["mises_MPa"] == approx(
+            0.01, abs=1e-9
+        )
+        assert row["ux_mm"] == approx(10 * row["x_m"], abs=1e-8)
+        assert len(points) in (3, 4)
+        assert np.all(points[:, "xyz".index(axis)] == metre)
+    path = tmp_path / "slice.vtk"
+    path.write_bytes(plane.vtk(rows))
+    m = meshio.read(path)
+    assert sum(len(c) for c in m.cells) == len(rows)
+    np.testing.assert_allclose(
+        m.point_data["displacement_m"][:, 0], m.points[:, 0] * 0.01, atol=1e-11
+    )
+    assert sum(np.sum(r) for r in m.cell_data["area_m2"]) == approx(area)
+    with pytest.raises(ValueError, match="No solid"):
+        plane.intersect(result, "x", 1)
+
+
+def test_reference_plane_exports_hex8_step_with_units(tmp_path):
+    meshio = pytest.importorskip("meshio")
+    plane = importlib.import_module(v.__name__ + ".plane")
+    out = tmp_path / "hex"
+    cli.main(["box", "--mode", "solid", "--grid", "24", "--cut", "y=0", "--vtk", str(out)])
+    rows = list(csv.DictReader((tmp_path / "hex-cut.csv").open(encoding="utf-8-sig")))
+    assert len(rows) == 95
+    assert sum(float(r["area_m2"]) for r in rows) == approx(115.82248263888901)
+    m = meshio.read(tmp_path / "hex-cut.vtk")
+    assert all(block.type == "quad" for block in m.cells)
+    assert len(m.points) == 380
+    for arg in ("t=0", "x=inf", "y=NaN", "xyz", "z= ", "x=no"):
+        with pytest.raises(ValueError):
+            plane.parse(arg)
+    for args in (["--mode", "flow", "--vtk", str(out)], ["--mode", "solid"]):
+        with pytest.raises(SystemExit):
+            cli.main(["box", "--cut", "y=1", *args])

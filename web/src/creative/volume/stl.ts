@@ -3,7 +3,12 @@ import meta from '../../generated/volume.json'
 
 export type Unit = keyof typeof scale
 export const scale = { m: 1, mm: 0.001, cm: 0.01, in: 0.0254, ft: 0.3048 }
-export type Geometry = { unit: Unit; areaM2: number; massKg: number; sha256: string }
+export type Geometry = {
+  unit: Unit
+  areaM2: number
+  massKg: number
+  sha256: string
+}
 export type Pressure = {
   schema: 'aero-pressure/1' | 'aero-traction/1' | 'aero-displaced/1'
   motionM?: number[]
@@ -15,6 +20,7 @@ export type Pressure = {
   momentumError?: number
   pressureGap?: number
   vectors?: number[]
+  domain?: 'full'
   logNu?: number
   reynolds?: number
   mach: number
@@ -65,7 +71,11 @@ export function transportInput(demo: Research, ext: string) {
 }
 export const isCRM = (key?: string | null): key is CRM => !!key && Object.hasOwn(crmCases, key)
 export type Demo = 'stl' | 'su2' | Research
-export type LocalStudy = Surface & { name: string; settings: Inputs; demo?: Demo }
+export type LocalStudy = Surface & {
+  name: string
+  settings: Inputs
+  demo?: Demo
+}
 export type SurfaceFields = Pick<Geometry, 'unit' | 'massKg' | 'areaM2'>
 export type SurfaceControls = {
   local?: LocalStudy
@@ -101,6 +111,15 @@ const shared = [
   'tolerance',
   'youngGpa',
   'poisson',
+  'support',
+  'payloadLayout',
+  'inertiaKg',
+  'solidDensity',
+  'payloadKg',
+  'payloadXPct',
+  'payloadYPct',
+  'payloadZPct',
+  'payloadRadiusPct',
   'clampPct',
   'mountPct',
   'yieldMpa',
@@ -124,7 +143,12 @@ export function researchLink(
   const url = target
     ? new URL('https://muratataturo.github.io/' + target + '/')
     : new URL(location.pathname, location.origin)
-  url.search = new URLSearchParams({ creative: 'bwb', lang, show: 'volume', case: demo }).toString()
+  url.search = new URLSearchParams({
+    creative: 'bwb',
+    lang,
+    show: 'volume',
+    case: demo,
+  }).toString()
   if (plot && plot !== 'mesh') url.searchParams.set('plot', plot === 'speed' ? 'mach' : plot)
   const initial = {
     ...meta.defaults,
@@ -194,11 +218,12 @@ function checkedPressure(p: Pressure, triangles: Float64Array) {
   const n = (triangles.length / 10) * 3
   const valid = (x: number, lo: number, hi: number) => Number.isFinite(x) && x >= lo && x <= hi
   if (p?.schema === 'aero-traction/1') {
+    const full = p.domain === 'full'
     if (
       p.solver !== 'SU2 RANS' ||
       p.method !== 'jst-sa' ||
-      Object.keys(p).length !== 14 ||
-      p.sideslip !== 0 ||
+      Object.keys(p).length !== (full ? 15 : 14) ||
+      (full ? !valid(p.sideslip, -10, 10) : p.sideslip !== 0) ||
       !valid(p.reynolds!, 1e6, 3e7) ||
       !valid(p.logNu!, -50, 6) ||
       !Array.isArray(p.vectors) ||
@@ -292,7 +317,12 @@ export async function readSurface(
   const sha256 = await digest(bytes)
   let pressure: Pressure | undefined, expectedMesh: string | undefined
   let { areaM2, massKg, unit } = request
-  let settings: Inputs = { ...request.settings, blades: 'omit', source: 'all', load: 'upper' }
+  let settings: Inputs = {
+    ...request.settings,
+    blades: 'omit',
+    source: 'all',
+    load: 'upper',
+  }
   if (recipe) {
     if (request.recipeSHA256 && (await digest(await recipe.arrayBuffer())) !== request.recipeSHA256)
       throw 25
@@ -308,7 +338,10 @@ export async function readSurface(
     ;({ unit, areaM2, massKg } = data.geometry)
     pressure = data.pressure
     expectedMesh = data.tetraSha256
-    settings = { ...meta.defaults, ...checkedVolume(data.volume).settings } as Inputs
+    settings = {
+      ...meta.defaults,
+      ...checkedVolume(data.volume).settings,
+    } as Inputs
     if (
       settings.load === 'wing' ||
       settings.blades === 'fixed' ||
@@ -341,7 +374,11 @@ export async function readSurface(
     checkedPressure(pressure, triangles)
     if (unit !== 'm' || areaM2 <= 0) throw 25
     if (settings.mode === 'coupled')
-      settings = { ...settings, angle: pressure.angle, sideslip: pressure.sideslip }
+      settings = {
+        ...settings,
+        angle: pressure.angle,
+        sideslip: pressure.sideslip,
+      }
   }
   if (request.tetra) {
     if (!pressure || request.tetra.size < 56 || request.tetra.size > 10 * 1024 ** 2) throw 24
