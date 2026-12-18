@@ -138,6 +138,38 @@ test('examples are keyboard accessible and responsive on small screens', async (
   await scan(page)
 })
 
+test('examples update throughout a long slider drag without flooding browser history', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('./examples/?lang=ja#solar')
+  const slider = page.getByRole('slider')
+  await slider.scrollIntoViewIfNeeded()
+  await page.evaluate(() => {
+    const replace = history.replaceState.bind(history)
+    let calls = 0
+    history.replaceState = (...args) => {
+      document.documentElement.dataset.writes = String(++calls)
+      replace(...args)
+    }
+  })
+  const rect = (await slider.boundingBox())!
+  const y = rect.y + rect.height / 2
+  await page.mouse.move(rect.x + 5, y)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + rect.width - 1, y, { steps: 120 })
+  await page.mouse.up()
+  await expect(slider).toHaveValue('9')
+  await expect(page).toHaveURL(/#solar\?sun=9$/)
+  const calls = await page.locator('html').getAttribute('data-writes')
+  expect(Number(calls)).toBeGreaterThan(0)
+  expect(Number(calls)).toBeLessThan(20)
+  await page.locator('.ex-try').click()
+  await expect(page).toHaveURL(/#solar\?sun=4$/)
+  expect(errors).toEqual([])
+})
+
 test('examples serve real JSON, GLB, CSV and ZIP downloads at the gallery path', async ({
   request,
 }) => {

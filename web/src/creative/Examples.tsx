@@ -46,7 +46,11 @@ function selection() {
     key === example.id && raw?.trim() && Number.isFinite(n) && n >= example.min && n <= example.max
   const original = example.start.d[example.field]
   const parsed = valid ? snap(n, example) : original
-  return { example, value: parsed === snap(original, example) ? original : parsed }
+  return {
+    example,
+    value: parsed === snap(original, example) ? original : parsed,
+    adjusting: false,
+  }
 }
 function snap(n: number, guide: Guide) {
   const index = Math.round((n - guide.min) / guide.step)
@@ -156,21 +160,27 @@ function Readout({ example, d, t }: { example: Example; d: Design; t: Translator
   )
 }
 function Experiment({
+  address,
   example,
   draft,
   change,
   t,
   lang,
 }: {
+  address: string
   example: Example
   draft: Draft
-  change: (v: number) => void
+  change: (v: number, adjusting?: boolean) => void
   t: Translator
   lang: Locale
 }) {
   const { start, record, field, min, max, step, trial, id } = example
   const original = start.d[field]
   const value = draft.d[field]
+  const adjust = (input: HTMLInputElement, moving = false) => {
+    const v = input.valueAsNumber
+    change(v === snap(original, example) ? original : v, moving)
+  }
   const edited = original !== value
   const unit = fields[field][2]
   const label = fieldName(field, t, draft.d.layout)
@@ -184,9 +194,9 @@ function Experiment({
           <p>{record.name}</p>
           <h2>{t(...example.title)}</h2>
         </div>
-        <Share t={t} />
+        <Share t={t} address={address} />
       </div>
-      <View draft={draft} t={t} />
+      <View draft={field === 'diameter' || field === 'span' ? draft : start} t={t} />
       <div className="ex-experiment">
         <p className="ex-prompt">{t(...example.prompt)}</p>
         <div className="ex-adjust">
@@ -220,10 +230,10 @@ function Experiment({
             value={value}
             style={{ '--pct': ((value - min) / (max - min)) * 100 + '%' } as React.CSSProperties}
             aria-valuetext={format(value)}
-            onChange={(event) => {
-              const v = event.currentTarget.valueAsNumber
-              change(v === snap(original, example) ? original : v)
-            }}
+            onChange={(event) => adjust(event.currentTarget, true)}
+            onPointerUp={(event) => adjust(event.currentTarget)}
+            onKeyUp={(event) => adjust(event.currentTarget)}
+            onBlur={(event) => adjust(event.currentTarget)}
           />
           <span>{number(max, 4)}</span>
         </div>
@@ -294,7 +304,7 @@ function Experiment({
     </article>
   )
 }
-function Share({ t }: { t: Translator }) {
+function Share({ t, address }: { t: Translator; address: string }) {
   const [state, set] = useState<'idle' | 'ok' | 'error'>('idle')
   useEffect(() => {
     if (state === 'idle') return
@@ -306,11 +316,11 @@ function Share({ t }: { t: Translator }) {
       className="ex-share"
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(location.href)
+          await navigator.clipboard.writeText(address)
           set('ok')
         } catch {
           set('error')
-          window.prompt(t('このリンクをコピーしてください', 'Copy this link'), location.href)
+          window.prompt(t('このリンクをコピーしてください', 'Copy this link'), address)
         }
       }}
       title={t('この設計例のリンクをコピー', 'Copy example link')}
@@ -328,7 +338,7 @@ function Share({ t }: { t: Translator }) {
 }
 function Gallery() {
   const { lang, t, toggle } = useLanguage()
-  const [{ example, value }, set] = useState(selection)
+  const [{ example, value, adjusting }, set] = useState(selection)
   const { start, field } = example
   const draft = useMemo(
     () => (value === start.d[field] ? start : { ...start, d: { ...start.d, [field]: value } }),
@@ -341,17 +351,24 @@ function Gallery() {
   }, [])
   useEffect(() => {
     document.title = t(...example.title) + ' · Examples · ' + app
-    const url = new URL(location.href)
-    url.searchParams.set('lang', lang)
-    history.replaceState(null, '', url)
   }, [lang, example])
-  const change = (n: number) => {
-    const { field, id, start } = example
-    const url = new URL(location.href)
-    url.hash = id + (n === start.d[field] ? '' : '?' + field + '=' + n)
-    history.replaceState(null, '', url)
-    set({ example, value: n })
-  }
+  const url = new URL(location.href)
+  url.searchParams.set('lang', lang)
+  url.hash = example.id + (value === start.d[field] ? '' : '?' + field + '=' + value)
+  const address = url.href
+  useEffect(() => {
+    // WebKit limits history mutations. Recalculate and share immediately,
+    // but only commit the URL when the slider stops or pauses.
+    const from = location.href
+    if (from === address) return
+    const commit = () => {
+      if (location.href === from) history.replaceState(null, '', address)
+    }
+    if (!adjusting) return commit()
+    const timer = window.setTimeout(commit, 250)
+    return () => window.clearTimeout(timer)
+  }, [address, adjusting])
+  const change = (n: number, moving = false) => set({ example, value: n, adjusting: moving })
   return (
     <>
       <header className="ex-top">
@@ -417,6 +434,7 @@ function Gallery() {
           </nav>
           <Experiment
             key={example.id}
+            address={address}
             example={example}
             draft={draft}
             change={change}
