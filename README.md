@@ -2,7 +2,9 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
-[**全機3D解析を開く**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力で四面体FEMを解く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [12,288案の結果](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume-data) · [NASA CRM 4例](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach) · [9つの実験](examples/volume/) · [数値解法と検証](VOLUME.md)
+[**ブラウザで全機CFDと非線形FEMを連成する**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=euler&body=fin) · [小さな格子で試す](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=euler&body=body) · [7条件と3解法の比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=euler)
+
+[**全機3D解析を開く**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力で四面体FEMを解く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [12,288案の結果](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume-data) · [NASA CRM 4例](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach) · [10件の実験](examples/volume/) · [数値解法と検証](VOLUME.md)
 
 [**Examples · Creative Modeで試してほしい5つの設計**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [設計ファイルと出典](examples/) · [English examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=en)
 
@@ -20,19 +22,37 @@
 
 ## 全機3D解析
 
+**Euler 3D** で機体と飛行条件を選び、**流れを計算** → **双方向連成を実行** → **連成後の変形と応力を見る** の順に操作します。全幅の機体を囲む流体格子と非線形FEMの壁面を更新し、残差・力・モーメントと変形の収束を調べられます。マッハ数・迎角・横滑り角・主流静圧・解法を変更して再計算できます。
+
+- [大変形での降伏と除荷を比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=material) · [有限ひずみJ2弾塑性を実行](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume&case=finite&plot=plastic) · [18件と材料点試験](examples/volume/material/)
+- [自作機やSTLを使う手順](examples/volume/euler/) · [4機体の格子を保存](https://muratataturo.github.io/AircraftPlot/examples/volume/euler-airframe.zip) · [21計算の流れ場と4機体の連成結果](https://github.com/muratataturo/AircraftPlot/releases/download/v1.4.0/euler-fields-1.4.0.zip)
+- [SU2との照合](examples/volume/euler/su2.csv)は同じ格子での数値比較です。内蔵Eulerは非粘性・推力なし、構造は均質な中実体を仮定します。実機の強度や燃費の判断には使えません。
+
+- [自分の設計でSU2と非線形FEMを連成](examples/volume/custom/) · [BWBの計算例](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb35&plot=movement) · [設計入力・収束履歴・VTK](https://muratataturo.github.io/AircraftPlot/examples/volume/custom-airframe.zip)
+- [流れと変形の反復を追う](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=elastic) · [連成後のマッハ数の断面](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=flex85&plot=mach) · [変位の3D表示](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=flex85&plot=movement) · [再現手順](examples/volume/elastic/)
+- [NASA V15 の翼箱を開く](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=wingbox) · [RANS から荷重を受けたリブと桁](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=wingbox&load=viscous&field=component) · [翼箱の6解をダウンロード](https://muratataturo.github.io/AircraftPlot/examples/volume/wingbox-airframe.zip) · [シェルとはりをPythonで解く](examples/volume/wingbox/)
+
+- [垂直尾翼を加えて横滑り +3° の変形を見る](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=fin85p&plot=movement) · [−3° の応力](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=fin85n&plot=stress) · [8条件の比較と反転試験](examples/volume/vertical/)。ONERAの垂直尾翼をNASA CRMに組み合わせた全幅のEuler計算です。尾翼の有無と横滑り角を変え、横力・ヨー・変位を比べられます。尾翼付きの構造格子は98,065四面体で、2要素に形状警告があります。
+- [外板2 mmの応力を見る](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=fin85p&lang=ja&plot=membrane&fem=%7B%22pressurePa%22%3A500%2C%22youngGpa%22%3A0.7%2C%22skinThicknessMm%22%3A2%7D) · [厚さ7条件の質量・変位と検算](examples/volume/vertical/#skin)。中実の内部と外板に異なる材料を指定できます。外板には全面に密着した膜要素を使い、外板単独の曲げ剛性・座屈・はく離は扱いません。
+- [風洞で測った翼のねじれと比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=tunnel) · [5条件と測定値・荷重の記録](examples/volume/tunnel/) · [WBTのSU2出力](https://github.com/muratataturo/AircraftPlot/releases/download/v1.4.0/su2-tunnel-1.4.0.zip)
+- [主翼と胴体の壁面摩擦を見る](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=rans&plot=friction) · [マッハ数の断面](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=rans&plot=mach) · [RANSと風洞の比較](examples/volume/rans/)。SU2で粘性と乱流を含む対称半機の流れを解き、圧力と壁面せん断力を左右に展開します。圧力のみの場合と全幅の変形を比較できます。
+- [新しいSU2計算の生出力と荷重データ](https://github.com/muratataturo/AircraftPlot/releases/download/v1.4.0/su2-research-1.4.0.zip) · [全幅Eulerの4例](https://muratataturo.github.io/AircraftPlot/examples/volume/vertical-airframe.zip) · [粘性流と構造の例](https://muratataturo.github.io/AircraftPlot/examples/volume/rans-airframe.zip)
+
 [![NASA CRM の全幅モデルと計算した変形](web/public/crm.jpg)](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach)
 
 [NASAの研究形状で遷音速の流れを開く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach)と、マッハ数・圧力の断面と3D変形を調べられます。SU2で事前計算した4つの圧力分布から、ブラウザが91,474個の四面体で有限変形を解きます。構成を変えた12条件の風洞比較で、Eulerの抗力係数は実験値より約83〜104%高くなりました。[格子感度・風洞比較・再現手順](examples/volume/crm/)を確認してください。
 
-[4例の計算結果とVTK](https://muratataturo.github.io/AircraftPlot/examples/volume/crm-airframe.zip) · [SU2の流体格子と生データ](https://github.com/muratataturo/AircraftPlot/releases/download/v1.3.0/su2-fitted-1.3.0.zip) · [全設計の低Re CFDと3D FEMの集計](https://github.com/muratataturo/AircraftPlot/releases/download/v1.3.0/aircraft-3d-1.3.0.zip)
+[4例の計算結果とVTK](https://muratataturo.github.io/AircraftPlot/examples/volume/crm-airframe.zip) · [SU2の流体格子と生データ](https://github.com/muratataturo/AircraftPlot/releases/download/v1.3.0/su2-fitted-1.3.0.zip) · [全設計の低Re CFDと3D FEMの集計](https://github.com/muratataturo/AircraftPlot/releases/download/v1.4.0/aircraft-3d-1.4.0.zip)
 
 [翼胴一体機](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=bwb&lang=ja&plot=pressure)では、圧力・流線・速度断面を確認し、格子分割や迎角を変えて、圧力で生じる変位と応力を比較できます。ほかにも[ボックス翼の除荷](https://muratataturo.github.io/AircraftPlot/?creative=box&show=volume&case=plastic&lang=ja)、[発熱による機体の変形](https://muratataturo.github.io/AircraftPlot/?creative=evlift&show=volume&case=heat&lang=ja)、[STLの読み込み](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=stl&lang=ja)を試せます。
 
 [![翼胴一体機の3次元流れ場、表面圧力と応力の計算画面](web/public/volume.jpg)](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure)
 
-ブラウザとPythonは共通の計算コードを使います。機体を均質な中実体と仮定し、低レイノルズ数の格子ボルツマン法、有限変形の超弾性、微小ひずみのJ2塑性、定常熱伝導を扱います。SU2の例では外部で計算した非粘性流の圧力を読み込み、構造を解き直します。形状・支持・格子に敏感な教育用の計算です。
+ブラウザとPythonは共通の計算コードを使います。低レイノルズ数の格子ボルツマン法、有限変形の超弾性、微小ひずみと有限ひずみのJ2塑性、定常熱伝導を扱います。構造は均質な中実体が基本で、四面体の表面には弾性膜を追加できます。SU2の例では外部で計算したEulerの圧力またはRANSの圧力と壁面摩擦を読み込み、構造を解き直します。形状・支持・格子に敏感な教育用の計算です。
 
-[3D FEM and CFD guide](VOLUME.md#english-guide) · [Download nine experiments with results, CSV and VTK](https://muratataturo.github.io/AircraftPlot/examples/volume/volume-examples.zip)
+垂直尾翼を含む全幅モデルは、同じ迎角・マッハ数で壁面を変形させて外部SU2の流れを解き直すと、最大変位が353.99 mmから322.77 mmになりました。[連成の全段階の入出力](https://github.com/muratataturo/AircraftPlot/releases/download/v1.4.0/su2-elastic-1.4.0.zip)があります。別の右半翼モデルでは、NASAの公開デッキに基づくシェルとはりで線形・幾何学的非線形の6解を比較できます。ページではこの翼箱の計算結果を表示し、Pythonで荷重、板厚や剛性を変えて再計算できます。
+
+[Static aeroelasticity](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=elastic) · [Look inside the V15 wingbox](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=wingbox) · [3D FEM and CFD guide](VOLUME.md#english-guide) · [Download ten experiments with results, CSV and VTK](https://muratataturo.github.io/AircraftPlot/examples/volume/volume-examples.zip)
 
 ## 工学解析
 
@@ -82,7 +102,7 @@ Creative Mode also exports the current design as JSON, scenario comparisons as C
 ## Python 3.11+
 
 ```sh
-python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.3.0/aircraftplot-1.3.0-py3-none-any.whl"
+python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.4.0/aircraftplot-1.4.0-py3-none-any.whl"
 python -m aircraftplot.creative.volume bwb --mode coupled --grid 24 --vtk airframe
 python -m aircraftplot.creative.engineering evlift --fixed-kg 2700 --save engineering.json --csv histories.csv
 python -m aircraftplot.creative --find "Airbus A320"

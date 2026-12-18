@@ -182,8 +182,12 @@ def main(argv=None):
                 )
             if row["flowState"] == "external":
                 print(
-                    f"SU2 pressure · CL {row['meanCpLift']:.6g} · CD {row['meanCpDrag']:.6g} · transfer error {row['transferN']:.3g} N / {row['transferNm']:.3g} N m"
+                    f"{'Euler 3D' if row.get('solverLocal') else 'SU2'} pressure · CL {row['meanCpLift']:.6g} · CD {row['meanCpDrag']:.6g} · transfer error {row['transferN']:.3g} N / {row['transferNm']:.3g} N m"
                 )
+                if "solverRe" in row:
+                    print(
+                        f"RANS transferred ({params['wallLoad']}) · CL {row['meanLift']:.7g} · CD {row['meanDrag']:.7g}"
+                    )
             elif row["flowState"] != "off":
                 print(
                     f"CFD {row['flowState']} · CL {row['meanLift']:.6g} · CD {row['meanDrag']:.6g} · RMS {row['flowResidual']:.3g}"
@@ -195,11 +199,11 @@ def main(argv=None):
                 print(
                     f"FEM {row['solidState']} · {row['maxDispMm']:.6g} mm · {row['maxMisesMPa']:.6g} MPa · residual {row['relative']:.3g}"
                 )
-                if params["law"] == "j2":
+                if params["law"] in ("j2", "finiteJ2"):
                     print(
                         f"J2 {row['atLoadMm']:.6g} mm at peak load · {row['maxPlasticPct']:.6g}% plastic strain · {row['plasticVolumePct']:.4g}% yielded · {row['dissipatedJ']:.6g} J dissipated"
                     )
-                if params["law"] != "neo" and row["peakGradient"] > 0.05:
+                if params["law"] not in ("neo", "finiteJ2") and row["peakGradient"] > 0.05:
                     print(
                         "Check the small-strain assumption. Peak displacement gradient exceeds 0.05."
                     )

@@ -1,6 +1,6 @@
 """Convert the SU2 8.6 serial, appended raw VTU to one portable legacy VTK.
 
-Only for the supplied local case layout. Retain the actual tetrahedra and nodal
+Only for the supplied local case layout. Retain tetrahedra or hexahedra and nodal
 solution so the browser can intersect the volume at arbitrary plane positions.
 The web builds unpack the compressed file with the Python standard library.
 """
@@ -9,76 +9,13 @@ import argparse
 import gzip
 import importlib
 import json
-import struct
 from hashlib import sha256
 from pathlib import Path
-from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "iaea" if (ROOT / "iaea").is_dir() else "aircraftplot"
 su2 = importlib.import_module(PACKAGE + ".creative.volume.su2")
-
-
-def fields(path):
-    """Use the byte count prefix of each array. Raw streams can contain newlines."""
-    import numpy as np
-
-    blob = path.read_bytes()
-    opening = b'<AppendedData encoding="raw">'
-    head, sep, payload = blob.partition(opening)
-    if not sep or b"<!DOCTYPE" in head or not payload.lstrip().startswith(b"_"):
-        raise ValueError("Expected uncompressed SU2 serial VTU with raw appended arrays")
-    raw = memoryview(payload)[payload.index(b"_") + 1 :]
-    xml = ElementTree.fromstring(head + b"</VTKFile>")
-    if xml.get("byte_order") != "LittleEndian" or xml.get("header_type") != "UInt64":
-        raise ValueError("Check the VTU byte order and header type")
-    result = {}
-    piece = xml.find("./UnstructuredGrid/Piece")
-    if piece is None or xml.get("compressor"):
-        raise ValueError("Expected an uncompressed unstructured volume")
-    n, e = int(piece.get("NumberOfPoints")), int(piece.get("NumberOfCells"))
-    if n < 4 or e < 1:
-        raise ValueError("Empty mesh")
-    for item in piece.iter("DataArray"):
-        offset = int(item.get("offset"))
-        if offset < 0 or offset + 8 > len(raw) or item.get("format") != "appended":
-            raise ValueError("Truncated or unsupported VTU data")
-        (size,) = struct.unpack_from("<Q", raw, offset)
-        offset += 8
-        dtype = {"Int32": "<i4", "Float32": "<f4", "UInt8": "u1"}[item.get("type")]
-        dim = int(item.get("NumberOfComponents", "1"))
-        if offset + size > len(raw) or size % np.dtype(dtype).itemsize:
-            raise ValueError("Truncated VTU array")
-        data = np.frombuffer(raw[offset : offset + size], dtype=dtype)
-        result[item.get("Name") or "Points"] = data if dim == 1 else data.reshape(-1, dim)
-    if not (
-        result["Points"].shape == (n, 3)
-        and np.isfinite(result["Points"]).all()
-        and result["connectivity"].shape == (4 * e,)
-        and np.min(result["connectivity"]) >= 0
-        and np.max(result["connectivity"]) < n
-        and np.array_equal(result["offsets"], 4 * np.arange(1, e + 1))
-        and result["types"].shape == (e,)
-        and np.all(result["types"] == 10)
-    ):
-        raise ValueError("Expected only tetrahedra")
-    for key in (
-        "Velocity",
-        "Momentum",
-        "Mach",
-        "Pressure_Coefficient",
-        "Density",
-        "Temperature",
-        "Pressure",
-        "Energy",
-    ):
-        a = result[key]
-        if (
-            a.shape != ((n, 3) if key in ("Velocity", "Momentum") else (n,))
-            or not np.isfinite(a).all()
-        ):
-            raise ValueError(f"Invalid array {key}")
-    return result
+fields = importlib.import_module(PACKAGE + ".creative.volume.rans.vtu").fields
 
 
 def convert(case, output):
@@ -118,7 +55,94 @@ def convert(case, output):
         rtol=1e-6,
         atol=0.04,
     )
-    n = len(points)
+    return write(case, output, record, data, points[faces.ravel()])
+
+
+def convert_rans(case, output, source, run):
+    """Scale SU2 FREESTREAM_VEL_EQ_ONE to SI and retain the original half-domain HEX8."""
+    grid = importlib.import_module(PACKAGE + ".creative.volume.rans.grid")
+    record = json.loads((case / "loads.json").read_bytes())
+    report = json.loads((case / "audit.json").read_bytes())
+    p = record["pressure"]
+    if (
+        p["solver"] != "SU2 RANS"
+        or not report["settled"]
+        or any(
+            sha256((run / key).read_bytes()).hexdigest() != value
+            for key, value in report["sourceSHA256"].items()
+        )
+    ):
+        raise ValueError("RANS wall provenance mismatch")
+    g = grid.read(source, level=report["configuration"]["level"])
+    if len(g.hexes) != p["cells"] or report["scales"]["dynamicPa"] != p["dynamicPa"]:
+        raise ValueError("Wrong volume mesh or dynamic pressure")
+    a, wall = read_dimensional(g, run, report["configuration"], report["scales"])
+    return write(case, output, record, a, wall, run=run, velocity=report["scales"]["velocityMS"])
+
+
+def read_dimensional(g, run, cfg, scales):
+    """Verify raw SU2 volume and wall fields independently of the structural mesh."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    a = fields(run / "flow.vtu", 12)
+    if (
+        not np.array_equal(g.xyz.astype("<f4"), a["Points"])
+        or not np.array_equal(g.hexes.ravel(), a["connectivity"])
+        or len(g.hexes) != len(a["types"])
+    ):
+        raise ValueError("Expected the DPW5 L1 REV01 half mesh")
+    ids = np.unique(g.body)
+    surface = fields(run / "surface.vtu", 9)
+    wall = g.xyz[ids].astype("f")
+    delta, match = cKDTree(surface["Points"]).query(wall)
+    if delta.max() or len(np.unique(match)) != len(wall):
+        raise ValueError("Wall vertices differ from the volume")
+    for name in ("Pressure_Coefficient", "Velocity", "Density", "Energy"):
+        np.testing.assert_allclose(a[name][ids], surface[name][match], atol=2e-6, rtol=1e-6)
+    rho, velocity = scales["densityKgM3"], scales["velocityMS"]
+    factors = {
+        "Density": rho,
+        "Velocity": velocity,
+        "Momentum": rho * velocity,
+        "Energy": rho * velocity**2,
+        "Pressure": rho * velocity**2,
+        "Temperature": cfg["temperature"],
+        "Laminar_Viscosity": rho * velocity,
+        "Eddy_Viscosity": rho * velocity,
+    }
+    for name, factor in factors.items():
+        a[name] = a[name] * factor
+        if not np.isfinite(a[name]).all():
+            raise ValueError(f"Invalid dimensional field {name}")
+    np.testing.assert_allclose(
+        a["Pressure"],
+        scales["staticPa"] + a["Pressure_Coefficient"] * scales["dynamicPa"],
+        rtol=2e-6,
+        atol=0.01,
+    )
+    np.testing.assert_allclose(
+        a["Momentum"], a["Velocity"] * a["Density"][:, None], rtol=5e-6, atol=1e-6
+    )
+    np.testing.assert_allclose(
+        a["Pressure"], 287.058 * a["Density"] * a["Temperature"], rtol=3e-6, atol=0.01
+    )
+    np.testing.assert_allclose(
+        a["Mach"],
+        np.linalg.norm(a["Velocity"], axis=1) / np.sqrt(1.4 * 287.058 * a["Temperature"]),
+        rtol=3e-6,
+        atol=2e-6,
+    )
+    return a, g.xyz[ids]
+
+
+def write(case, output, record, data, ext, *, run=None, velocity=None):
+    import numpy as np
+
+    p = record["pressure"]
+    cp = data["Pressure_Coefficient"]
+    n, ne = len(data["Points"]), len(data["types"])
+    width = 8 if run else 4
     vtk = bytearray()
     offsets = {}
 
@@ -131,14 +155,14 @@ def convert(case, output):
         vtk.extend(b"\n")
 
     line("# vtk DataFile Version 3.0")
-    line("Creative Mode - external SU2 Euler volume - illustrative only")
+    line("Creative Mode - external " + p["solver"] + " volume - illustrative only")
     line("BINARY\nDATASET UNSTRUCTURED_GRID")
     line(f"POINTS {n} float")
     array("points", data["Points"])
-    line(f"CELLS {ne} {5 * ne}")
-    conn = np.empty((ne, 5), dtype=int)
-    conn[:, 0] = 4
-    conn[:, 1:] = data["connectivity"].reshape(-1, 4)
+    line(f"CELLS {ne} {(width + 1) * ne}")
+    conn = np.empty((ne, width + 1), dtype=np.int32)
+    conn[:, 0] = width
+    conn[:, 1:] = data["connectivity"].reshape(-1, width)
     array("cells", conn, ">i4")
     line(f"CELL_TYPES {ne}")
     array("types", data["types"], ">i4")
@@ -152,17 +176,17 @@ def convert(case, output):
         "Energy",
         "Velocity",
         "Momentum",
+        *(("Laminar_Viscosity", "Eddy_Viscosity") if run else ()),
     ):
         if data[key].ndim == 2:
             line(f"VECTORS {key} float")
         else:
             line(f"SCALARS {key} float 1\nLOOKUP_TABLE default")
         array(key, data[key])
-    ext = points[faces.ravel()]
     meta = {
         "sha256": sha256(vtk).hexdigest(),
         "recipeSHA256": sha256((case / "loads.json").read_bytes()).hexdigest(),
-        "source": sha256((case / "flow.vtu").read_bytes()).hexdigest(),
+        "source": sha256(((run or case) / "flow.vtu").read_bytes()).hexdigest(),
         "bytes": len(vtk),
         "offsets": offsets,
         "nodes": n,
@@ -175,6 +199,9 @@ def convert(case, output):
         "cpMax": float(cp.max()),
         "surface": record["geometry"]["sha256"],
     }
+    if run:
+        meta.update(halfDomain=True, velocityMS=velocity, cellType="HEX8")
+        meta["lower"][1] = -meta["upper"][1]
     output.parent.mkdir(parents=True, exist_ok=True)
     output.with_suffix(".vtk.gz").write_bytes(gzip.compress(vtk, compresslevel=6, mtime=0))
     output.with_suffix(".fields.json").write_text(
@@ -187,8 +214,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("case", type=Path)
     p.add_argument("output", type=Path, help="File prefix, writes .vtk.gz and .fields.json")
+    p.add_argument("--ugrid", type=Path, help="DPW5 source for RANS only")
+    p.add_argument("--run", type=Path, help="SU2 run directory for RANS only")
     a = p.parse_args()
-    print(convert(a.case, a.output))
+    if bool(a.ugrid) != bool(a.run):
+        p.error("Pass both --ugrid and --run for viscous flow")
+    print(convert_rans(a.case, a.output, a.ugrid, a.run) if a.run else convert(a.case, a.output))
 
 
 if __name__ == "__main__":

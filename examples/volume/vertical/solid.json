@@ -1,0 +1,1 @@
+{"tetraSha256":"1d91f92aa700a0bc87bb0bd565d5cdbe82e43f0b3fb9a4fc37df641506523389","volumeM3":1833.1300104583688,"minSICN":0.03173757604665331,"nodes":32104,"elements":98065,"maxSizeM":0.9010733704566956,"gmsh":"4.15.2","warnings":["Warning: 2 ill-shaped tets are still in the mesh"],"netgen":true}

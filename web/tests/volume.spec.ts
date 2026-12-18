@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import extendedReference from '../src/generated/volume-extended-reference.json' with { type: 'json' }
 import crmReference from '../src/generated/volume-crm-reference.json' with { type: 'json' }
 import fields from '../src/generated/volume-fields.json' with { type: 'json' }
+import wing from '../src/generated/volume-wingbox.json' with { type: 'json' }
 import comparisons from '../src/generated/volume-comparisons.json' with { type: 'json' }
 import { paintTetSlice } from '../src/creative/volume/tetSlice'
 import AxeBuilder from '@axe-core/playwright'
@@ -23,7 +25,7 @@ async function done(page: Page, serial = 1, timeout = 60000) {
   await expect(page.locator('[data-volume-error]')).toHaveCount(0)
 }
 async function open(page: Page, k: string, lang = 'ja', plot = '') {
-  const id = k === 'plastic' ? 'box' : k === 'heat' ? 'evlift' : k
+  const id = k === 'plastic' || k === 'finite' ? 'box' : k === 'heat' ? 'evlift' : k
   await page.goto(
     './?creative=' + id + '&lang=' + lang + '&show=volume&case=' + k + '&plot=' + plot,
   )
@@ -61,7 +63,9 @@ for (const key of Object.keys(reference) as (keyof typeof reference)[]) {
     await open(page, key, 'ja', key === 'bwb' ? 'pressure' : '')
     const cfg = { ...meta.defaults, ...meta.examples[key] }
     const data = await snapshot(page)
-    expect(data.id).toBe(key === 'plastic' ? 'box' : key === 'heat' ? 'evlift' : key)
+    expect(data.id).toBe(
+      key === 'plastic' || key === 'finite' ? 'box' : key === 'heat' ? 'evlift' : key,
+    )
     expect(data.volume.schema).toBe(meta.schema)
     expect(data.volume.settings).toEqual(cfg)
     const { history, stats } = data.volumeResult
@@ -87,13 +91,13 @@ for (const key of Object.keys(reference) as (keyof typeof reference)[]) {
         ? 'temperature'
         : key === 'bwb'
           ? 'pressure'
-          : key === 'plastic'
+          : key === 'plastic' || key === 'finite'
             ? 'plastic'
             : cfg.mode === 'flow'
               ? 'speed'
               : 'stress'
     await expect(page.locator('.vl-view canvas')).toHaveAttribute('data-drawn', display)
-    if (key === 'plastic' || key === 'bwb') await scan(page)
+    if (key === 'plastic' || key === 'finite' || key === 'bwb') await scan(page)
   })
 }
 test('full fields, streamlines, cut planes and VTK use computed data', async ({ page }) => {
@@ -668,4 +672,640 @@ test('NASA CRM pressure, Mach cuts, integrity check, two load cases and equal q'
   const main = await download(page, '[data-external-flow]')
   expect(createHash('sha256').update(main).digest('hex')).toBe(fields.crm85m.sha256)
   await scan(page)
+})
+
+test('ONERA fin · compare sideslip, stress percentiles and both airframes', async ({ page }) => {
+  test.setTimeout(200000)
+  await page.goto('./examples/?lang=en')
+  const card = page.locator('[data-research=vertical]')
+  await expect(card.locator('.ex-chart-values')).toContainText('0.06189')
+  await card.locator('[data-example-beta="-3"]').click()
+  await card.locator('select').selectOption('maxDispMm')
+  await expect(card.locator('.ex-chart-values')).toContainText('414.7 mm')
+  await expect(card.locator('[data-example-fin=crm]')).toHaveAttribute('href', /case=ref85n/)
+  await card.locator('[data-example-beta="3"]').click()
+  await card.locator('[data-example-fin=vertical]').click()
+  await done(page)
+  await expect(page.locator('canvas[data-drawn=movement]')).toBeVisible()
+  await expect(page.locator('[data-fin-check]')).toContainText('WBNPTV')
+  await expect(page.locator('[data-fin-check] tbody').first().locator('tr')).toHaveCount(8)
+  await expect(page.locator('[data-fin-check]')).toContainText('P99.9')
+  const trace = page.locator('[data-external-history]')
+  await trace.locator('summary').click()
+  await expect(trace.locator('[data-trace-metric] option')).toHaveCount(4)
+  await trace.locator('[data-trace-range]').selectOption('last')
+  await trace.locator('[data-trace-metric]').selectOption('cd')
+  const sample = trace.locator('input[type=range]')
+  await sample.press('Home')
+  await expect(trace).toContainText('401 / 500')
+  await sample.press('End')
+  await expect(trace).toContainText('500 / 500')
+  await trace.locator('summary').click()
+  const full = await snapshot(page)
+  agreement(full.volumeResult.stats, extendedReference.fin85p, 'WBNPTV +3°')
+  expect(full.volumeResult.stats.misesP99MPa).toBeCloseTo(22.877, 2)
+  await expect(page.locator('.vl-cross')).toHaveAttribute('href', /case=fin85p/)
+  await page.locator('[data-plot-tab=stress]').click()
+  await page.locator('[data-stress-scale]').click()
+  await expect(page.locator('.vl-bar')).toContainText('≥')
+  await expect(page.locator('[data-stress-scale]')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-crm-config]').selectOption('crm')
+  await done(page, 2)
+  agreement((await snapshot(page)).volumeResult.stats, extendedReference.ref85p, 'WBNPT +3°')
+  await page.locator('[data-crm-config]').selectOption('vertical')
+  await done(page, 3)
+  await expect(page.locator('[data-fin-beta=fin85p]')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-fin-beta=fin85n]').click()
+  await done(page, 4)
+  agreement((await snapshot(page)).volumeResult.stats, extendedReference.fin85n, 'WBNPTV −3°')
+  await page.locator('[data-fin-mode=fin35]').click()
+  await done(page, 5)
+  agreement((await snapshot(page)).volumeResult.stats, extendedReference.fin35, 'WBNPTV M0.35')
+  await expect(page.locator('[data-fin-beta]')).toHaveCount(0)
+  await scan(page)
+})
+
+test('viscous WB · transfer shear, inspect the half-domain, replay pressure only', async ({
+  page,
+}) => {
+  test.setTimeout(210000)
+  await page.goto('./examples/?lang=ja')
+  const card = page.locator('[data-research=rans]')
+  await expect(card.locator('.ex-drag')).toContainText('0.02489')
+  await card.locator('[data-example-rans=friction]').click()
+  await done(page)
+  await expect(page.locator('canvas[data-drawn=friction]')).toBeVisible()
+  await expect(page.locator('.vl-bar')).toContainText('|Cf|')
+  await expect(page.locator('[data-wall-check]')).toContainText('DPW4')
+  await page.locator('[data-external-history] summary').click()
+  await page.locator('[data-trace-metric]').selectOption('nu')
+  await expect(page.locator('[data-external-history] .vl-readout')).toContainText('SA')
+  const history = (await download(page, '[data-trace-save]')).toString('utf8').trim().split(/\r?\n/)
+  expect(history[0]).toContain('log10RMS_nu')
+  const full = await snapshot(page)
+  expect(history.length).toBe(full.pressure.iterations + 1)
+  expect(Number(history.at(-1)!.split(',').at(-1)!.replaceAll('"', ''))).toBe(full.pressure.logNu)
+  agreement(full.volumeResult.stats, extendedReference.rans, 'RANS wall')
+  expect(full.pressure.schema).toBe('aero-traction/1')
+  expect(full.volume.settings.wallLoad).toBe('total')
+  expect(full.volumeResult.stats.meanDrag).toBeGreaterThan(full.volumeResult.stats.meanCpDrag)
+  const skin = (await download(page, '[data-vtk=skin]')).toString('latin1')
+  for (const key of [
+    'interpolated_Cf_magnitude',
+    'interpolated_y_plus',
+    'reference_pressure_N',
+    'reference_skin_friction_N',
+    'applied_N',
+  ])
+    expect(skin).toContain(key)
+  await page.locator('[data-plot-tab=yplus]').click()
+  await expect(page.locator('canvas[data-drawn=yplus]')).toBeVisible()
+  await expect(page.locator('.vl-bar')).toContainText('y⁺')
+  await page.locator('[data-plot-tab=speed]').click()
+  await expect(
+    page.locator('[data-cfd-slice=ready] canvas,canvas[data-cfd-slice=ready]').first(),
+  ).toBeVisible({ timeout: 60000 })
+  await expect(page.locator('canvas[data-drawn=speed]')).toBeVisible()
+  await page.locator('[data-cfd-station]').selectOption('50')
+  await expect(page.locator('.vl-mark')).toContainText('y = 0 m')
+  await page.locator('[data-plot-tab=movement]').click()
+  await page.locator('[data-switch-load]').click()
+  await done(page, 2)
+  const data = await snapshot(page)
+  agreement(data.volumeResult.stats, extendedReference.pressureOnly, 'RANS pressure only')
+  expect(data.volume.settings.wallLoad).toBe('pressure')
+  expect(data.volumeResult.stats.meanDrag).toBeCloseTo(data.volumeResult.stats.meanCpDrag, 9)
+  const link = new URL((await page.locator('.vl-cross').getAttribute('href'))!)
+  expect(link.searchParams.get('case')).toBe('rans')
+  expect(JSON.parse(link.searchParams.get('fem')!)).toMatchObject({ wallLoad: 'pressure' })
+  await page.goto('./' + link.search)
+  await done(page)
+  agreement(
+    (await snapshot(page)).volumeResult.stats,
+    extendedReference.pressureOnly,
+    'RANS replay',
+  )
+  await scan(page)
+})
+
+test('bonded membrane · thickness sweep, stress scales, VTK and removal', async ({ page }) => {
+  test.setTimeout(170000)
+  await page.goto('./examples/?lang=en')
+  const card = page.locator('[data-research=skin]')
+  const slider = card.locator('[data-skin-thickness]')
+  await expect(slider).toHaveAttribute('aria-valuetext', '2 mm')
+  await expect(card.locator('.ex-chart-values')).toContainText('238.0 mm')
+  await slider.press('End')
+  await expect(slider).toHaveAttribute('aria-valuetext', '4 mm')
+  await expect(card.locator('.ex-chart-values')).toContainText('24.91 t')
+  await slider.press('ArrowLeft')
+  await slider.press('ArrowLeft')
+  await card.locator('[data-example-skin=stress]').click()
+  await done(page)
+  const result = await snapshot(page)
+  agreement(result.volumeResult.stats, extendedReference.bonded, 'TRI3 + TET4')
+  await expect(field(page, 'skinThicknessMm')).toHaveValue('2')
+  await expect(field(page, 'youngGpa')).toHaveValue('0.7')
+  await expect(page.locator('canvas[data-drawn=membrane]')).toBeVisible()
+  await expect(page.locator('[data-membrane-results]')).toContainText('12,455')
+  await expect(page.locator('[data-switch-mesh]')).toHaveCount(0)
+  await page.locator('[data-stress-scale]').click()
+  await expect(page.locator('.vl-bar')).toContainText('≥')
+  await page.locator('[data-display-grid]').click()
+  await expect(page.locator('canvas[data-drawn=membrane]')).toBeVisible()
+  const skin = (await download(page, '[data-vtk=skin]')).toString('latin1')
+  for (const key of [
+    'bonded_displacement_m',
+    'membrane_area_m2',
+    'membrane_von_Mises_MPa',
+    'membrane_thickness_stretch',
+    'membrane_cauchy_MPa',
+  ])
+    expect(skin).toContain(key)
+  await expect(page.locator('.vl-cross')).toHaveAttribute('href', /skinThicknessMm/)
+  await page.locator('[data-switch-skin]').click()
+  await done(page, 2)
+  agreement((await snapshot(page)).volumeResult.stats, extendedReference.bare, 'bare TET4')
+  await expect(page.locator('.vl-compare')).toContainText('Skin kg')
+  await expect(page.locator('[data-plot-tab=membrane]')).toHaveCount(0)
+  await expect(page.locator('[data-switch-mesh]')).toBeVisible()
+  await expect(page.locator('[data-membrane-results]')).toHaveCount(0)
+})
+
+test('hex cuts mirror the field and resolve the exact symmetry plane', () => {
+  const ctx = {
+    canvas: { width: 120, height: 120 },
+    createImageData: () => ({ data: new Uint8ClampedArray(4 * 120 * 120) }),
+    putImageData: () => {},
+    save: () => {},
+    restore: () => {},
+  } as unknown as CanvasRenderingContext2D
+  const points = new Float32Array([
+    -1, 0, -1, 1, 0, -1, 1, 1, -1, -1, 1, -1, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1,
+  ])
+  const cp = Float32Array.from(
+    { length: 8 },
+    (_, i) => 0.4 + 0.1 * points[3 * i] - 0.2 * points[3 * i + 1] + 0.03 * points[3 * i + 2],
+  )
+  const flow = {
+    spec: {
+      ...fields.rans,
+      lower: [-1, -1, -1],
+      upper: [1, 1, 1],
+      halfDomain: true,
+      cellType: 'HEX8',
+    },
+    points,
+    cp,
+    mach: cp,
+    velocity: new Float32Array(24),
+    cells: new Uint32Array([0, 1, 2, 3, 4, 5, 6, 7]),
+  }
+  for (const plane of [0, 1, 2])
+    for (const percent of [25, 50, 75]) {
+      const pick = paintTetSlice(
+        ctx,
+        flow,
+        false,
+        plane,
+        percent,
+        { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 },
+        false,
+        1,
+        false,
+        false,
+      )
+      for (let i = 10; i < 110; i += 7)
+        for (let j = 10; j < 110; j += 7) {
+          const hit = pick(i, j)
+          if (!hit) throw Error('Missing mirrored hex ' + [plane, percent, i, j])
+          const [x, y, z] = hit.position
+          if (Math.abs(hit.value - (0.4 + 0.1 * x - 0.2 * Math.abs(y) + 0.03 * z)) > 2e-6)
+            throw Error('Hex affine field mismatch')
+          if (plane === 0 && percent === 50 && y !== 0) throw Error('Off-center cut')
+        }
+    }
+})
+
+test('static aeroelasticity · deformed pressure, final section and repeatable baseline', async ({
+  page,
+}) => {
+  test.setTimeout(200000)
+  await page.goto('./examples/?lang=en')
+  const card = page.locator('[data-research=elastic]')
+  await card.locator('select').selectOption('CL')
+  await card.locator('[data-example-iteration="0"]').click()
+  await expect(card.locator('.ex-chart-values')).toContainText('0.484262')
+  await card.locator('[data-example-iteration]').last().click()
+  await expect(card.locator('.ex-chart-values')).toContainText(
+    comparisons.elastic.at(-1)!.CL.toFixed(6),
+  )
+  await card.locator('[data-example-elastic=end]').click()
+  await done(page)
+  await expect(page.locator('canvas[data-drawn=pressure]')).toBeVisible()
+  await expect(page.locator('[data-elastic-check] tbody tr')).toHaveCount(
+    comparisons.elastic.length,
+  )
+  await expect(page.locator('[data-elastic-check]')).toContainText('WBNPTV')
+  const full = await snapshot(page)
+  agreement(full.volumeResult.stats, extendedReference.flex85, 'static FSI')
+  expect(full.pressure.schema).toBe('aero-displaced/1')
+  expect(full.pressure.motionM.length).toBeGreaterThan(1000)
+  expect(full.volumeResult.stats.meanLift).toBeCloseTo(comparisons.elastic.at(-1)!.CL, 6)
+  const skin = (await download(page, '[data-vtk=skin]')).toString('latin1')
+  expect(skin).toContain('CFD_wall_displacement_m')
+  await page.locator('[data-plot-tab=section]').click()
+  await expect(
+    page.locator('[data-cfd-slice=ready] canvas,canvas[data-cfd-slice=ready]').first(),
+  ).toBeVisible({ timeout: 60000 })
+  await expect(page.locator('.vl-cross')).toHaveAttribute('href', /case=flex85/)
+  await page.locator('[data-elastic-toggle=fin85]').click()
+  await done(page, 2)
+  agreement((await snapshot(page)).volumeResult.stats, extendedReference.fin85, 'rigid CFD')
+  await page.locator('[data-elastic-toggle=flex85]').click()
+  await done(page, 3)
+  agreement(
+    (await snapshot(page)).volumeResult.stats,
+    extendedReference.flex85,
+    'replay static FSI',
+  )
+})
+
+test('V15 wingbox · six matched solutions, section cuts, element IDs and downloads', async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  await page.goto('./examples/?lang=en&study=wingbox')
+  const card = page.locator('[data-research=wingbox]')
+  const pic = card.locator('canvas')
+  await expect(card).toBeInViewport()
+  await expect(pic).toHaveAttribute('data-drawn', wing.gvw.nonlinear.sha256, { timeout: 60000 })
+  const painted = () =>
+    pic.evaluate((node: HTMLCanvasElement) => {
+      const ctx = node.getContext('2d')!
+      const image = ctx.getImageData(0, 0, node.width, node.height)
+      let n = 0,
+        total = 0
+      for (let i = 0; i < image.data.length; i += 4) {
+        if (image.data[i + 3] > 0) n++
+        total += image.data[i] + image.data[i + 1]
+      }
+      return n > 3000 ? total : 0
+    })
+  const first = await painted()
+  expect(first).toBeGreaterThan(0)
+  await pic.focus()
+  await pic.press('ArrowLeft')
+  await expect.poll(painted).not.toBe(first)
+  await pic.press('Home')
+  await expect.poll(painted).toBe(first)
+  await card.locator('[data-wb-field]').selectOption('beam')
+  await expect(card.locator('.wb-key')).toContainText('P99')
+  await expect.poll(painted).not.toBe(first)
+  const input = card.locator('input[name=eid]')
+  await input.fill('9524')
+  await input.press('Enter')
+  await expect(card.locator('[data-wb-pick]')).toContainText('Skins · EID 9524')
+  await expect(card.locator('[data-wb-field]')).toHaveValue('shell')
+  await input.fill('1558172')
+  await input.press('Enter')
+  await expect(card.locator('[data-wb-pick]')).toContainText('Stringers · EID 1558172')
+  await expect(card.locator('[data-wb-field]')).toHaveValue('beam')
+  await input.fill('1111111111')
+  await input.press('Enter')
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await input.fill('')
+  await input.press('Enter')
+  await card.locator('[data-wb-field]').selectOption('energy')
+  await card.locator('[data-wb-scale]').selectOption('0')
+  await expect.poll(painted).toBeGreaterThan(0)
+  for (const load of ['gvw', 'normal', 'viscous'] as const) {
+    await card.locator('[data-wb-load]').selectOption(load)
+    for (const law of ['linear', 'nonlinear'] as const) {
+      await card.locator('[data-wb-law=' + law + ']').click()
+      const info = wing[load][law]
+      await expect(pic).toHaveAttribute('data-drawn', info.sha256, { timeout: 50000 })
+      await expect(card.locator('[data-wb-max]')).toContainText(
+        String(Number((info.maxDispM * 1000).toPrecision(4))),
+      )
+      expect(await painted()).toBeGreaterThan(0)
+    }
+  }
+  const table = (await download(page, '.wb-info .ex-research-files button'))
+    .toString('utf8')
+    .trim()
+    .split('\n')
+  expect(table.length).toBe(35490)
+  expect(table[0]).toContain('beam_axial_MPa')
+  expect(table.find((row) => row.startsWith('1558172,'))).toMatch(/,stringers,.*,,[-.0-9e+]+$/)
+  const raw = await download(page, '.wb-info a[href$=".vtk"]')
+  expect(createHash('sha256').update(raw).digest('hex')).toBe(wing.viscous.nonlinear.sha256)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('./examples/?lang=ja&study=wingbox&load=normal&field=component&law=linear')
+  await expect(card).toBeInViewport()
+  await expect(pic).toHaveAttribute('data-drawn', wing.normal.linear.sha256, { timeout: 50000 })
+  await expect(card.locator('.wb-parts')).toContainText('リブ')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await page.locator('[data-study=elastic]').click()
+  await expect(page.locator('[data-research=elastic]')).toBeInViewport()
+})
+
+test('NTF 197 twist · recorded spread, station selection and independent stiffness', async ({
+  page,
+}) => {
+  await page.goto('./examples/?study=tunnel&lang=en')
+  const card = page.locator('[data-research=tunnel]')
+  await expect(card).toBeInViewport()
+  const predicted = card.locator('[data-twist-prediction]')
+  const measured = card.locator('[data-twist-measured]')
+  await expect(measured).toHaveText('-0.909°')
+  await expect(predicted).toHaveText('-1.139°')
+  await expect(card.locator('[data-twist-rmse]')).toHaveText('0.140°')
+  await card.locator('[data-twist-ei]').fill('80')
+  await card.locator('[data-twist-gj]').fill('120')
+  const row = comparisons.twist[5]
+  const adjusted = row.calculatedDeg + 0.25 * row.bendingDeg + row.torsionDeg * (1 / 1.2 - 1)
+  await expect(predicted).toHaveText(adjusted.toFixed(3) + '°')
+  await expect(measured).toHaveText('-0.909°')
+  await card.locator('.ntf-reset button').click()
+  await expect(predicted).toHaveText('-1.139°')
+  await card.locator('[data-twist-case]').selectOption('tail-87')
+  await expect(card.locator('.ntf-span')).toContainText('single run')
+  await card.locator('[data-twist-station]').selectOption('0')
+  await expect(measured).toHaveText('0.000°')
+  await expect(predicted).toHaveText('0.000°')
+  const raw = (await download(page, '[data-research=tunnel] a[download][href$=".csv"]')).toString(
+    'utf8',
+  )
+  expect(raw.trim().split('\n')).toHaveLength(31)
+})
+
+test('export current design for local SU2 coupling without trusting filenames', async ({
+  page,
+}) => {
+  await open(page, 'bwb', 'en')
+  await page.locator('[data-volume-mode=coupled]').click()
+  await field(page, 'youngGpa').fill('0.7')
+  await field(page, 'angle').fill('5')
+  await field(page, 'sideslip').fill('0')
+  const section = page.locator('[data-coupling]')
+  await section.locator('summary').click()
+  await section.locator('select').selectOption('0.85')
+  await expect(section.locator('code')).toHaveText(
+    /^python -m (iaea|aircraftplot)\.creative\.volume\.coupling run --read design.json --mach 0.85 --solver SU2_CFD$/,
+  )
+  await section.locator('select').selectOption('0.35')
+  const saved = JSON.parse((await download(page, '[data-coupling-download]')).toString('utf8'))
+  expect(saved).toMatchObject({
+    schema: 'aero-design/1',
+    id: 'bwb',
+    volume: {
+      settings: {
+        angle: 5,
+        sideslip: 0,
+        youngGpa: 0.7,
+        mode: 'coupled',
+      },
+    },
+  })
+  expect(saved.volumeResult).toBeUndefined()
+  await expect(section).toBeVisible()
+  await page.locator('[data-volume-mode=flow]').click()
+  await expect(section).toHaveCount(0)
+})
+
+test('BWB from custom static coupling opens checked wall and flow', async ({ page }) => {
+  await page.goto('./?creative=bwb&lang=ja&show=volume&case=bwb35&plot=movement')
+  await done(page)
+  await expect(page.locator('[data-elastic-check]')).toContainText('BWB')
+  await expect(page.locator('[data-elastic-check] tbody tr')).toHaveCount(3)
+  const data = await snapshot(page)
+  agreement(data.volumeResult.stats, extendedReference.bwb35, 'BWB custom FSI')
+  expect(data.pressure.mach).toBe(0.35)
+  expect(data.volume.settings.youngGpa).toBe(0.7)
+  await expect(page.locator('.vl-cross')).toHaveAttribute('href', /case=bwb35/)
+  await page.locator('[data-plot-tab=section]').click()
+  await expect(
+    page.locator('[data-cfd-slice=ready] canvas,canvas[data-cfd-slice=ready]').first(),
+  ).toBeVisible({ timeout: 60000 })
+})
+
+test('local Euler flow, sections, VTK, wall pressure and nonlinear TET4 run in the browser', async ({
+  page,
+}) => {
+  test.setTimeout(190000)
+  await page.goto('./?creative=bwb&lang=en&show=volume&case=euler&body=body')
+  await expect(page.locator('canvas[data-euler-plot=body]')).toBeVisible({ timeout: 60000 })
+  await expect(page.locator('[data-euler-field=mach]')).toHaveValue('0.35')
+  await page.locator('[data-euler-run]').click()
+  await expect(page.locator('[data-euler-finished=ok]')).toBeVisible({ timeout: 90000 })
+  await page.locator('[data-euler-view=speed]').click()
+  await expect(page.locator('canvas[data-euler-plot=speed]')).toBeVisible()
+  await page.locator('[data-euler-view=section]').click()
+  await expect(page.locator('canvas[data-euler-plot=section]')).toBeVisible()
+  const data = JSON.parse((await download(page, '[data-euler-pressure]')).toString())
+  expect(data.pressure.solver).toBe('Euler 3D')
+  expect(data.pressure.method).toBe('roe-mirror')
+  expect(data.pressure.momentumError).toBeLessThan(1e-5)
+  expect(data.pressure.pressureGap).toBe(0)
+  expect(data.pressure.cp).toHaveLength(10284 * 3)
+  const flow = await download(page, '[data-euler-vtk]')
+  expect(flow.toString('ascii', 0, 145)).toContain('POINTS 12348 float')
+  expect(createHash('sha256').update(flow).digest('hex')).toBe(
+    'de23f73119234b8a18efe22b309b53c5822f4c8b58a41c04a6018e71309e1e0b',
+  )
+  const csv = (await download(page, '[data-euler-csv]')).toString('utf-8').trim().split(/\r?\n/)
+  expect(csv.length).toBe(data.pressure.iterations + 1)
+  await page.locator('[data-euler-transfer]').click()
+  await done(page)
+  const s = await snapshot(page)
+  expect(s.volume.settings.pressureGrid).toBe('tet4')
+  expect(s.volume.settings.law).toBe('neo')
+  expect(s.volumeResult.stats.meanLift).toBeCloseTo(0.42795815, 5)
+  expect(s.volumeResult.stats.meanDrag).toBeCloseTo(0.22381624, 5)
+  expect(s.volumeResult.stats.maxDispMm).toBeCloseTo(3.31221, 4)
+  await expect(page.locator('[data-flow-state=external]')).toContainText('Euler 3D')
+})
+
+test('interactive Euler checks inputs and discards cancelled flow', async ({ page }) => {
+  await page.goto('./?creative=bwb&lang=ja&show=volume&case=euler&body=fin&method=limited')
+  await expect(page.locator('canvas[data-euler-plot=body]')).toBeVisible({ timeout: 60000 })
+  await expect(page.locator('[data-euler-scheme]')).toHaveValue('limited')
+  const run = page.locator('[data-euler-run]')
+  const m = page.locator('[data-euler-field=mach]')
+  await m.fill('1.3')
+  await expect(run).toBeDisabled()
+  await m.fill('0.82')
+  await run.click()
+  await page.locator('[data-euler-stop]').click()
+  await expect(page.locator('[data-euler-transfer]')).toHaveCount(0)
+  await expect(page.locator('[data-euler-run]')).toBeEnabled()
+  await page.locator('[data-euler-files]').setInputFiles({
+    name: 'wrong.eg3',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('bad'),
+  })
+  await expect(page.locator('.el-bad')).toContainText('EG3')
+  await expect(run).toBeDisabled()
+  await page.locator('[data-euler-grid=body]').click()
+  await expect(run).toBeEnabled()
+})
+
+test('browser static loop moves fluid tetrahedra and transfers converged nonlinear loads', async ({
+  page,
+}) => {
+  test.setTimeout(260000)
+  await page.goto('./?creative=bwb&show=volume&case=euler&body=body&lang=ja')
+  await page.locator('[data-euler-run]').click({ timeout: 60000 })
+  await page.locator('[data-outer-run]').click({ timeout: 90000 })
+  await expect(page.locator('[data-outer=settled],.el-bad').first()).toBeVisible({
+    timeout: 170000,
+  })
+  await expect(page.locator('.el-bad')).toHaveCount(0)
+  await expect(page.locator('[data-outer=settled]')).toBeVisible()
+  const audit = JSON.parse((await download(page, '[data-outer-audit]')).toString())
+  expect(audit.settled).toBe(true)
+  const last = audit.steps.at(-1)
+  expect(audit.steps).toHaveLength(3)
+  expect(last.cl).toBeCloseTo(0.42765253, 6)
+  expect(last.maxDispMm).toBeCloseTo(3.30575455, 5)
+  expect(last.gapMm).toBeLessThanOrEqual(0.05)
+  expect(last.relativeL2).toBeLessThanOrEqual(0.0001)
+  expect(last.forceError).toBeLessThanOrEqual(1e-9)
+  expect(last.gridSHA256).not.toBe(audit.gridSHA256)
+  expect(last.harmonicResidual).toBeLessThanOrEqual(2e-9)
+  expect(last.minFluidJ).toBeGreaterThan(0.2)
+  expect(last.deltaCL).toBeLessThanOrEqual(1e-5)
+  const trace = (await download(page, '[data-outer-csv]')).toString('utf8').trim().split(/\r?\n/)
+  expect(trace).toHaveLength(audit.steps.length + 1)
+  await page.locator('[data-euler-transfer]').click()
+  await done(page)
+  const s = await snapshot(page)
+  expect(s.pressure.motionM.length).toBeGreaterThan(0)
+  expect(s.volumeResult.stats.maxDispMm).toBeCloseTo(last.maxDispMm, 5)
+  expect(s.volumeResult.stats.meanLift).toBeCloseTo(last.cl, 5)
+})
+
+test('cancelling a coupled run restores only the original settled wall', async ({ page }) => {
+  test.setTimeout(150000)
+  await page.goto('./?creative=bwb&show=volume&case=euler&body=body&lang=en')
+  await page.locator('[data-euler-run]').click({ timeout: 60000 })
+  const start = page.locator('[data-outer-run]')
+  await expect(start).toBeEnabled({ timeout: 90000 })
+  await start.click()
+  await expect(page.locator('[data-euler-transfer]')).toHaveCount(0)
+  await page.locator('[data-outer-stop]').click()
+  await expect(start).toBeEnabled()
+  await expect(page.locator('.el-bad')).toContainText('stopped')
+  const initial = JSON.parse((await download(page, '[data-euler-pressure]')).toString())
+  expect(initial.pressure.motionM).toBeUndefined()
+  await page.locator('[data-euler-field=angle]').fill('4')
+  await expect(start).toBeDisabled()
+  await expect(page.locator('[data-euler-transfer]')).toBeDisabled()
+  await expect(page.locator('[data-euler-pressure]')).toBeDisabled()
+})
+
+// Opt in on machines with enough time for five full-span Euler and TET4 solves.
+if (process.env.FULL_CFD === '1')
+  test('full-span WBNPTV browser equilibrium', async ({ page }) => {
+    test.setTimeout(1800000)
+    await page.goto('./?creative=bwb&show=volume&case=euler&body=fin&lang=ja')
+    await page.locator('[data-euler-run]').click({ timeout: 90000 })
+    await page.locator('[data-outer-run]').click({ timeout: 360000 })
+    await expect(page.locator('[data-outer=settled],.el-bad').first()).toBeVisible({
+      timeout: 1400000,
+    })
+    await expect(page.locator('[data-outer=settled]')).toBeVisible()
+    const audit = JSON.parse((await download(page, '[data-outer-audit]')).toString())
+    expect(audit.steps).toHaveLength(5)
+    const last = audit.steps.at(-1)
+    expect(last.cl).toBeCloseTo(0.317396149, 6)
+    expect(last.cd).toBeCloseTo(0.162269332, 6)
+    expect(last.maxDispMm).toBeCloseTo(160.19027658, 4)
+    expect(last.maxMisesMPa).toBeCloseTo(41.754273, 4)
+    expect(last.gapMm).toBeLessThan(0.015)
+    expect(last.forceError).toBeLessThanOrEqual(1e-9)
+    await page.locator('[data-euler-transfer]').click()
+    await done(page)
+    const s = await snapshot(page)
+    expect(s.volumeResult.stats.maxDispMm).toBeCloseTo(last.maxDispMm, 4)
+    expect(s.volumeResult.stats.meanLift).toBeCloseTo(last.cl, 5)
+  })
+
+test('Euler examples link each airframe, scheme and incidence to the solver', async ({ page }) => {
+  await page.goto('./examples/?lang=ja&study=euler')
+  const card = page.locator('[data-research=euler]')
+  await expect(card).toBeInViewport({ timeout: 60000 })
+  const link = card.locator('[data-example-euler]')
+  await expect(link).toHaveAttribute('href', /body=fin&method=mirror/)
+  await expect(card.locator('[data-euler-compare-result]')).toContainText('175.685')
+  await card.locator('[data-euler-metric]').selectOption('cpRms')
+  await expect(card.locator('.ex-drag-track')).toHaveCount(3)
+  await card.locator('[data-choose-euler=projected]').click()
+  await expect(card).toContainText('ΔC')
+  await card.locator('[data-compare-euler]').selectOption('6')
+  await expect(link).toHaveAttribute('href', /sideslip=-3/)
+  const raw = (await download(page, '[data-research=euler] a[href$="su2.csv"]'))
+    .toString()
+    .trim()
+    .split(/\r?\n/)
+  expect(raw).toHaveLength(22)
+  await link.click()
+  await expect(page.locator('[data-euler-field=sideslip]')).toHaveValue('-3')
+  await expect(page.locator('[data-euler-scheme]')).toHaveValue('projected')
+})
+
+test('custom Euler grid requires the same wall and TET before two-way coupling', async ({
+  page,
+}) => {
+  test.setTimeout(150000)
+  await page.goto('./?creative=bwb&show=volume&case=euler&body=body&lang=ja')
+  const files = page.locator('[data-euler-files]')
+  const input = ['euler/body.eg3', 'su2/loads.stl', 'su2/loads.tet'].map(
+    (k) => '../examples/volume/' + k,
+  )
+  const run = page.locator('[data-euler-run]')
+  await files.setInputFiles([input[0], input[1], '../examples/volume/custom/loads.tet'])
+  await expect(page.locator('.el-bad')).toBeVisible()
+  await expect(run).toBeDisabled()
+  await files.setInputFiles(input)
+  await expect(run).toBeEnabled({ timeout: 60000 })
+  await page.locator('[data-euler-scheme]').selectOption('projected')
+  await run.click()
+  await expect(page.locator('[data-euler-finished=ok]')).toBeVisible({ timeout: 90000 })
+  await expect(page.locator('[data-euler-gap]')).toContainText('0.244')
+  await expect(page.locator('[data-outer-run]')).toBeEnabled()
+  const model = JSON.parse((await download(page, '[data-euler-pressure]')).toString())
+  expect(model.pressure.method).toBe('roe-projected')
+  expect(model.pressure.pressureGap).toBeGreaterThan(0.2)
+  expect(model.tetraSha256).toBe(
+    createHash('sha256')
+      .update(await readFile(input[2]))
+      .digest('hex'),
+  )
+})
+
+test('finite-strain material chart opens the selected nonlinear load cycle', async ({ page }) => {
+  test.setTimeout(150000)
+  await page.goto('./examples/?lang=ja&study=material')
+  const block = page.locator('[data-research=material]')
+  await expect(block).toBeInViewport({ timeout: 60000 })
+  await expect(block.locator('[data-cycle-values]')).toContainText('784.56 mm')
+  await block.locator('[data-cycle-step]').fill('8')
+  await expect(block.locator('[data-cycle-values]')).toContainText('1246.50 mm')
+  await block.locator('[data-cycle-g="3"]').click()
+  await expect(block.locator('[data-cycle-values]')).toContainText('658.31 mm')
+  await expect(block.locator('[data-example-cycle]')).toHaveAttribute('href', /cycleLoad=3/)
+  const raw = await download(page, '[data-research=material] a[href$="cycles.csv"]')
+  expect(raw.toString().trim().split(/\r?\n/)).toHaveLength(19)
+  await block.locator('[data-example-cycle]').click()
+  await done(page)
+  const data = await snapshot(page)
+  expect(data.volume.settings.law).toBe('finiteJ2')
+  expect(data.volume.settings.steps).toBe(8)
+  expect(data.volume.settings.gLoad).toBe(3)
+  expect(data.volumeResult.stats.atLoadMm).toBeCloseTo(658.305585, 4)
+  expect(data.volumeResult.stats.maxDispMm).toBeCloseTo(309.001759, 4)
+  await expect(page.locator('.vl-view canvas')).toHaveAttribute('data-drawn', 'plastic')
+  await expect(page.locator('[data-plastic-curve]')).toBeVisible()
 })

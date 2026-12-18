@@ -33,12 +33,13 @@ static void radial_return(const double H[3][3], const double *old, double *trial
   alg->shear = mu * (1 - fraction);
   alg->bulk_lambda = bulk - 2 * alg->shear / 3;
   alg->rank = f > 0 ? 3 * mu * (3 * mu / (3 * mu + hardening) - fraction) : 0;
-  *energy =
-      .5 * bulk * sqr(trace) + sqr(1 - fraction) * norm2 / (4 * mu) + .5 * hardening * sqr(trial[6]);
+  *energy = .5 * bulk * sqr(trace) + sqr(1 - fraction) * norm2 / (4 * mu) +
+            .5 * hardening * sqr(trial[6]);
 }
 
 // Homogeneous strain path for checking a material point without the mesh.
-EXPORT(plastic_point) int plastic_point(double *data, double nu, double strength, double slope) {
+EXPORT(plastic_point)
+int plastic_point(double *data, double nu, double strength, double slope) {
   if (!data || !(nu >= 0 && nu <= 0.48 && strength > 0 && slope >= 0))
     return BAD_INPUT;
   mu = 0.5 / (1 + nu);
@@ -51,8 +52,9 @@ EXPORT(plastic_point) int plastic_point(double *data, double nu, double strength
   return OK;
 }
 
-EXPORT(plastic_init) int plastic_init(double yield_pa, double hardening_pa, int unload_after) {
-  if (nonlinear || phase != 1 || attempt || !(yield_pa > 0 && hardening_pa >= 0 && modulus > 0))
+EXPORT(plastic_init)
+int plastic_init(double yield_pa, double hardening_pa, int unload_after) {
+  if (phase != 1 || attempt || j2 || !(yield_pa > 0 && hardening_pa >= 0 && modulus > 0))
     return BAD_INPUT;
   j2 = 1;
   unload = unload_after;

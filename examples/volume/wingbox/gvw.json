@@ -1,0 +1,491 @@
+{
+  "source": "https://commonresearchmodel.larc.nasa.gov/wp-content/uploads/sites/7/2014/01/CRM_V15wingbox_1_noHM.zip",
+  "memberSHA256": "e5e99191830b2cf41e57aed886da1a51f69393c0cefaac1866d568a4cd7d8a13",
+  "settings": {
+    "shell_a": 1.0,
+    "shell_b": 1.0,
+    "beam": 1.0,
+    "shear": 1000000.0,
+    "steps": 4,
+    "factor": 1.0
+  },
+  "loading": {
+    "source": "GVW",
+    "subcase": 2,
+    "SPC": 2,
+    "LOAD": 3
+  },
+  "software": {
+    "pyfe3d": "0.12.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1"
+  },
+  "nodes": 13858,
+  "dofs": 83148,
+  "fixed": 476,
+  "counts": [
+    21349,
+    6,
+    14134
+  ],
+  "offsetBars": 4439,
+  "maxWarpRatio": 0.012317063876827834,
+  "warnings": {},
+  "results": {
+    "linear": {
+      "relativeResidual": 8.57209572441857e-09,
+      "maxDispM": 4.048323822100435,
+      "maxNode": 9103,
+      "maxVerticalM": 4.018316026067724,
+      "maxRotationRad": 0.29950180974183993,
+      "loadN": [
+        0.0,
+        0.0,
+        1111066.0303635676
+      ],
+      "loadMomentNm": [
+        1736777.757867939,
+        -931256.0268818199,
+        0.0
+      ],
+      "originM": [
+        37.56981166302492,
+        15.64462097828671,
+        5.065044931730689
+      ],
+      "reactionN": [
+        1.699445806480071e-05,
+        7.478261977666989e-06,
+        -1111066.0303103558
+      ],
+      "balanceN": [
+        1.699445806480071e-05,
+        7.478261977666989e-06,
+        5.2475932989182184e-05
+      ],
+      "balanceNm": [
+        0.00048329931087209843,
+        -0.0002511006241547875,
+        -0.00013058108743280172
+      ],
+      "relativeForce": 5.009946010463954e-11,
+      "relativeMoment": 1.7237492780432132e-11,
+      "linearResidual": 8.57209572441857e-09,
+      "strainEnergyJ": 655424.3800394506,
+      "energyByComponentJ": {
+        "skin": 181807.67063488386,
+        "spars": 49532.39892293484,
+        "ribs": 5920.2000382374345,
+        "webs": 344914.88531731727,
+        "other": 2198.49190093079,
+        "stringers": 69070.00908322367,
+        "ribCaps": 1187.0150270108054,
+        "stiffeners": 793.709114911977
+      },
+      "shellMembranePeakMPa": 271.6152452727536,
+      "beamAxialMinMPa": -205.038512564042,
+      "beamAxialMaxMPa": 212.05038355693065
+    },
+    "nonlinear": {
+      "relativeResidual": 1.7924170308969264e-08,
+      "maxDispM": 3.895159994593944,
+      "maxNode": 9103,
+      "maxVerticalM": 3.8084545617383245,
+      "maxRotationRad": 0.29628573266416774,
+      "loadN": [
+        0.0,
+        0.0,
+        1111066.0303635676
+      ],
+      "loadMomentNm": [
+        1533280.4948739738,
+        -864475.9211266442,
+        0.0
+      ],
+      "originM": [
+        37.56981166302492,
+        15.64462097828671,
+        5.065044931730689
+      ],
+      "reactionN": [
+        -1.714056452328805e-08,
+        9.207469702232629e-07,
+        -1111066.0303635923
+      ],
+      "balanceN": [
+        -1.714056452328805e-08,
+        9.207469702232629e-07,
+        -7.619578354933765e-07
+      ],
+      "balanceNm": [
+        -0.0009216434809786733,
+        0.00142771262505903,
+        -0.0001243115693796426
+      ],
+      "relativeForce": 1.0757784218646003e-12,
+      "relativeMoment": 5.2441076580130575e-11,
+      "increments": [
+        {
+          "factor": 0.25,
+          "iterations": 4,
+          "relativeResidual": 3.8767615067463123e-08,
+          "maxDispM": 1.0057622698776072,
+          "maxNode": 9103,
+          "maxVerticalM": 0.9953601917831582,
+          "maxRotationRad": 0.07450143928849776,
+          "loadN": [
+            0.0,
+            0.0,
+            277766.5075908919
+          ],
+          "loadMomentNm": [
+            424733.7248453724,
+            -230808.37099102596,
+            0.0
+          ],
+          "originM": [
+            37.56981166302492,
+            15.64462097828671,
+            5.065044931730689
+          ],
+          "reactionN": [
+            -1.6783744172244042e-08,
+            3.120730980299413e-07,
+            -277766.50759076886
+          ],
+          "balanceN": [
+            -1.6783744172244042e-08,
+            3.120730980299413e-07,
+            -6.158859378047055e-08
+          ],
+          "balanceNm": [
+            2.9285043979143666e-05,
+            3.1541251672706494e-05,
+            -1.6815050912555307e-05
+          ],
+          "relativeForce": 1.1467720825532923e-12,
+          "relativeMoment": 5.688662821058218e-12
+        },
+        {
+          "factor": 0.5,
+          "iterations": 4,
+          "relativeResidual": 2.5414995670733374e-08,
+          "maxDispM": 1.9942201596460016,
+          "maxNode": 9103,
+          "maxVerticalM": 1.9666195753289135,
+          "maxRotationRad": 0.14799615579458425,
+          "loadN": [
+            0.0,
+            0.0,
+            555533.0151817838
+          ],
+          "loadMomentNm": [
+            825913.7351957663,
+            -454559.6032729189,
+            0.0
+          ],
+          "originM": [
+            37.56981166302492,
+            15.64462097828671,
+            5.065044931730689
+          ],
+          "reactionN": [
+            -7.612275965129811e-08,
+            5.8897421695292e-07,
+            -555533.0151812523
+          ],
+          "balanceN": [
+            -7.612275965129811e-08,
+            5.8897421695292e-07,
+            1.6355375009879936e-07
+          ],
+          "balanceNm": [
+            2.0237491526131635e-05,
+            0.0002109832443011328,
+            -5.671763210557401e-05
+          ],
+          "relativeForce": 1.1088144981053095e-12,
+          "relativeMoment": 1.350562246948598e-11
+        },
+        {
+          "factor": 0.75,
+          "iterations": 4,
+          "relativeResidual": 2.102397789895523e-08,
+          "maxDispM": 2.9590800356384586,
+          "maxNode": 9103,
+          "maxVerticalM": 2.9062948458646756,
+          "maxRotationRad": 0.2224296992767823,
+          "loadN": [
+            0.0,
+            0.0,
+            833299.5227724946
+          ],
+          "loadMomentNm": [
+            1197215.516602714,
+            -667014.7785479712,
+            0.0
+          ],
+          "originM": [
+            37.56981166302492,
+            15.64462097828671,
+            5.065044931730689
+          ],
+          "reactionN": [
+            1.5924683793855365e-09,
+            7.283106242539361e-07,
+            -833299.5227720644
+          ],
+          "balanceN": [
+            1.5924683793855365e-09,
+            7.283106242539361e-07,
+            3.528267598085222e-07
+          ],
+          "balanceNm": [
+            -0.00022245080378979765,
+            0.0006617809552835752,
+            -9.857815166469663e-05
+          ],
+          "relativeForce": 9.711691050068821e-13,
+          "relativeMoment": 2.893443278051417e-11
+        },
+        {
+          "factor": 1.0,
+          "iterations": 4,
+          "relativeResidual": 1.7924170308969264e-08,
+          "maxDispM": 3.895159994593944,
+          "maxNode": 9103,
+          "maxVerticalM": 3.8084545617383245,
+          "maxRotationRad": 0.29628573266416774,
+          "loadN": [
+            0.0,
+            0.0,
+            1111066.0303635676
+          ],
+          "loadMomentNm": [
+            1533280.4948739738,
+            -864475.9211266442,
+            0.0
+          ],
+          "originM": [
+            37.56981166302492,
+            15.64462097828671,
+            5.065044931730689
+          ],
+          "reactionN": [
+            -1.714056452328805e-08,
+            9.207469702232629e-07,
+            -1111066.0303635923
+          ],
+          "balanceN": [
+            -1.714056452328805e-08,
+            9.207469702232629e-07,
+            -7.619578354933765e-07
+          ],
+          "balanceNm": [
+            -0.0009216434809786733,
+            0.00142771262505903,
+            -0.0001243115693796426
+          ],
+          "relativeForce": 1.0757784218646003e-12,
+          "relativeMoment": 5.2441076580130575e-11
+        }
+      ],
+      "history": [
+        {
+          "factor": 0.25,
+          "iteration": 0,
+          "relative": 1.0000000000010894,
+          "maxDispM": 0.0,
+          "maxRotationRad": 0.0,
+          "linearResidual": 8.530675686937911e-09,
+          "correctionMax": 1.0045790064407496
+        },
+        {
+          "factor": 0.25,
+          "iteration": 1,
+          "relative": 4676.573025770141,
+          "maxDispM": 1.012080955448275,
+          "maxRotationRad": 0.07487545242765636,
+          "linearResidual": 2.0473875926651476e-14,
+          "correctionMax": 0.02143062315516308
+        },
+        {
+          "factor": 0.25,
+          "iteration": 2,
+          "relative": 0.23296292769259488,
+          "maxDispM": 1.0101921743277757,
+          "maxRotationRad": 0.07592061407402842,
+          "linearResidual": 1.3920621981559114e-10,
+          "correctionMax": 0.0043639295149644165
+        },
+        {
+          "factor": 0.25,
+          "iteration": 3,
+          "relative": 0.11232302486525346,
+          "maxDispM": 1.005762332915959,
+          "maxRotationRad": 0.07450139956910783,
+          "linearResidual": 1.7685739734311355e-14,
+          "correctionMax": 5.785664536318684e-06
+        },
+        {
+          "factor": 0.25,
+          "iteration": 4,
+          "relative": 3.8767615067463123e-08,
+          "maxDispM": 1.0057622698776072,
+          "maxRotationRad": 0.07450143928849776
+        },
+        {
+          "factor": 0.5,
+          "iteration": 0,
+          "relative": 0.5000000000246975,
+          "maxDispM": 1.0057622698776072,
+          "maxRotationRad": 0.07450143928849776,
+          "linearResidual": 8.702628483853875e-09,
+          "correctionMax": 0.9846752626992293
+        },
+        {
+          "factor": 0.5,
+          "iteration": 1,
+          "relative": 2278.244238656232,
+          "maxDispM": 2.0041656125367613,
+          "maxRotationRad": 0.14852318037661086,
+          "linearResidual": 2.009399446992889e-14,
+          "correctionMax": 0.020487363543017886
+        },
+        {
+          "factor": 0.5,
+          "iteration": 2,
+          "relative": 0.1299035077596331,
+          "maxDispM": 2.0013863764831017,
+          "maxRotationRad": 0.14950482742519244,
+          "linearResidual": 2.0190083077024016e-10,
+          "correctionMax": 0.006991779686080982
+        },
+        {
+          "factor": 0.5,
+          "iteration": 3,
+          "relative": 0.14368339805352787,
+          "maxDispM": 1.9942205011182668,
+          "maxRotationRad": 0.14799799075578354,
+          "linearResidual": 1.8104482307313316e-14,
+          "correctionMax": 6.664455328358459e-06
+        },
+        {
+          "factor": 0.5,
+          "iteration": 4,
+          "relative": 2.5414995670733374e-08,
+          "maxDispM": 1.9942201596460016,
+          "maxRotationRad": 0.14799615579458425
+        },
+        {
+          "factor": 0.75,
+          "iteration": 0,
+          "relative": 0.33333333334542825,
+          "maxDispM": 1.9942201596460016,
+          "maxRotationRad": 0.14799615579458425,
+          "linearResidual": 8.605350628749522e-09,
+          "correctionMax": 0.9565915652178472
+        },
+        {
+          "factor": 0.75,
+          "iteration": 1,
+          "relative": 1461.359936658563,
+          "maxDispM": 2.972248518653562,
+          "maxRotationRad": 0.22250370636350433,
+          "linearResidual": 2.0205486600419638e-14,
+          "correctionMax": 0.019230097459853338
+        },
+        {
+          "factor": 0.75,
+          "iteration": 2,
+          "relative": 0.09563730489546443,
+          "maxDispM": 2.968575315860459,
+          "maxRotationRad": 0.22226208918634005,
+          "linearResidual": 2.3956963720977827e-10,
+          "correctionMax": 0.009159009746788915
+        },
+        {
+          "factor": 0.75,
+          "iteration": 3,
+          "relative": 0.16812542971181502,
+          "maxDispM": 2.9590808925185623,
+          "maxRotationRad": 0.22243161190681418,
+          "linearResidual": 1.8608933101867008e-14,
+          "correctionMax": 7.208562456919752e-06
+        },
+        {
+          "factor": 0.75,
+          "iteration": 4,
+          "relative": 2.102397789895523e-08,
+          "maxDispM": 2.9590800356384586,
+          "maxRotationRad": 0.2224296992767823
+        },
+        {
+          "factor": 1.0,
+          "iteration": 0,
+          "relative": 0.25000000000595746,
+          "maxDispM": 2.9590800356384586,
+          "maxRotationRad": 0.2224296992767823,
+          "linearResidual": 8.529799519984253e-09,
+          "correctionMax": 0.9217687586918132
+        },
+        {
+          "factor": 1.0,
+          "iteration": 1,
+          "relative": 1042.5614556261605,
+          "maxDispM": 3.9109551157945712,
+          "maxRotationRad": 0.29669832542813673,
+          "linearResidual": 2.0497999662526622e-14,
+          "correctionMax": 0.01774205500134218
+        },
+        {
+          "factor": 1.0,
+          "iteration": 2,
+          "relative": 0.07787738536157028,
+          "maxDispM": 3.906493849604084,
+          "maxRotationRad": 0.29649764307802634,
+          "linearResidual": 2.628554950796616e-10,
+          "correctionMax": 0.010788809640267691
+        },
+        {
+          "factor": 1.0,
+          "iteration": 3,
+          "relative": 0.18066369372098556,
+          "maxDispM": 3.8951615613200152,
+          "maxRotationRad": 0.2962874285867406,
+          "linearResidual": 1.91073509497212e-14,
+          "correctionMax": 5.997263303938179e-06
+        },
+        {
+          "factor": 1.0,
+          "iteration": 4,
+          "relative": 1.7924170308969264e-08,
+          "maxDispM": 3.895159994593944,
+          "maxRotationRad": 0.29628573266416774
+        }
+      ],
+      "rejected": [],
+      "tolerance": 1e-06,
+      "strainEnergyJ": 619510.7118456064,
+      "energyByComponentJ": {
+        "skin": 171747.5589448033,
+        "spars": 46713.365723058756,
+        "ribs": 5676.65190118587,
+        "webs": 326222.3466929668,
+        "other": 2151.4596824966297,
+        "stringers": 65108.50315764317,
+        "ribCaps": 1130.4105944007742,
+        "stiffeners": 760.4151490511089
+      },
+      "shellMembranePeakMPa": 257.16082200195336,
+      "beamAxialMinMPa": -200.50953770670955,
+      "beamAxialMaxMPa": 207.12213060959573
+    }
+  },
+  "files": {
+    "linear.vtk": "77172a14b038b6787acf52ad69f2553d7392fe86e1d9109546b1b3a713792139",
+    "linear-nodes.csv": "aa258c298461cd9008fa9ee8ec6ee172ac7cae19e0ff49f44b5fb34639d97273",
+    "nonlinear.vtk": "65d8ed86abe8ed99cca1b291ec9bb3e400d45d3eb4bd6dd6ae89c6cafdf93b57",
+    "nonlinear-nodes.csv": "77b6abefe8179545a7b76552c0cf458ec4f92d162dbe787382ac43be97cebb45"
+  }
+}

@@ -20,7 +20,18 @@ from .volume_web import add, model_reviews
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "iaea" if (ROOT / "iaea").is_dir() else "aircraftplot"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
+
+# These four tables were integrated by the 1.3.0 HEX8/D3Q19 implementation.
+# Record the actual integration engine separately from the bundled engine,
+# which also supports additional TET4 boundary conditions.
+REFERENCE_TABLES = {
+    "all": "298597632b46572104f0158bf2a5ff459b0b7d621e7d8014020733090a768069",
+    "table6": "6ad0fc0c2309c9429ec4be5906536b6deeeff80b8b12b28b521bad4035af4594",
+    "all_5L": "6124f61c363c568ee0af1575b594783e767e1d31bafce4dc4104197c07639a5f",
+    "table6_5L": "fc94fd609786f53eef54f0bae62591732be13e071bac3069df20b1392c20f23a",
+}
+
 lib = importlib.import_module(PACKAGE + ".creative")
 bulk = importlib.import_module(lib.__name__ + ".volume.screen")
 engine = importlib.import_module(lib.__name__ + ".volume.engine")
@@ -205,6 +216,11 @@ def package(directory, extended, output, site=False):
         gridResolution=24,
         kernelSHA256=sha256((engine.BASE / "kernel.wasm").read_bytes()).hexdigest(),
     )
+    if all(states[k]["sha256"] == digest for k, digest in REFERENCE_TABLES.items()):
+        states["screeningKernelSHA256"] = (
+            "bfd76dd06afa67e0e851f7c922238c9371d40b8150a945df2d1420684d726c98"
+        )
+        states["screeningVersion"] = "1.3.0"
     raw["states.json"] = (json.dumps(states, sort_keys=True, indent=2) + "\n").encode()
     output.mkdir(exist_ok=True, parents=True)
     path = output / f"aircraft-3d-{VERSION}.zip"
@@ -220,6 +236,8 @@ def package(directory, extended, output, site=False):
             (lib.DATA.parent, ["*.py"]),
             (lib.DATA.parent / "engineering", ["*.py"]),
             (engine.BASE, ["*.py", "*.h", "*.c", "*.def", "*.wasm"]),
+            (engine.BASE / "rans", ["*.py"]),
+            (engine.BASE / "wingbox", ["*.py"]),
             (ROOT / "scripts/sources", ["*.py", "*.md", "*.xlsx", "*.zip"]),
             (
                 ROOT / "scripts",
@@ -229,12 +247,25 @@ def package(directory, extended, output, site=False):
                     "pack_flow.py",
                     "package_volume.py",
                     "benchmark_crm.py",
+                    "benchmark_euler.py",
+                    "benchmark_material.py",
+                    "compare_euler.py",
+                    "package_euler.py",
+                    "benchmark_fin.py",
+                    "benchmark_rans.py",
+                    "benchmark_skin.py",
+                    "benchmark_elastic.py",
+                    "benchmark_tunnel.py",
+                    "benchmark_wingbox.py",
+                    "pack_wingbox.py",
+                    "check_lateral.py",
+                    "package_research.py",
                     "package_su2.py",
                     "verify_volume.py",
                     "example_surface.py",
                 ],
             ),
-            (ROOT / "tests", ["test_volume.py"]),
+            (ROOT / "tests", ["test_volume.py", "test_wingbox.py", "test_euler.py"]),
             (
                 ROOT / "examples/volume/su2",
                 ["*.json", "*.stl", "*.tet", "*.cfg", "*.csv", "*.md", "*.vtk.gz"],
@@ -242,6 +273,33 @@ def package(directory, extended, output, site=False):
             (
                 ROOT / "examples/volume/crm",
                 ["*.json", "*.stl", "*.tet", "*.cfg", "*.csv", "*.md", "*.vtk.gz"],
+            ),
+            *(
+                (
+                    ROOT / "examples/volume" / folder,
+                    [
+                        "*.json",
+                        "*.stl",
+                        "*.tet",
+                        "*.cfg",
+                        "*.csv",
+                        "*.md",
+                        "*.vtk.gz",
+                        "*.csv.gz",
+                        "*.eg3",
+                    ],
+                )
+                for folder in (
+                    "vertical",
+                    "lateral",
+                    "rans",
+                    "elastic",
+                    "wingbox",
+                    "tunnel",
+                    "euler",
+                    "custom",
+                    "material",
+                )
             ),
             (
                 ROOT / "examples/volume",
@@ -256,11 +314,14 @@ def package(directory, extended, output, site=False):
             z,
             "README.md",
             (
-                "# Creative Mode · Full airframe 3D · 1.3.0\n\n"
+                f"# Creative Mode · Full airframe 3D · {VERSION}\n\n"
                 "機体カタログの全設計案を aircraft-3d.csv、箱翼の600案を box-600-3d.csv に収録。"
                 "末尾が -5L.csv の表は流れの計算時間を2倍にしています。条件と列の定義は VOLUME.md を参照してください。登録件数には派生型、重複、仮定を補った案が含まれ、"
                 "同一の格子形状になる例があります。grid-signatures.csv は最長辺24分割での格子の比較用です。"
                 "実機の製造、認証、運航、安全判断には使えません。\n\n"
+                "The optional screeningVersion and screeningKernelSHA256 in states.json identify "
+                "the earlier calculation of unchanged HEX8 and D3Q19 tables. The kernelSHA256 "
+                "entry identifies the code included here. TET4 and beam studies are in examples/volume.\n\n"
                 "The catalog and the 600 Table 6 variants use separate zero-based indices. "
                 "The -5L.csv tables double the flow duration from 2.5 to 5 convective times. Check flowState, coupledState and verticalState. Snapshots remain time dependent. "
                 "Pressure transfer and distributed 2 g load are two independent equilibria. "

@@ -168,6 +168,11 @@ def history_row(path):
     return result
 
 
+def dynamic_pressure(p_inf, mach):
+    """Use the same rounding in both import and bitwise replay of Cp."""
+    return 0.7 * p_inf * mach**2
+
+
 def collect(directory, *, mass_kg=0):
     """Generate a checked load case. Never execute commands from an imported file."""
     import numpy as np
@@ -178,7 +183,7 @@ def collect(directory, *, mass_kg=0):
     p_inf = float(cfg["FREESTREAM_PRESSURE"])
     area = float(cfg["REF_AREA"])
     length = float(cfg["REF_LENGTH"])
-    q = 0.7 * p_inf * mach**2
+    q = dynamic_pressure(p_inf, mach)
     if not 0.01 <= q <= 1e5 or not 0 < area <= 1e7 or length <= 0:
         raise ValueError("Check flow scale, reference length, and area")
     pole = np.array([float(cfg["REF_ORIGIN_MOMENT_" + axis]) for axis in "XYZ"])
@@ -375,6 +380,8 @@ def prepare(
     body,
     *,
     mach=0.35,
+    static_pa=101325.0,
+    temperature_k=288.15,
     angle=6,
     sideslip=3,
     size=0.009,
@@ -391,6 +398,9 @@ def prepare(
     directory = Path(directory)
     if not (
         0.05 <= mach <= 1
+        and 1 <= static_pa <= 130000
+        and 100 <= temperature_k <= 400
+        and 0.01 <= dynamic_pressure(static_pa, mach) <= 1e5
         and -20 <= angle <= 20
         and -15 <= sideslip <= 15
         and 0.002 <= size <= 0.1
@@ -451,8 +461,8 @@ MATH_PROBLEM= DIRECT
 MACH_NUMBER= {mach}
 AOA= {angle}
 SIDESLIP_ANGLE= {sideslip}
-FREESTREAM_PRESSURE= 101325.0
-FREESTREAM_TEMPERATURE= 288.15
+FREESTREAM_PRESSURE= {static_pa}
+FREESTREAM_TEMPERATURE= {temperature_k}
 REF_ORIGIN_MOMENT_X= {pole[0]}
 REF_ORIGIN_MOMENT_Y= {pole[1]}
 REF_ORIGIN_MOMENT_Z= {pole[2]}
@@ -562,12 +572,24 @@ def _interior(gmsh, tri, size, path, digest, optimize=False):
     }
 
 
-def fit(directory, *, size=0.009, optimize=False):
-    """Build a fitted solid on the exported skin and select it in loads.json."""
+def fit_surface(directory, model, *, size=0.009, optimize=False):
+    """Build a matching TET4 solid independently of any flow result."""
     import numpy as np
 
-    if not 0.002 <= size <= 0.25:
-        raise ValueError("Use a relative size in [.002, .25]")
+    if not 0.002 <= size <= 0.25 or model.unit != "m":
+        raise ValueError("Use a surface in metres and a relative size in [.002, .25]")
+    directory = Path(directory)
+    triangles = np.asarray(model.triangles).reshape(-1, 10)[:, :9].reshape(-1, 3, 3)
+    bound = float(np.ptp(triangles.reshape(-1, 3), axis=0).max()) * size
+    result = generate(_interior, triangles, bound, directory / "loads.tet", model.digest, optimize)
+    if optimize:
+        result["netgen"] = True
+    dump(directory / "solid.json", result)
+    return result
+
+
+def fit(directory, *, size=0.009, optimize=False):
+    """Build a fitted solid on the exported skin and select it in loads.json."""
     directory = Path(directory)
     record = json.loads((directory / "loads.json").read_text(encoding="utf-8"))
     g = record["geometry"]
@@ -577,12 +599,7 @@ def fit(directory, *, size=0.009, optimize=False):
         expected=g["sha256"],
         pressure=record["pressure"],
     )
-    triangles = np.asarray(model.triangles).reshape(-1, 10)[:, :9].reshape(-1, 3, 3)
-    bound = float(np.ptp(triangles.reshape(-1, 3), axis=0).max()) * size
-    result = generate(_interior, triangles, bound, directory / "loads.tet", model.digest, optimize)
-    if optimize:
-        result["netgen"] = True
-    dump(directory / "solid.json", result)
+    result = fit_surface(directory, model, size=size, optimize=optimize)
     record["tetraSha256"] = result["tetraSha256"]
     record["volume"]["settings"].update(pressureGrid="tet4", steps=1)
     dump(directory / "loads.json", record)
@@ -692,6 +709,8 @@ def main(argv=None):
     gen.add_argument("--origin", type=float, nargs=3, help="Moment reference in metres, x y z")
     for name, default in [
         ("mach", 0.35),
+        ("static-pa", 101325.0),
+        ("temperature-k", 288.15),
         ("angle", 6),
         ("sideslip", 3),
         ("size", 0.009),
@@ -729,6 +748,8 @@ def main(argv=None):
                 args.path,
                 body,
                 mach=args.mach,
+                static_pa=args.static_pa,
+                temperature_k=args.temperature_k,
                 angle=args.angle,
                 sideslip=args.sideslip,
                 size=args.size,

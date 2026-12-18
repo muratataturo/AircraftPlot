@@ -14,8 +14,66 @@ static inline double dot3(const double *a, const double *b) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-// Recursively cut the graph along its longest dimension. Order the nodes on
-// one side of the cut which touch the other side after both disjoint halves.
+// A center cut through a swept wing can create a large, expensive separator.
+// Count crossing vertices on both banks of several planes, then select a
+// small separator with balanced subgraphs. Side zero means outside this call.
+static int choose_cut(int *ids, int count, const double *low,
+                      const double *high, int *axis, double *mid) {
+  if (count < 48)
+    return 1;
+  const int cuts = 9;
+  int bank = 1;
+  double best = 1e30;
+  for (int i = 0; i < count; i++)
+    side[ids[i]] = 1;
+  for (int a = 0; a < 3; a++) {
+    if (!(high[a] > low[a]))
+      continue;
+    int left[9] = {0}, edge[2][9] = {{0}};
+    double planes[9];
+    for (int k = 0; k < cuts; k++)
+      planes[k] = low[a] + (high[a] - low[a]) * (.5 + (k - 4) * .075);
+    for (int i = 0; i < count; i++) {
+      int j = ids[i];
+      double x = reference_points[3 * j + a], lo = x, hi = x;
+      for (int m = 0; m < degree[j]; m++) {
+        int n = adj[j * MAX_NEIGHBORS + m];
+        if (side[n]) {
+          double v = reference_points[3 * n + a];
+          lo = dmin(lo, v);
+          hi = dmax(hi, v);
+        }
+      }
+      for (int k = 0; k < cuts; k++) {
+        if (x < planes[k]) {
+          ++left[k];
+          edge[0][k] += hi >= planes[k];
+        } else {
+          edge[1][k] += lo < planes[k];
+        }
+      }
+    }
+    for (int k = 0; k < cuts; k++)
+      for (int b = 0; b < 2; b++) {
+        int boundary_size = edge[b][k];
+        int small = imin(left[k] - (b ? 0 : boundary_size),
+                         count - left[k] - (b ? boundary_size : 0));
+        if (small * 8 < count)
+          continue;
+        double score =
+            (1. + boundary_size) * (1. + 2. * sqr(1. - 2. * small / count));
+        if (score < best) {
+          best = score;
+          bank = b + 1;
+          *axis = a;
+          *mid = planes[k];
+        }
+      }
+  }
+  return bank;
+}
+
+// Order the separator after both disjoint halves.
 static void graph_order(int *ids, int count, int depth) {
   if (count <= 14 || depth >= 36)
     return;
@@ -31,6 +89,7 @@ static void graph_order(int *ids, int count, int depth) {
     if (high[k] - low[k] > high[a] - low[a])
       a = k;
   double mid = .5 * (low[a] + high[a]);
+  int bank = choose_cut(ids, count, low, high, &a, &mid);
   for (int i = 0; i < count; i++) {
     int j = ids[i];
     side[j] = reference_points[3 * j + a] < mid ? 1 : 2;
@@ -38,9 +97,9 @@ static void graph_order(int *ids, int count, int depth) {
   int sizes[3] = {0};
   for (int i = 0; i < count; i++) {
     int j = ids[i];
-    if (side[j] == 1)
+    if (side[j] == bank)
       for (int k = 0; k < degree[j]; k++) {
-        if (side[adj[j * MAX_NEIGHBORS + k]] == 2) {
+        if (side[adj[j * MAX_NEIGHBORS + k]] == 3 - bank) {
           side[j] = 3;
           break;
         }
@@ -76,7 +135,8 @@ static int tet_gradients(void) {
     double edge[3][3], *g = tet_derivatives + 12 * e;
     for (int j = 0; j < 3; j++)
       for (int k = 0; k < 3; k++)
-        edge[j][k] = (points[3 * ids[j + 1] + k] - points[3 * ids[0] + k]) / spacing;
+        edge[j][k] =
+            (points[3 * ids[j + 1] + k] - points[3 * ids[0] + k]) / spacing;
     for (int j = 0; j < 3; j++)
       cross3(g + 3 * (j + 1), edge[(j + 1) % 3], edge[(j + 2) % 3]);
     double det = dot3(edge[0], g + 3);
@@ -86,10 +146,13 @@ static int tet_gradients(void) {
     for (int i = 0; i < 4; i++)
       for (int j = i + 1; j < 4; j++)
         for (int k = 0; k < 3; k++)
-          edges += sqr((points[3 * ids[i] + k] - points[3 * ids[j] + k]) / spacing);
-    // 6 sqrt(2) V divided by the cube of RMS edge length. One for a regular tet.
+          edges +=
+              sqr((points[3 * ids[i] + k] - points[3 * ids[j] + k]) / spacing);
+    // 6 sqrt(2) V divided by the cube of RMS edge length. One for a regular
+    // tet.
     double rms = sqrt(edges / 6);
-    info.minTetQuality = dmin(info.minTetQuality, sqrt(2.) * det / (rms * rms * rms));
+    info.minTetQuality =
+        dmin(info.minTetQuality, sqrt(2.) * det / (rms * rms * rms));
     for (int j = 1; j < 4; j++)
       for (int k = 0; k < 3; k++) {
         g[3 * j + k] /= det;
@@ -103,9 +166,11 @@ static int tet_gradients(void) {
 }
 
 EXPORT(tetra_mesh)
-int tetra_mesh(const double *xyz, int count, int *cells, int elements, int *tri, int faces) {
-  if (!xyz || !cells || !tri || count < 4 || count > 55000 || elements < 1 || elements > 260000 ||
-      triangle_count != faces || !triangle_data || ne < 1 || !spacing)
+int tetra_mesh(const double *xyz, int count, int *cells, int elements, int *tri,
+               int faces) {
+  if (!xyz || !cells || !tri || count < 4 || count > 55000 || elements < 1 ||
+      elements > 260000 || triangle_count != faces || !triangle_data ||
+      ne < 1 || !spacing)
     return BAD_INPUT;
   for (int i = 0; i < 3 * count; i++) {
     int k = i % 3;
@@ -120,7 +185,8 @@ int tetra_mesh(const double *xyz, int count, int *cells, int elements, int *tri,
     if (tri[i] < 0 || tri[i] >= count)
       return BAD_INPUT;
     for (int k = 0; k < 3; k++)
-      if (fabs(xyz[3 * tri[i] + k] - triangle_data[(i / 3) * 10 + i % 3 * 3 + k]) >
+      if (fabs(xyz[3 * tri[i] + k] -
+               triangle_data[(i / 3) * 10 + i % 3 * 3 + k]) >
           1e-8 * info.extent)
         return BAD_INPUT;
   }
@@ -180,7 +246,8 @@ static int tet_mount(double band) {
   for (int i = 0; i < nn; i++)
     if (!degree[i])
       return BAD_INPUT;
-  // An STL can encode separate closed regions. Require a connected structural graph.
+  // An STL can encode separate closed regions. Require a connected structural
+  // graph.
   int reach = 1;
   side[0] = 1;
   for (int k = 0; k < reach; k++) {

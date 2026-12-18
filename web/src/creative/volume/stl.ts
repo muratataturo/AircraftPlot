@@ -5,9 +5,18 @@ export type Unit = keyof typeof scale
 export const scale = { m: 1, mm: 0.001, cm: 0.01, in: 0.0254, ft: 0.3048 }
 export type Geometry = { unit: Unit; areaM2: number; massKg: number; sha256: string }
 export type Pressure = {
-  schema: 'aero-pressure/1'
-  solver: 'SU2 Euler'
-  method?: 'roe-muscl'
+  schema: 'aero-pressure/1' | 'aero-traction/1' | 'aero-displaced/1'
+  motionM?: number[]
+  solver: 'SU2 Euler' | 'SU2 RANS' | 'Euler 3D'
+  method?: 'roe-muscl' | 'jst-sa' | 'roe-mirror' | 'roe-projected' | 'roe-limited'
+  relative?: number
+  massError?: number
+  energyError?: number
+  momentumError?: number
+  pressureGap?: number
+  vectors?: number[]
+  logNu?: number
+  reynolds?: number
   mach: number
   angle: number
   sideslip: number
@@ -25,14 +34,37 @@ export type Surface = {
   tetraSha256?: string
 }
 export const crmCases = {
-  crm: { mach: 0.35, muscl: false },
-  crm85: { mach: 0.85, muscl: false },
-  crm35m: { mach: 0.35, muscl: true },
-  crm85m: { mach: 0.85, muscl: true },
+  crm: { mach: 0.35, muscl: false, folder: 'crm', beta: 0 },
+  crm85: { mach: 0.85, muscl: false, folder: 'crm', beta: 0 },
+  crm35m: { mach: 0.35, muscl: true, folder: 'crm', beta: 0 },
+  crm85m: { mach: 0.85, muscl: true, folder: 'crm', beta: 0 },
+  ref85p: { mach: 0.85, muscl: true, folder: 'crm', beta: 3 },
+  ref85n: { mach: 0.85, muscl: true, folder: 'crm', beta: -3 },
+  fin35: { mach: 0.35, muscl: true, folder: 'vertical', beta: 0 },
+  fin85: { mach: 0.85, muscl: true, folder: 'vertical', beta: 0 },
+  fin85p: { mach: 0.85, muscl: true, folder: 'vertical', beta: 3 },
+  fin85n: { mach: 0.85, muscl: true, folder: 'vertical', beta: -3 },
+  flex85: { mach: 0.85, muscl: true, folder: 'elastic', beta: 0 },
+  rans: { mach: 0.85, muscl: false, folder: 'rans', beta: 0 },
 } as const
 export type CRM = keyof typeof crmCases
+export function transportCase(folder: string, mach: number, beta: number): CRM {
+  if (folder === 'elastic') return 'flex85'
+  if (folder === 'rans') return 'rans'
+  if (folder === 'vertical')
+    return mach === 0.35 ? 'fin35' : beta < 0 ? 'fin85n' : beta > 0 ? 'fin85p' : 'fin85'
+  return mach === 0.35 ? 'crm35m' : beta < 0 ? 'ref85n' : beta > 0 ? 'ref85p' : 'crm85m'
+}
+type Research = CRM | 'bwb35'
+export const isResearch = (key?: string | null): key is Research => key === 'bwb35' || isCRM(key)
+export function transportInput(demo: Research, ext: string) {
+  if (demo === 'bwb35') return 'custom/' + (ext === 'json' ? demo : 'loads')
+  const folder =
+    ext === 'json' && (demo === 'ref85p' || demo === 'ref85n') ? 'lateral' : crmCases[demo].folder
+  return folder + '/' + (ext === 'json' ? demo : 'loads')
+}
 export const isCRM = (key?: string | null): key is CRM => !!key && Object.hasOwn(crmCases, key)
-export type Demo = 'stl' | 'su2' | CRM
+export type Demo = 'stl' | 'su2' | Research
 export type LocalStudy = Surface & { name: string; settings: Inputs; demo?: Demo }
 export type SurfaceFields = Pick<Geometry, 'unit' | 'massKg' | 'areaM2'>
 export type SurfaceControls = {
@@ -58,8 +90,61 @@ export function rescale(local: LocalStudy, changes: Partial<SurfaceFields>): Loc
   }
   return { ...local, geometry, triangles }
 }
+const shared = [
+  'pressureGrid',
+  'pressurePa',
+  'resolution',
+  'wallLoad',
+  'law',
+  'cycle',
+  'steps',
+  'tolerance',
+  'youngGpa',
+  'poisson',
+  'clampPct',
+  'mountPct',
+  'yieldMpa',
+  'hardeningGpa',
+  'skinThicknessMm',
+  'skinYoungGpa',
+  'skinPoisson',
+  'skinDensity',
+] as const
+
+// A share link can only identify a published research case and FEM controls.
+// Imported geometry, fields, catalog edits and arbitrary file paths stay local.
+export function researchLink(
+  demo: Research,
+  settings: Inputs,
+  pressure: Pressure,
+  lang: string,
+  target?: string,
+  plot?: string,
+) {
+  const url = target
+    ? new URL('https://muratataturo.github.io/' + target + '/')
+    : new URL(location.pathname, location.origin)
+  url.search = new URLSearchParams({ creative: 'bwb', lang, show: 'volume', case: demo }).toString()
+  if (plot && plot !== 'mesh') url.searchParams.set('plot', plot === 'speed' ? 'mach' : plot)
+  const initial = {
+    ...meta.defaults,
+    steps: demo === 'bwb35' ? 3 : 1,
+    youngGpa: demo === 'bwb35' ? 0.7 : meta.defaults.youngGpa,
+    pressureGrid: 'tet4',
+    pressurePa: pressure.dynamicPa,
+  }
+  const edited = shared.filter((k) => settings[k] !== initial[k])
+  if (edited.length)
+    url.searchParams.set(
+      'fem',
+      JSON.stringify(Object.fromEntries(edited.map((k) => [k, settings[k]]))),
+    )
+  return url.href
+}
+
 export type Request = {
   stl: Blob
+  fem?: string
   recipe?: Blob
   recipeSHA256?: string
   tetra?: Blob
@@ -73,13 +158,98 @@ export const surfaceSchema = 'aero-surface/1'
 const hex = (bytes: ArrayBuffer) =>
   [...new Uint8Array(bytes)].map((k) => k.toString(16).padStart(2, '0')).join('')
 const digest = async (bytes: ArrayBuffer) => hex(await crypto.subtle.digest('SHA-256', bytes))
-function checkedPressure(p: Pressure, n: number) {
+function ownerOffsets(triangles: Float64Array, rows: ArrayLike<number>, width: 3 | 9) {
+  const n = (triangles.length / 10) * 3
+  const owners = new Uint32Array(n)
+  const ids = new Map<string, number>()
+  for (let j = 0; j < n; j++) {
+    const k = j * 3 + Math.floor(j / 3)
+    const key = triangles[k] + ',' + triangles[k + 1] + ',' + triangles[k + 2]
+    let row = ids.get(key)
+    if (row === undefined) {
+      row = ids.size * width
+      if (width === 9 && rows[row] !== j) throw 25
+      ids.set(key, row)
+    }
+    owners[j] = row
+  }
+  if (width * ids.size !== rows.length) throw 25
+  return owners
+}
+
+export function tractionOwners(triangles: Float64Array, rows: ArrayLike<number>) {
+  return ownerOffsets(triangles, rows, 9)
+}
+
+export function wallMotion(triangles: Float64Array, motion: number[]) {
+  const owners = ownerOffsets(triangles, motion, 3)
+  const values = new Float64Array(3 * owners.length)
+  for (let i = 0; i < owners.length; i++) {
+    for (let j = 0; j < 3; j++) values[3 * i + j] = motion[owners[i] + j]
+  }
+  return values
+}
+
+function checkedPressure(p: Pressure, triangles: Float64Array) {
+  const n = (triangles.length / 10) * 3
   const valid = (x: number, lo: number, hi: number) => Number.isFinite(x) && x >= lo && x <= hi
-  if (
+  if (p?.schema === 'aero-traction/1') {
+    if (
+      p.solver !== 'SU2 RANS' ||
+      p.method !== 'jst-sa' ||
+      Object.keys(p).length !== 14 ||
+      p.sideslip !== 0 ||
+      !valid(p.reynolds!, 1e6, 3e7) ||
+      !valid(p.logNu!, -50, 6) ||
+      !Array.isArray(p.vectors) ||
+      p.vectors.length > n * 9 ||
+      !p.vectors.every((x, i) => valid(x, i % 9 >= 7 ? 0 : -1e6, 1e6))
+    )
+      throw 25
+    tractionOwners(triangles, p.vectors)
+  } else if (p?.solver === 'Euler 3D') {
+    const moved = p.schema === 'aero-displaced/1'
+    if (moved) {
+      if (
+        !Array.isArray(p.motionM) ||
+        !p.motionM.length ||
+        p.motionM.length > 3 * n ||
+        p.motionM.length % 3 ||
+        !p.motionM.every((x) => valid(x, -1e4, 1e4))
+      )
+        throw 25
+      ownerOffsets(triangles, p.motionM, 3)
+    }
+    if (
+      (!moved && p.schema !== 'aero-pressure/1') ||
+      !['roe-mirror', 'roe-projected', 'roe-limited'].includes(p.method ?? '') ||
+      Object.keys(p).length !== (moved ? 17 : 16) ||
+      !valid(p.relative!, 0, 1e-6) ||
+      !valid(p.massError!, 0, 1e-5) ||
+      !valid(p.energyError!, 0, 1e-5) ||
+      !valid(p.momentumError!, 0, 1e-5) ||
+      !valid(p.pressureGap!, 0, p.method === 'roe-projected' ? 1e6 : 0)
+    )
+      throw 25
+  } else if (p?.schema === 'aero-displaced/1') {
+    if (
+      p.solver !== 'SU2 Euler' ||
+      p.method !== 'roe-muscl' ||
+      Object.keys(p).length !== 12 ||
+      !Array.isArray(p.motionM) ||
+      p.motionM.length > 3 * n ||
+      !p.motionM.every((v) => valid(v, -1e4, 1e4))
+    )
+      throw 25
+    ownerOffsets(triangles, p.motionM, 3)
+  } else if (
     p?.schema !== 'aero-pressure/1' ||
     p.solver !== 'SU2 Euler' ||
     (Object.hasOwn(p, 'method') && p.method !== 'roe-muscl') ||
-    Object.keys(p).length !== (p.method ? 11 : 10) ||
+    Object.keys(p).length !== (p.method ? 11 : 10)
+  )
+    throw 25
+  if (
     !valid(p.mach, 0.01, 2) ||
     !valid(p.angle, -20, 20) ||
     !valid(p.sideslip, -15, 15) ||
@@ -152,10 +322,23 @@ export async function readSurface(
     ![areaM2, massKg].every((x) => Number.isFinite(x) && x >= 0 && x <= 1e7)
   )
     throw 20
+  if (request.fem) {
+    try {
+      if (!pressure || !request.recipeSHA256 || request.fem.length > 1024) throw 20
+      const patch = JSON.parse(request.fem)
+      if (!Object.keys(patch).every((k) => shared.some((field) => field === k))) throw 20
+      settings = {
+        ...settings,
+        ...checkedVolume({ schema: meta.schema, settings: patch }).settings,
+      }
+    } catch {
+      throw 20
+    }
+  }
   const triangles = parse(bytes, scale[unit])
   let tetra: ArrayBuffer | undefined, tetraSha256: string | undefined
   if (pressure !== undefined) {
-    checkedPressure(pressure, (triangles.length / 10) * 3)
+    checkedPressure(pressure, triangles)
     if (unit !== 'm' || areaM2 <= 0) throw 25
     if (settings.mode === 'coupled')
       settings = { ...settings, angle: pressure.angle, sideslip: pressure.sideslip }
@@ -172,6 +355,11 @@ export async function readSurface(
     )
       throw 24
   } else if (settings.mode === 'coupled' && settings.pressureGrid === 'tet4') throw 24
+  if (
+    settings.skinThicknessMm &&
+    (!tetra || settings.mode !== 'coupled' || settings.pressureGrid !== 'tet4')
+  )
+    throw 24
   return {
     triangles,
     geometry: { unit, areaM2, massKg, sha256 },

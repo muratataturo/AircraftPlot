@@ -1123,3 +1123,84 @@
 .vl-evidence [data-wind-delta] strong {
   white-space: nowrap;
 }
+
+.vl-study-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 10px;
+}
+.vl-study-files a {
+  min-height: 30px;
+}
+.vl-stl select[data-crm-config] {
+  max-width: 100%;
+}
+.vl-window .vl-stl .vl-stl-actions button[data-fin-beta],
+.vl-window .vl-stl .vl-stl-actions button[data-reference-beta] {
+  padding-inline: 5px;
+  white-space: nowrap;
+}
+
+.vl-coupling {
+  margin-top: 12px;
+  border: var(--outline);
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 10px;
+  font-size: 12px;
+}
+.vl-coupling summary,
+.vl-coupling button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+.vl-coupling summary {
+  cursor: pointer;
+}
+.vl-coupling summary::after {
+  content: '+';
+  margin-inline-start: auto;
+}
+.vl-coupling[open] summary::after {
+  content: '−';
+}
+.vl-coupling summary::-webkit-details-marker {
+  display: none;
+}
+.vl-coupling svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.vl-coupling code {
+  display: block;
+  margin: 10px 0;
+  border-radius: 7px;
+  background: var(--vl-tint);
+  padding: 8px;
+  user-select: all;
+  overflow-wrap: anywhere;
+  font: 11px/1.6 var(--mono);
+}
+.vl-coupling > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vl-coupling button {
+  min-height: 32px;
+  font-size: 11px;
+  padding: 5px 7px;
+  border: var(--outline);
+  border-radius: 6px;
+}
+.vl-coupling a {
+  display: inline-block;
+  margin-top: 9px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+}

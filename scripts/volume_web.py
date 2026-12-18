@@ -19,9 +19,54 @@ def encode(value):
 CRM_FIELDS = {"crm": "flow", "crm85": "flow85", "crm35m": "flow35m", "crm85m": "flow85m"}
 
 
+EXTRA_FIELDS = {
+    "vertical": {"fin35": "flow35", "fin85": "flow85", "fin85p": "flow85p", "fin85n": "flow85n"},
+    "lateral": {"ref85p": "flow85p", "ref85n": "flow85n"},
+    "rans": {"rans": "flow"},
+    "elastic": {"flex85": "flow85"},
+    "custom": {"bwb35": "flow35"},
+}
+
+
+def solver_trace(folder, case, profile):
+    """Retain all iterations, including restarts, and check the final state."""
+    path = "history.csv" if case in ("su2", "rans") else case + "-history.csv"
+    final = folder / path
+    stages = sorted(folder.glob("stage-*-history.csv")) if case == "rans" else []
+    rows = []
+    for stage, name in enumerate([*stages, final], 1):
+        with name.open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.reader(stream, skipinitialspace=True)
+            header = [v.strip().strip('"') for v in next(reader)]
+            for idx, fields in enumerate(reader):
+                values = dict(zip(header, map(float, fields), strict=True))
+                if values["Inner_Iter"] != idx:
+                    raise ValueError("Interrupted SU2 history")
+                rows.append(
+                    [
+                        stage,
+                        values["rms[Rho]"],
+                        values["CL"],
+                        values["CD"],
+                        values["CMy"],
+                        *([values["rms[nu]"]] if case == "rans" else []),
+                    ]
+                )
+    if (
+        len(rows) != profile["iterations"]
+        or rows[-1][1] != profile["logRho"]
+        or (case == "rans" and rows[-1][-1] != profile["logNu"])
+    ):
+        raise ValueError(f"Unmatched SU2 pressure and convergence history {case}")
+    return rows
+
+
 def publish_fields(root, dist, output):
     refs = {}
+    traces = {}
     studies = {"su2": "su2/flow", **{k: "crm/" + v for k, v in CRM_FIELDS.items()}}
+    for folder, fields in EXTRA_FIELDS.items():
+        studies.update({key: folder + "/" + stem for key, stem in fields.items()})
     for case, stem in studies.items():
         path = root / "examples/volume" / stem
         info = json.loads(path.with_suffix(".fields.json").read_bytes())
@@ -33,17 +78,56 @@ def publish_fields(root, dist, output):
         record = json.loads(recipe)
         if (
             sha256(recipe).hexdigest() != info["recipeSHA256"]
-            or (case in ("crm35m", "crm85m")) != (record["pressure"].get("method") == "roe-muscl")
+            or (case not in ("crm", "crm85", "su2", "rans"))
+            != (record["pressure"].get("method") == "roe-muscl")
+            or (case == "rans") != (record["pressure"]["solver"] == "SU2 RANS")
+            or (case in ("flex85", "bwb35")) != (record["pressure"]["schema"] == "aero-displaced/1")
+            or (case == "rans") != (info.get("cellType") == "HEX8")
+            or record["pressure"]["sideslip"]
+            != ({"fin85p": 3, "ref85p": 3, "fin85n": -3, "ref85n": -3, "su2": 3}.get(case, 0))
             or record["pressure"]["cells"] != info["cells"]
             or record["pressure"]["mach"] != info["mach"]
             or record["geometry"]["sha256"] != info["surface"]
         ):
             raise ValueError("VTK field is attached to another study")
+        traces[case] = solver_trace(path.parent, case, record["pressure"])
         dest = output / (stem + ".vtk")
         dest.parent.mkdir(exist_ok=True, parents=True)
         dest.write_bytes(vtk)
         refs[case] = dict(info, url="./examples/volume/" + stem + ".vtk")
     (dist / "volume-fields.json").write_bytes(encode(refs))
+    (dist / "volume-cfd-traces.json").write_bytes(encode(traces))
+
+
+def material_examples(source):
+    def read(name):
+        with (source / "material" / name).open(encoding="utf-8", newline="") as f:
+            return list(csv.DictReader(f))
+
+    history = read("history.csv")
+    results = []
+    for i, run in enumerate(read("cycles.csv"), 1):
+        if run["case"] != "box" or run["steps"] != "8":
+            continue
+        fields = ("loadFactor", "maxDispMm", "maxPlasticPct", "dissipatedJ")
+        trace = [{k: float(r[k]) for k in fields} for r in history if int(r["run"]) == i]
+        if (
+            [r["loadFactor"] for r in trace] != [n / 8 for n in (*range(1, 9), *range(7, -1, -1))]
+            or trace[-1]["maxDispMm"] != float(run["maxDispMm"])
+            or trace[7]["maxDispMm"] != float(run["atLoadMm"])
+        ):
+            raise ValueError("Missing or inconsistent material cycle")
+        results.append(
+            {
+                "law": run["law"],
+                "g": int(run["gLoad"]),
+                "peakGradient": float(run["peakGradient"]),
+                "trace": trace,
+            }
+        )
+    if len(results) != 8:
+        raise ValueError("Incomplete plasticity cycle data")
+    return results
 
 
 def validation_data(root, dist):
@@ -62,6 +146,7 @@ def validation_data(root, dist):
                             "case",
                             "method",
                             "source",
+                            "level",
                             "configuration",
                             "flowWarning",
                             "solidWarning",
@@ -75,6 +160,7 @@ def validation_data(root, dist):
             ]
 
     data = {
+        "material": material_examples(source),
         "regular": read("refinement-both.csv", "id N margin lengths meanLift meanDrag maxDispMm"),
         "sphere": read("sphere.csv", "N margin CD reference difference_pct"),
         "su2": read("su2/sensitivity.csv", "case cells flowMeshWarning solidCells CL CD maxDispMm"),
@@ -82,6 +168,40 @@ def validation_data(root, dist):
             "crm/wind-tunnel.csv",
             "case source configuration nominalMach alpha measuredCL measuredCD CL CD CLerrorPct CDerrorPct",
         ),
+        "vertical": read(
+            "vertical/sideslip.csv",
+            "case configuration mach sideslip CL CD CFy CMz maxDispMm maxMisesMPa logRho cells",
+        ),
+        "reflected": read(
+            "vertical/reflected.csv",
+            "case reflected sideslip maxDispMm maxMisesMPa misesP99MPa misesP999MPa",
+        ),
+        "slopes": read(
+            "vertical/slopes.csv",
+            "configuration CFyPerRad CMzPerRad CFyAtZero CMzAtZero CFyEvenResidual CMzEvenResidual",
+        ),
+        "elastic": read(
+            "elastic/coupling.csv",
+            "iteration innerIterations logRho minFluidJ maxFluidJ interfaceMm relativeL2 motionMaxMm CL CD CMy maxDispMm maxMisesMPa misesP99MPa settled",
+        ),
+        "custom": read(
+            "custom/coupling.csv",
+            "iteration innerIterations logRho minFluidJ maxFluidJ interfaceMm relativeL2 motionMaxMm CL CD CMy maxDispMm maxMisesMPa misesP99MPa settled",
+        ),
+        "twist": read(
+            "tunnel/twist.csv",
+            "case mach alpha repeats qPsf eta measuredDeg minimumDeg maximumDeg calculatedDeg errorDeg bendingDeg torsionDeg cut4mDeg",
+        ),
+        "skin": read(
+            "vertical/skin.csv",
+            "skinThicknessMm pressurePa youngGpa skinYoungGpa skinDensity maxDispMm maxMisesMPa skinMassKg",
+        ),
+        "levels": read(
+            "rans/levels.csv",
+            "level cells wallQuads CL CD CMy logRho logNu medianYPlus maxYPlus",
+        ),
+        "viscous": read("rans/comparison.csv", "method CL CD CMy"),
+        "wall": json.loads((source / "rans/audit.json").read_bytes()),
         "crm": read(
             "crm/sensitivity.csv",
             "case method flowCells solidCells flowWarning solidWarning Mach qFEM_Pa CL CD maxDispMm maxMisesMPa",
@@ -114,6 +234,7 @@ def prepare(lib, root, dist):
     binary = module.BASE / "kernel.wasm"
     dist.mkdir(exist_ok=True, parents=True)
     shutil.copyfile(binary, dist / "volume.wasm")
+    shutil.copyfile(module.BASE / "roe.wasm", dist / "roe.wasm")
     guide = {
         "schema": cfg.SCHEMA,
         "values": module.NAMES,
@@ -208,7 +329,220 @@ def build_transport(root, output, dist, volume, guide, export):
     (dist / "volume-crm-reference.json").write_bytes(encode(refs))
 
 
+def build_additional(root, output, dist, volume, guide, export):
+    """Separate example bundles keep the original downloads and links stable."""
+    refs = {}
+    for directory, cases in EXTRA_FIELDS.items():
+        folder = output / directory
+        folder.mkdir(exist_ok=True)
+        with ZipFile(output / (directory + "-airframe.zip"), "w") as z:
+            for name in ("LICENSE", "VOLUME.md"):
+                add(z, name, (root / name).read_bytes())
+            if directory == "lateral":
+                for name in ("loads.stl", "loads.tet", "mesh.json", "solid.json", "geometry.json"):
+                    source = output / "crm" / name
+                    shutil.copyfile(source, folder / name)
+                    add(z, name, source.read_bytes())
+            for source in sorted((root / "examples/volume" / directory).iterdir()):
+                if not source.is_file() or source.name.startswith("."):
+                    continue
+                if source.name.endswith(".vtk.gz"):
+                    add(z, source.stem, (folder / source.stem).read_bytes())
+                else:
+                    shutil.copyfile(source, folder / source.name)
+                    add(z, source.name, source.read_bytes())
+            for key in cases:
+                record, study = fitted_case(volume, folder, key)
+                if directory == "rans":
+                    audit = json.loads((folder / "audit.json").read_bytes())
+                    for name, load, pressure in (
+                        ("CL", "meanLift", "meanCpLift"),
+                        ("CD", "meanDrag", "meanCpDrag"),
+                    ):
+                        p = audit["projection"]["pressure"]["full"][name]
+                        t = audit["projection"]["shear"]["full"][name]
+                        if (
+                            not audit["settled"]
+                            or abs(study.stats[load] - p - t) > 2e-10
+                            or abs(study.stats[pressure] - p) > 2e-10
+                        ):
+                            raise ValueError("RANS force transfer mismatch")
+                    body = volume.Surface.load(
+                        folder / "loads.stl",
+                        area_m2=record["geometry"]["areaM2"],
+                        expected=record["geometry"]["sha256"],
+                        pressure=record["pressure"],
+                        tetra=folder / "loads.tet",
+                        expected_tetra=record["tetraSha256"],
+                    )
+                    baseline = volume.solve(
+                        body, dict(study.inputs, wallLoad="pressure"), budget=384
+                    )
+                    refs["pressureOnly"] = baseline.stats
+                    worked_files(folder, z, "pressure-only", record.copy(), baseline, guide, export)
+                else:
+                    if directory in ("elastic", "custom"):
+                        sequence = json.loads((folder / "iterations.json").read_bytes())
+                        if (
+                            not sequence[-1]["settled"]
+                            or sequence[-1]["recipeSHA256"]
+                            != sha256((folder / (key + ".json")).read_bytes()).hexdigest()
+                            or abs(study.stats["maxDispMm"] - sequence[-1]["solid"]["maxDispMm"])
+                            > 1e-5
+                        ):
+                            raise ValueError(
+                                "Final displacement does not match the aeroelastic case"
+                            )
+                    integrals = json.loads((folder / (key + "-integrals.json")).read_bytes())
+                    for name, field in (("CL", "meanLift"), ("CD", "meanDrag")):
+                        if abs(study.stats[field] - integrals[name]) > 2e-6:
+                            raise ValueError("Euler force transfer mismatch")
+                worked_files(folder, z, key + "-run", record, study, guide, export)
+                refs[key] = study.stats
+    build_skin(root, output, volume, guide, export, refs)
+    (dist / "volume-extended-reference.json").write_bytes(encode(refs))
+
+
+def build_skin(root, output, volume, guide, export, refs):
+    """Two full FEM replays, with the same pressure loading and different skins."""
+    from scripts.benchmark_skin import run
+
+    folder = output / "vertical"
+    with (folder / "skin.csv").open(encoding="utf-8-sig", newline="") as f:
+        samples = {float(r["skinThicknessMm"]): r for r in csv.DictReader(f)}
+    with ZipFile(output / "skin-airframe.zip", "w") as z:
+        for name in ("LICENSE", "VOLUME.md"):
+            add(z, name, (root / name).read_bytes())
+        for name in (
+            "README.md",
+            "skin.csv",
+            "loads.stl",
+            "loads.tet",
+            "geometry.json",
+            "solid.json",
+            "fin85p.json",
+        ):
+            add(z, name, (folder / name).read_bytes())
+        for key, thickness in (("bare", 0), ("bonded", 2)):
+            record, study = run(thickness, folder)
+            row = samples[thickness]
+            for k in ("maxDispMm", "maxMisesMPa", "skinMassKg", "strainEnergyJ"):
+                if abs(study.stats[k] - float(row[k])) > 2e-6 * max(1, abs(study.stats[k])):
+                    raise ValueError(f"Skin study mismatch {key} {k}")
+            refs[key] = study.stats
+            worked_files(folder, z, key + "-run", record, study, guide, export)
+
+
+def euler_examples(src, dist):
+    """Bind each independently integrated SU2 reference to one Euler + FEM solve."""
+
+    def read(name):
+        with (src / name).open(encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    paired = {(r["case"], r["method"]): r for r in read("su2.csv")}
+    studies = []
+    for row in read("comparison.csv"):
+        case, method = row["case"], row["method"]
+        match = paired.pop((case, method))
+        if row["settled"] != "True" or float(match["su2LogRho"]) > -9:
+            raise ValueError("Only settled Euler studies can be compared")
+        fields = (
+            "mach",
+            "angle",
+            "sideslip",
+            "cl",
+            "cd",
+            "cmy",
+            "maxDispMm",
+            "maxMisesMPa",
+            "pressureGap",
+        )
+        extra = ("su2CL", "su2CD", "su2CMy", "cpRms", "cpMax")
+        info = {
+            "case": case,
+            "method": method,
+            "cells": int(row["cells"]),
+            "steps": int(row["iteration"]),
+        }
+        info.update({k: float(row[k]) for k in fields})
+        info.update({k: float(match[k]) for k in extra})
+        for local, ref in (("cl", "CL"), ("cd", "CD"), ("cmy", "CMy")):
+            if abs(info[local] - info["su2" + ref] - float(match["d" + ref])) > 1e-12:
+                raise ValueError("Inconsistent Euler baseline")
+        studies.append(info)
+    if paired or len(studies) != 21:
+        raise ValueError("Incomplete Euler comparisons")
+    (dist / "euler-comparisons.json").write_bytes(encode(studies))
+
+
+def publish_euler(lib, root, dist, output):
+    """Only the input grids are needed to compute a new flow in the browser."""
+    e = import_module(lib.__name__ + ".volume.euler")
+    src = root / "examples/volume"
+    euler_examples(src / "euler", dist)
+    dest = output / "euler"
+    dest.mkdir(exist_ok=True, parents=True)
+    catalog = {}
+    definitions = {
+        "body": ("su2", "loads", 0.35, 6, 3),
+        "bwb": ("custom", "bwb35", 0.35, 5, 0),
+        "crm": ("crm", "crm85", 0.85, 2.5, 0),
+        "fin": ("vertical", "fin85", 0.85, 2.5, 0),
+    }
+    with ZipFile(output / "euler-airframe.zip", "w") as z:
+        for name in ("LICENSE", "VOLUME.md"):
+            add(z, name, (root / name).read_bytes())
+        for f in sorted((src / "euler").iterdir()):
+            if f.is_file() and f.suffix in (".csv", ".md", ".eg3", ".json"):
+                data = f.read_bytes()
+                add(z, f.name, data)
+                (dest / f.name).write_bytes(data)
+        for key, (path, case, mach, angle, sideslip) in definitions.items():
+            folder = src / path
+            raw = (dest / (key + ".eg3")).read_bytes()
+            magic, n, t, b, f, area, length, *extra = e.HEADER.unpack_from(raw)
+            stl = (folder / "loads.stl").read_bytes()
+            tet = (folder / "loads.tet").read_bytes()
+            digest = sha256(stl).digest()
+            if (
+                magic != e.MAGIC
+                or len(raw) != 96 + n * 24 + t * 16 + b * 12 + f * 4
+                or extra[-1] != digest
+                or tet[8:40] != digest
+            ):
+                raise ValueError("Euler and structural surfaces differ")
+            add(z, key + "/loads.stl", stl)
+            add(z, key + "/loads.tet", tet)
+            catalog[key] = {
+                "path": path,
+                "case": case,
+                "nodes": n,
+                "cells": t,
+                "faces": b,
+                "mach": mach,
+                "angle": angle,
+                "sideslip": sideslip,
+                "area": area,
+                "length": length,
+                "sha256": sha256(raw).hexdigest(),
+                "surface": digest.hex(),
+                "solid": sha256(tet).hexdigest(),
+            }
+    meta = {
+        "grids": catalog,
+        "columns": e.COLUMNS,
+        "cap": e.MAX_STEPS,
+        "methods": e.METHODS,
+        "wall": e.EULER_METHODS,
+        "kernelSHA256": sha256((e.BASE / "roe.wasm").read_bytes()).hexdigest(),
+    }
+    (dist / "euler.json").write_bytes(encode(meta))
+
+
 def build_volume(lib, root, dist, public):
+    from .pack_wingbox import build as build_wingbox
+
     guide = prepare(lib, root, dist)
     volume = import_module(lib.__name__ + ".volume")
     export = import_module(lib.__name__ + ".volume.export")
@@ -216,6 +550,7 @@ def build_volume(lib, root, dist, public):
     output = public / "examples" / "volume"
     output.mkdir(exist_ok=True, parents=True)
     publish_fields(root, dist, output)
+    publish_euler(lib, root, dist, output)
     snapshot = root / "examples/volume/baselines.json"
     batch = json.loads(snapshot.read_text(encoding="utf-8"))
     if (
@@ -238,8 +573,14 @@ def build_volume(lib, root, dist, public):
             "examples/volume/README.md",
         ):
             add(z, Path(f).name, (root / f).read_bytes())
+        material = output / "material"
+        material.mkdir(exist_ok=True, parents=True)
+        for f in sorted((root / "examples/volume/material").iterdir()):
+            if f.is_file() and f.suffix in (".csv", ".md", ".json"):
+                shutil.copyfile(f, material / f.name)
+                add(z, "material/" + f.name, f.read_bytes())
         for key, changes in guide["examples"].items():
-            record = cli.report({"plastic": "box", "heat": "evlift"}.get(key, key))
+            record = cli.report({"plastic": "box", "finite": "box", "heat": "evlift"}.get(key, key))
             study = volume.solve(record["design"], changes)
             worked_files(output, z, key, record, study, guide, export)
             summaries[key] = study.stats
@@ -275,6 +616,23 @@ def build_volume(lib, root, dist, public):
         (dist / "volume-fitted-reference.json").write_bytes(encode(study.stats))
     (dist / "volume-reference.json").write_bytes(encode(summaries))
     build_transport(root, output, dist, volume, guide, export)
+    build_additional(root, output, dist, volume, guide, export)
+    build_wingbox(root, output, dist, add)
+    with ZipFile(output / "tunnel-airframe.zip", "w") as archive:
+        for name in ("LICENSE", "VOLUME.md"):
+            add(archive, name, (root / name).read_bytes())
+        tables = output / "tunnel"
+        tables.mkdir(exist_ok=True)
+        for name in (
+            "README.md",
+            "twist.csv",
+            "readings.csv",
+            "resultants.csv",
+            "verification.csv",
+        ):
+            source = root / "examples/volume/tunnel" / name
+            shutil.copyfile(source, tables / name)
+            add(archive, name, source.read_bytes())
 
 
 if __name__ == "__main__":

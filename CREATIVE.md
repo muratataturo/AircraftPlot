@@ -10,6 +10,12 @@
 
 [NASA CRM の遷音速と変形](examples/volume/crm/) · [機体全体のCFDと変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力を四面体に転送](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [全案の一覧](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume-data) · [操作手順・数値解法・限界](VOLUME.md)
 
+[全幅形状で流れと変形を繰り返す](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=elastic) · [NASA V15の翼箱を開く](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=wingbox) · [翼のねじれを風洞と比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=tunnel) · [横滑りでの垂直尾翼の効果](examples/volume/vertical/) · [主翼と胴体での壁面摩擦](examples/volume/rans/)
+
+[Euler 3Dでマッハ数や迎角を指定して再計算](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=euler&body=fin) · [7条件の解法比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=euler) · [大変形での降伏と除荷](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=material)
+
+各設計から低速CFDと立体FEMを起動できます。内蔵Euler 3Dは4種類の機体格子を用意し、[自作機の格子](examples/volume/euler/)も扱えます。変形した壁面で流れを更新する双方向連成もブラウザ内で実行します。外部SU2の研究例は機体形状と流れの条件を固定した別の計算です。設定を変える場合は[計算方法と再実行手順](VOLUME.md)で、どの荷重が固定されるかを確認してください。
+
 ## 工学解析
 
 どの案でも「解析」を開き、飛行区間・熱・熱応力・構造・弾塑性・電池を調べられます。対象外のモデルには理由が表示されます。[手順とモジュールの計算式](ENGINEERING.md)、[5機の条件](examples/engineering/)、[テーパー比4通りの構造比較](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=engineering&module=structure&compare=table6) を収録しています。

@@ -4,8 +4,18 @@ import meta from '../../generated/volume.json'
 import { app } from '../../creativeHost'
 import type { Draft, T } from '../types'
 import type { SurfaceControls } from './stl'
+import { Coupling } from './Coupling'
 import { SurfacePanel } from './SurfacePanel'
-import { cases, hasFlow, hasSolid, stepsFor, webLimit, type Field, type Inputs } from './inputs'
+import {
+  cases,
+  hasFlow,
+  hasSolid,
+  hasPlastic,
+  stepsFor,
+  webLimit,
+  type Field,
+  type Inputs,
+} from './inputs'
 
 const labels: Record<Field, [string, string, string, number | 'any']> = {
   resolution: ['最長辺の分割数', 'Cells on longest axis', '', 1],
@@ -21,6 +31,10 @@ const labels: Record<Field, [string, string, string, number | 'any']> = {
   clampPct: ['支持幅 / 最長辺', 'Clamp width / extent', '%', 'any'],
   youngGpa: ['ヤング率 E', 'Young’s modulus', 'GPa', 'any'],
   poisson: ['ポアソン比 ν', 'Poisson ratio', '', 0.01],
+  skinThicknessMm: ['外板厚さ', 'Skin thickness', 'mm', 'any'],
+  skinYoungGpa: ['外板のヤング率', 'Skin modulus', 'GPa', 'any'],
+  skinPoisson: ['外板のポアソン比', 'Skin Poisson ratio', '', 0.01],
+  skinDensity: ['外板密度', 'Skin density', 'kg/m³', 'any'],
   yieldMpa: ['初期降伏応力', 'Initial yield stress', 'MPa', 'any'],
   hardeningGpa: ['硬化係数 H', 'Hardening modulus H', 'GPa', 'any'],
   heatKw: ['総発熱量', 'Heat input', 'kW', 'any'],
@@ -144,15 +158,20 @@ export function Controls({
           </button>
         </div>
         <p>
-          {local
+          {s.skinThicknessMm > 0
             ? t(
-                'STL全体を単一の均質な中実体と仮定します。',
-                'The entire STL is treated as one homogeneous, filled solid.',
+                '中実の内部に厚さ' + s.skinThicknessMm + ' mmの弾性膜を密着させます。',
+                'A ' + s.skinThicknessMm + ' mm elastic membrane is bonded to the solid core.',
               )
-            : t(
-                'カタログ形状の概算です。内部は中実、構造は均質材と仮定します。',
-                'Illustrative outer shape. Structure assumes a homogeneous solid.',
-              )}
+            : local
+              ? t(
+                  'STL全体を単一の均質な中実体と仮定します。',
+                  'The entire STL is treated as one homogeneous, filled solid.',
+                )
+              : t(
+                  'カタログ形状の概算です。内部は中実、構造は均質材と仮定します。',
+                  'Illustrative outer shape. Structure assumes a homogeneous solid.',
+                )}
         </p>
         {!local && available && (
           <button
@@ -175,6 +194,17 @@ export function Controls({
             {t('弾塑性と除荷の実験例', 'Try plasticity and unloading')}
           </button>
         )}
+        {!local && draft.id === 'box' && (
+          <button
+            data-volume-finite
+            className="vl-preset"
+            type="button"
+            onClick={() => reset('finite')}
+            disabled={busy}
+          >
+            {t('大変形と降伏の実験例', 'Try large-strain yielding')}
+          </button>
+        )}
         {!local && draft.id === 'evlift' && (
           <button
             data-volume-heat
@@ -193,6 +223,9 @@ export function Controls({
           key={local?.geometry.sha256 ?? 'catalog'}
         />
         <fieldset key={version} disabled={busy}>
+          {s.mode === 'coupled' && !external && (
+            <Coupling draft={draft} local={local ?? undefined} s={s} t={t} />
+          )}
           <div className="vl-group">
             <h4>{t('計算格子', 'Grid')}</h4>
             {external && local.tetra && (
@@ -206,7 +239,9 @@ export function Controls({
                   }
                 >
                   <option value="tet4">{t('四面体', 'TET4')}</option>
-                  <option value="hex8">{t('六面体', 'HEX8')}</option>
+                  <option disabled={s.skinThicknessMm > 0} value="hex8">
+                    {t('六面体', 'HEX8')}
+                  </option>
                 </select>
               </label>
             )}
@@ -214,7 +249,7 @@ export function Controls({
               <p>
                 {t(
                   '外形の三角形と節点を共有する四面体格子です。分割の変更はPythonで格子を再生成してください。',
-                  'Fitted tetrahedra share the pressure mesh vertices. Regenerate the mesh in Python to refine it.',
+                  'Fitted tetrahedra share the STL vertices. Regenerate the mesh in Python to refine it.',
                 )}
               </p>
             ) : (
@@ -349,7 +384,36 @@ export function Controls({
               {heat ? null : s.mode === 'coupled' ? (
                 <>
                   {num('pressurePa')}
-                  {external ? (
+                  {external && local.pressure?.vectors ? (
+                    <>
+                      <label className="vl-input">
+                        {t('転送する荷重', 'Wall load')}
+                        <select
+                          data-volume-choice="wallLoad"
+                          value={s.wallLoad}
+                          onChange={(e) =>
+                            patch({ wallLoad: e.target.value as Inputs['wallLoad'] })
+                          }
+                        >
+                          <option value="total">{t('圧力と摩擦', 'Pressure + shear')}</option>
+                          <option value="pressure">{t('圧力のみ', 'Pressure only')}</option>
+                        </select>
+                      </label>
+                      <p>
+                        {t(
+                          '保存したRANSの壁面荷重を使います。動圧の変更は荷重だけに反映します。',
+                          'Uses a saved RANS wall solution. Changing q scales only the loads.',
+                        )}
+                      </p>
+                    </>
+                  ) : external && local.pressure?.solver === 'Euler 3D' ? (
+                    <p>
+                      {t(
+                        'Euler 3Dの圧力係数は固定です。動圧の変更は構造荷重だけに反映します。',
+                        'Euler 3D pressure coefficients are held fixed. Changing q scales only the applied loads.',
+                      )}
+                    </p>
+                  ) : external ? (
                     <p>
                       {t(
                         'SU2で計算済みの圧力係数を使用。動圧を変えると荷重だけを比例変更します。CFDタブからは別の低Re解析を実行できます。',
@@ -414,13 +478,19 @@ export function Controls({
                   onChange={(e) => patch({ law: e.target.value as Inputs['law'] })}
                 >
                   <option value="neo">{t('非線形', 'Large strain')}</option>
-                  <option value="j2">{t('弾塑性 J2', 'J2 plasticity')}</option>
+                  <option value="j2">{t('微小ひずみ J2', 'Small-strain J2')}</option>
+                  <option value="finiteJ2">{t('有限ひずみ J2', 'Finite-strain J2')}</option>
                   <option value="linear">{t('線形', 'Linear')}</option>
                 </select>
               </label>
+              {s.skinThicknessMm > 0 && (
+                <p>
+                  {t('以下は内部の材料定数です。', 'The properties below apply to the solid core.')}
+                </p>
+              )}
               {num('youngGpa')}
               {num('poisson')}
-              {s.law === 'j2' && (
+              {hasPlastic(s) && (
                 <>
                   {num('yieldMpa')}
                   {num('hardeningGpa')}
@@ -458,13 +528,56 @@ export function Controls({
                       '圧縮性Neo-Hookean超弾性体。塑性や破壊を扱いません。',
                       'Compressible neo-Hookean solid. Plasticity and fracture excluded.',
                     )
-                  : s.law === 'j2'
+                  : s.law === 'finiteJ2'
                     ? t(
-                        '微小ひずみのJ2塑性と線形等方硬化。大回転や破断は扱いません。',
-                        'Small-strain J2 plasticity with linear isotropic hardening. No large rotations or fracture.',
+                        '変形勾配を弾性と塑性に乗算分解します。対数ひずみと線形等方硬化を用います。破壊や損傷は含みません。',
+                        'Multiplicative elastic and plastic deformation with logarithmic strain and linear isotropic hardening. Fracture and damage are excluded.',
                       )
-                    : t('微小変形の線形弾性体。', 'Small-strain linear elasticity.')}
+                    : s.law === 'j2'
+                      ? t(
+                          '微小ひずみのJ2塑性と線形等方硬化。大回転や破断は扱いません。',
+                          'Small-strain J2 plasticity with linear isotropic hardening. No large rotations or fracture.',
+                        )
+                      : t('微小変形の線形弾性体。', 'Small-strain linear elasticity.')}
               </p>
+            </div>
+          )}
+          {fitted && (
+            <div className="vl-group" data-membrane-controls>
+              <h4>
+                {t('外板と内部', 'Skin and core')}
+                <span>TRI3 · TET4</span>
+              </h4>
+              {num('skinThicknessMm')}
+              {s.skinThicknessMm > 0 && (
+                <>
+                  {num('skinYoungGpa')}
+                  {num('skinPoisson')}
+                  {num('skinDensity')}
+                </>
+              )}
+              <p>
+                {t(
+                  '全面に密着した等方性の弾性膜です。密度は質量の集計に使います。外板自体の曲げ、しわ、はく離は含みません。0 mmで外板を外すと六面体に切り替えられます。',
+                  'A bonded isotropic elastic membrane on every exterior face. Density sets the reported mass. Skin bending, wrinkling and debonding are excluded. Set 0 mm to remove it and enable HEX8.',
+                )}
+              </p>
+              {s.skinThicknessMm > 0 && s.law === 'finiteJ2' && (
+                <p>
+                  {t(
+                    '塑性は内部だけに適用します。外板は有限変形の超弾性膜です。',
+                    'Only the core yields. The skin is a finite-strain hyperelastic membrane.',
+                  )}
+                </p>
+              )}
+              {s.skinThicknessMm > 0 && s.law === 'j2' && (
+                <p>
+                  {t(
+                    '塑性は内部だけに適用します。外板は線形弾性です。',
+                    'Only the core yields. The skin stays linearly elastic.',
+                  )}
+                </p>
+              )}
             </div>
           )}
         </fieldset>

@@ -13,8 +13,9 @@ static double target_tol;
 #include "plastic.h"
 #include "tetra.h"
 
-// Inverse hyperbolic tangent series for log on [sqrt(1/2),sqrt(2)] after binary range reduction.
-// Avoid host callbacks in the quadrature loop. Only called on positive J.
+// Inverse hyperbolic tangent series for log on [sqrt(1/2),sqrt(2)] after binary
+// range reduction. Avoid host callbacks in the quadrature loop. Only called on
+// positive J.
 static double log_j(double delta) {
   double x = 1 + delta;
   int k = 0;
@@ -31,6 +32,8 @@ static double log_j(double delta) {
     s = 1.0 / j + v * s;
   return 2 * t * s + k * 0.69314718055994530942;
 }
+#include "hencky.h"
+#include "membrane.h"
 static void shape_functions(void) {
   for (int g = 0; g < 8; ++g) {
     double p[3];
@@ -157,6 +160,8 @@ static int assemble(const double *u, int tangent, double scale) {
             H[a][b] += loc[i][a] * derivative[i][b];
       double shear = mu, lambda = lam, rank = 0;
       PlasticTangent alg;
+      LogTangent log_alg;
+      int multiplicative = nonlinear && j2;
       double mag = 0;
       for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
@@ -172,19 +177,26 @@ static int assemble(const double *u, int tangent, double scale) {
       }
       if (j2) {
         int gp = (el * gauss + g) * 7;
-        radial_return(H, committed + gp, candidate + gp, P, sig, &e, &alg);
-        shear = beta = alg.shear;
-        lambda = alg.bulk_lambda;
-        rank = alg.rank;
-        jdet = 1;
+        if (multiplicative) {
+          int code = log_return(H, committed + gp, candidate + gp, P, B, sig, &jdet, &e, &log_alg);
+          if (code)
+            return code;
+          beta = 0;
+        } else {
+          radial_return(H, committed + gp, candidate + gp, P, sig, &e, &alg);
+          shear = beta = alg.shear;
+          lambda = alg.bulk_lambda;
+          rank = alg.rank;
+          jdet = 1;
+          for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+              B[i][j] = i == j;
+        }
         double ep = candidate[gp + 6];
         if (ep > 0)
           yielded += weight;
         eq_pct = dmax(eq_pct, 100 * ep);
         sum_dp += ep * weight;
-        for (int i = 0; i < 3; ++i)
-          for (int j = 0; j < 3; ++j)
-            B[i][j] = i == j;
       } else {
         int code = response(H, P, B, sig, &jdet, &beta, &e);
         if (code)
@@ -213,8 +225,11 @@ static int assemble(const double *u, int tangent, double scale) {
       double bn[8][3], direction[8][3];
       for (int i = 0; i < nlocal; ++i) {
         const double *ni = derivative[i];
+        if (multiplicative && tangent)
+          log_gradient(&log_alg, ni, direction[i], stretch);
         for (int a = 0; a < 3; ++a) {
-          internal[3 * ids[i] + a] += (P[a][0] * ni[0] + P[a][1] * ni[1] + P[a][2] * ni[2]) * weight;
+          internal[3 * ids[i] + a] +=
+              (P[a][0] * ni[0] + P[a][1] * ni[1] + P[a][2] * ni[2]) * weight;
           bn[i][a] = B[a][0] * ni[0] + B[a][1] * ni[1] + B[a][2] * ni[2];
           if (rank > 0)
             direction[i][a] =
@@ -228,13 +243,21 @@ static int assemble(const double *u, int tangent, double scale) {
           for (int j = 0; j < nlocal; ++j)
             if (ids[j] <= ids[i]) {
               const double *a = derivative[i], *b = derivative[j];
+              double full[3][3];
+              if (multiplicative)
+                log_block(&log_alg, direction[i], direction[j], full);
               double dot = shear * (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
-              // Consistent derivative dP/dF, including the stress-dependent term.
+              // Consistent derivative dP/dF, including the stress-dependent
+              // term.
               for (int r = 0; r < 3; ++r) {
                 int first = row_start[ids[i]], width = row_start[ids[i] + 1] - first;
                 double *block = K + 9 * first + r * 3 * width +
                                 (tetra ? tet_slots[16 * el + 4 * i + j] : slots[i][j]);
                 for (int s = 0; s < 3; ++s) {
+                  if (multiplicative) {
+                    block[s] += full[r][s] * weight;
+                    continue;
+                  }
                   double correction = rank > 0 ? rank * direction[i][r] * direction[j][s] : 0;
                   block[s] += ((r == s ? dot : 0) + lambda * bn[i][r] * bn[j][s] +
                                beta * bn[j][r] * bn[i][s] - correction) *
@@ -259,6 +282,11 @@ static int assemble(const double *u, int tangent, double scale) {
   info.maxJ = maxj;
   info.maxMisesMPa = peak;
   info.strainEnergyJ = energy * force_unit * spacing;
+  if (info.ptrSkinMises) {
+    int code = membrane_assemble(u, tangent);
+    if (code)
+      return code;
+  }
   info.gradient = sqrt(max_gradient);
   if (j2) {
     info.dissipatedJ = sum_dp * y0 * force_unit * spacing;
@@ -390,7 +418,8 @@ static int mount(double position, double band, int axial) {
 }
 #include "transfer.h"
 // kind 0: distributed vertical load; 1: lifting surfaces only;
-// 2: CFD pressure traction; 3: uniaxial verification block; 4: temperature field.
+// 2: CFD pressure traction; 3: uniaxial verification block; 4: temperature
+// field.
 static int distribute(double magnitude, double asymmetry, int kind) {
   double sum = 0;
   for (int e = 0; e < ne; ++e) {

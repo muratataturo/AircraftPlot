@@ -1,0 +1,4 @@
+﻿method,CL,CD,CMy,grid,source
+DPW4 · NTF,0.5,0.02489,-0.06313,WB,https://www.aiaa-dpw.org/Workshop4/wind_tunnel_data_4.html
+Euler · MUSCL,0.5229388574,0.04543821763,-0.11359669629757267,DPW6 WB,crm/wind-tunnel.csv#wb-dpw
+RANS · SA,0.5722366191,0.03110381965,-0.1175596983,DPW5 WB L1,rans/audit.json

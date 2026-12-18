@@ -3,10 +3,27 @@ import { planes, type Camera, type Picker } from './paint'
 import { clip, palette, type Point } from './surface'
 import type { Demo } from './stl'
 
-export type FlowReference = (typeof refs)[keyof typeof refs]
-export const flowReference = (demo?: Demo) => (demo && demo !== 'stl' ? refs[demo] : undefined)
+export type FlowReference = (typeof refs)[keyof typeof refs] & {
+  cellType?: string
+  halfDomain?: boolean
+  velocityMS?: number
+}
+export const flowReference = (demo?: Demo): FlowReference | undefined =>
+  demo && demo !== 'stl' ? (refs as Record<string, FlowReference>)[demo] : undefined
+type SliceSpec = Pick<
+  FlowReference,
+  | 'cpMin'
+  | 'cpMax'
+  | 'mach'
+  | 'maxMach'
+  | 'lower'
+  | 'upper'
+  | 'cellType'
+  | 'halfDomain'
+  | 'velocityMS'
+>
 export type Flow = {
-  spec: FlowReference
+  spec: SliceSpec
   points: Float32Array
   cells: Uint32Array
   cp: Float32Array
@@ -28,15 +45,19 @@ export async function readFlow(spec: FlowReference, data: ArrayBuffer): Promise<
     return array
   }
   const { offsets } = spec
-  const cells = new Uint32Array(4 * spec.cells)
+  const width = spec.cellType === 'HEX8' ? 8 : 4
+  const cells = new Uint32Array(width * spec.cells)
   for (let i = 0; i < spec.cells; i++) {
-    const base = offsets.cells + i * 20
-    if (view.getUint32(base) !== 4 || view.getUint32(offsets.types + i * 4) !== 10)
+    const base = offsets.cells + i * (width + 1) * 4
+    if (
+      view.getUint32(base) !== width ||
+      view.getUint32(offsets.types + i * 4) !== (width === 8 ? 12 : 10)
+    )
       throw new Error('VTK cell type')
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < width; j++) {
       const index = view.getUint32(base + 4 * (1 + j))
       if (index >= spec.nodes) throw new Error('VTK index')
-      cells[4 * i + j] = index
+      cells[width * i + j] = index
     }
   }
   return {
@@ -49,17 +70,18 @@ export async function readFlow(spec: FlowReference, data: ArrayBuffer): Promise<
   }
 }
 
-export function tetRange(spec: FlowReference, speed: boolean, contrast = false) {
+export function tetRange(spec: SliceSpec, speed: boolean, contrast = false) {
   if (contrast) return speed ? [spec.mach * 0.82, spec.mach * 1.18] : [-0.35, 0.35]
   const bound = Math.max(Math.abs(spec.cpMin), Math.abs(spec.cpMax))
   return speed ? [0, spec.maxMach] : [-bound, bound]
 }
 
-export function tetPlane(spec: FlowReference, plane: number, percent: number) {
+export function tetPlane(spec: SliceSpec, plane: number, percent: number) {
   const k = planes[plane][2]
   return {
     axis: 'xyz'[k],
-    metres: spec.lower[k] + ((spec.upper[k] - spec.lower[k]) * percent) / 100,
+    // Symmetric limits must place 50% exactly on the mirror plane.
+    metres: ((100 - percent) * spec.lower[k] + percent * spec.upper[k]) / 100,
   }
 }
 
@@ -73,7 +95,23 @@ const edges = [
   [2, 3],
 ]
 
-/** Linear interpolation inside each CFD tetrahedron, in physical coordinates.
+const hexEdges = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 0],
+  [4, 5],
+  [5, 6],
+  [6, 7],
+  [7, 4],
+  [0, 4],
+  [1, 5],
+  [2, 6],
+  [3, 7],
+]
+
+/** Linear interpolation in each tetrahedron. For HEX8, intersect the 12 actual
+ * edges and interpolate over the triangulated section polygon for display.
  * The scalar at a probe and the color at that pixel use the same interpolant. */
 export function paintTetSlice(
   ctx: CanvasRenderingContext2D,
@@ -158,43 +196,101 @@ export function paintTetSlice(
     }
   }
 
-  const polygon: Vertex[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, value: 0, u: 0, v: 0 }))
-  for (let e = 0; e < cells.length; e += 4) {
-    const sign = points[3 * cells[e] + k] >= cut
-    if (
-      sign === points[3 * cells[e + 1] + k] >= cut &&
-      sign === points[3 * cells[e + 2] + k] >= cut &&
-      sign === points[3 * cells[e + 3] + k] >= cut
-    )
-      continue
-    let count = 0
-    for (const [one, two] of edges) {
-      const a = cells[e + one],
-        b = cells[e + two],
-        ca = points[3 * a + k],
-        cb = points[3 * b + k]
-      if (ca >= cut === cb >= cut) continue
-      const t = (cut - ca) / (cb - ca),
-        s = 1 - t
-      const z = polygon[count++]
-      z.x = ox + scale * (s * points[3 * a + i] + t * points[3 * b + i])
-      z.y = oy - scale * (s * points[3 * a + j] + t * points[3 * b + j])
-      z.value = s * scalar[a] + t * scalar[b]
-      z.u = s * velocity[3 * a + i] + t * velocity[3 * b + i]
-      z.v = -(s * velocity[3 * a + j] + t * velocity[3 * b + j])
+  const polygon: Vertex[] = Array.from({ length: 12 }, () => ({ x: 0, y: 0, value: 0, u: 0, v: 0 }))
+  if (spec.cellType === 'HEX8') {
+    // DPW5 is a true half-domain solve. Reflect vector components as well as coordinates.
+    const level = spec.halfDomain && k === 1 ? Math.abs(cut) : cut
+    const onPlane: Vertex[] = []
+    const draw = () => {
+      const a = onPlane[0]
+      for (let n = 2; n < onPlane.length; n++) triangle(a, onPlane[n - 1], onPlane[n])
+      if (mesh) {
+        mesh.moveTo(a.x, a.y)
+        for (let n = 1; n < onPlane.length; n++) mesh.lineTo(onPlane[n].x, onPlane[n].y)
+        mesh.closePath()
+      }
     }
-    // In lexicographic edge order, 1 and 2 are opposite on a four-edge cut.
-    const [a, b, c, d] = polygon
-    triangle(a, b, c)
-    if (count === 4) triangle(b, c, d)
-    if (mesh) {
-      mesh.moveTo(a.x, a.y)
-      mesh.lineTo(b.x, b.y)
-      if (count === 4) mesh.lineTo(d.x, d.y)
-      mesh.lineTo(c.x, c.y)
-      mesh.closePath()
+    for (let e = 0; e < cells.length; e += 8) {
+      const side = points[cells[e] * 3 + k] <= level
+      let m = 1
+      while (m < 8 && points[cells[e + m] * 3 + k] <= level === side) m++
+      if (m === 8) continue
+      let cx = 0,
+        cy = 0
+      onPlane.length = 0
+      for (const [one, two] of hexEdges) {
+        const a = cells[e + one],
+          b = cells[e + two],
+          ca = points[3 * a + k],
+          cb = points[3 * b + k]
+        if (ca <= level === cb <= level) continue
+        const t = (level - ca) / (cb - ca),
+          s = 1 - t
+        const z = polygon[onPlane.length]
+        z.x = ox + scale * (s * points[3 * a + i] + t * points[3 * b + i])
+        z.y = oy - scale * (s * points[3 * a + j] + t * points[3 * b + j])
+        z.value = s * scalar[a] + t * scalar[b]
+        z.u = s * velocity[3 * a + i] + t * velocity[3 * b + i]
+        z.v = -(s * velocity[3 * a + j] + t * velocity[3 * b + j])
+        cx += z.x
+        cy += z.y
+        onPlane.push(z)
+      }
+      if (onPlane.length < 3) continue
+      cx /= onPlane.length
+      cy /= onPlane.length
+      onPlane.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx))
+      draw()
+      if (spec.halfDomain && k !== 1) {
+        for (const z of onPlane) {
+          if (i === 1) {
+            z.x = 2 * ox - z.x
+            z.u = -z.u
+          } else {
+            z.y = 2 * oy - z.y
+            z.v = -z.v
+          }
+        }
+        draw()
+      }
     }
-  }
+  } else
+    for (let e = 0; e < cells.length; e += 4) {
+      const sign = points[3 * cells[e] + k] >= cut
+      if (
+        sign === points[3 * cells[e + 1] + k] >= cut &&
+        sign === points[3 * cells[e + 2] + k] >= cut &&
+        sign === points[3 * cells[e + 3] + k] >= cut
+      )
+        continue
+      let count = 0
+      for (const [one, two] of edges) {
+        const a = cells[e + one],
+          b = cells[e + two],
+          ca = points[3 * a + k],
+          cb = points[3 * b + k]
+        if (ca >= cut === cb >= cut) continue
+        const t = (cut - ca) / (cb - ca),
+          s = 1 - t
+        const z = polygon[count++]
+        z.x = ox + scale * (s * points[3 * a + i] + t * points[3 * b + i])
+        z.y = oy - scale * (s * points[3 * a + j] + t * points[3 * b + j])
+        z.value = s * scalar[a] + t * scalar[b]
+        z.u = s * velocity[3 * a + i] + t * velocity[3 * b + i]
+        z.v = -(s * velocity[3 * a + j] + t * velocity[3 * b + j])
+      }
+      // In lexicographic edge order, 1 and 2 are opposite on a four-edge cut.
+      const [a, b, c, d] = polygon
+      triangle(a, b, c)
+      if (count === 4) triangle(b, c, d)
+      if (mesh) {
+        mesh.moveTo(a.x, a.y)
+        mesh.lineTo(b.x, b.y)
+        if (count === 4) mesh.lineTo(d.x, d.y)
+        mesh.lineTo(c.x, c.y)
+        mesh.closePath()
+      }
+    }
   ctx.putImageData(image, 0, 0)
   ctx.save()
   if (mesh) {
@@ -207,8 +303,7 @@ export function paintTetSlice(
     ctx.lineWidth = 1.15 * ratio
     ctx.lineCap = 'round'
     ctx.beginPath()
-    // Dimensional SU2 velocity at T_infinity=288.15 K for all three studies.
-    const reference = spec.mach * Math.sqrt(1.4 * 287.058 * 288.15)
+    const reference = spec.velocityMS ?? spec.mach * Math.sqrt(1.4 * 287.058 * 288.15)
     for (let y = stride; y < h; y += stride)
       for (let x = stride; x < w; x += stride) {
         const n = x / stride + (y / stride) * Math.ceil(w / stride)

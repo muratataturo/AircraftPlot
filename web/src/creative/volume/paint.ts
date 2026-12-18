@@ -30,6 +30,7 @@ export function paintSurface(
   held: boolean,
   ratio: number,
   lines: Point[][],
+  scaleRange?: number[],
 ): Picker {
   const { width: w, height: h } = ctx.canvas
   const { mid } = bounds(scene)
@@ -72,7 +73,7 @@ export function paintSurface(
     image = pixels.data
   const depth = new Float32Array(w * h).fill(-Infinity),
     field = new Float32Array(w * h)
-  const [lo, hi] = range(scene, plot),
+  const [lo, hi] = scaleRange ?? range(scene, plot),
     colors = palette(plot)
   const faces = surf.faces,
     nodes = surf.vertices

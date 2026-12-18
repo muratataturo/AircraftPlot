@@ -22,6 +22,7 @@ import {
 import { useLanguage, type Locale, type Translator } from '../common'
 import { evaluate } from '../generated/kernel'
 import crmReference from '../generated/volume-crm-reference.json'
+import { ResearchExamples } from './ResearchExamples'
 import { encode, fresh, studies } from './catalog'
 import { Mini, Projection, type Angle } from './Drawing'
 import { fieldName, fields } from './fields'
@@ -328,6 +329,23 @@ function Experiment({
           </a>
         )}
         {id === 'box' && (
+          <a
+            className="ex-volume ex-finite"
+            href={editor(lang, draft, baseline) + '&show=volume&case=finite&plot=plastic'}
+            data-example-finite
+          >
+            <Boxes />
+            <span>
+              <b>{t('有限ひずみ弾塑性', 'Finite-strain plasticity')}</b>
+              {t(
+                '4 g相当の荷重を8段階で加え、除荷する',
+                'Apply and remove a 4 g load in eight steps each',
+              )}
+            </span>
+            <ArrowRight />
+          </a>
+        )}
+        {id === 'box' && (
           <div className="ex-sweep">
             <a
               href={editor(lang, start) + '&show=volume-data&batch=table6'}
@@ -431,13 +449,37 @@ function Share({ t, address }: { t: Translator; address: string }) {
 function Gallery() {
   const { lang, t, toggle } = useLanguage()
   const [{ example, value, adjusting }, set] = useState(selection)
+  const [study, focus] = useState(() => new URLSearchParams(location.search).get('study'))
+  const sections = [
+    ['crm', t('機体表面の圧力', 'Surface pressure')],
+    ['euler', t('全機CFDを解く', 'Run CFD')],
+    ['elastic', t('静的空力弾性', 'Static aeroelasticity')],
+    ['wingbox', t('翼箱の内部', 'Wingbox')],
+    ['material', t('降伏と除荷', 'Yielding')],
+    ['tunnel', t('風洞のねじれ', 'Tunnel twist')],
+    ['vertical', t('横滑りと尾翼', 'Sideslip')],
+    ['skin', t('外板の厚さ', 'Skin thickness')],
+    ['rans', t('粘性と抗力', 'Viscous drag')],
+  ]
+  useEffect(() => {
+    if (!study) return
+    const section = Array.from(document.querySelectorAll<HTMLElement>('[data-research]')).find(
+      (v) => v.dataset.research === study,
+    )
+    if (!section) return
+    const frame = requestAnimationFrame(() => section.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [study])
   const { start, field } = example
   const draft = useMemo(
     () => (value === start.d[field] ? start : { ...start, d: { ...start.d, [field]: value } }),
     [start, field, value],
   )
   useEffect(() => {
-    const update = () => set(selection())
+    const update = () => {
+      focus(new URLSearchParams(location.search).get('study'))
+      set(selection())
+    }
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -447,20 +489,26 @@ function Gallery() {
   const url = new URL(location.href)
   url.searchParams.set('lang', lang)
   url.hash = example.id + (value === start.d[field] ? '' : '?' + field + '=' + value)
+  const activeURL = url.href
+  for (const key of ['study', 'load', 'law', 'field']) url.searchParams.delete(key)
   const address = url.href
+  const target = study ? activeURL : address
   useEffect(() => {
     // WebKit limits history mutations. Recalculate and share immediately,
     // but only commit the URL when the slider stops or pauses.
     const from = location.href
-    if (from === address) return
+    if (from === target) return
     const commit = () => {
-      if (location.href === from) history.replaceState(null, '', address)
+      if (location.href === from) history.replaceState(null, '', target)
     }
     if (!adjusting) return commit()
     const timer = window.setTimeout(commit, 250)
     return () => window.clearTimeout(timer)
-  }, [address, adjusting])
-  const change = (n: number, moving = false) => set({ example, value: n, adjusting: moving })
+  }, [target, adjusting])
+  const change = (n: number, moving = false) => {
+    focus(null)
+    set({ example, value: n, adjusting: moving })
+  }
   return (
     <>
       <header className="ex-top">
@@ -498,6 +546,34 @@ function Gallery() {
             )}
           </p>
         </div>
+        <nav
+          className="ex-index"
+          aria-label={t('流体・構造解析の例', 'Flow and structural examples')}
+        >
+          <span>CFD / FEM</span>
+          {sections.map(([k, name]) => (
+            <a
+              key={k}
+              href={'?lang=' + lang + '&study=' + k + url.hash}
+              data-study={k}
+              onClick={(e) => {
+                if (e.button !== 0 || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+                const node = document.querySelector<HTMLElement>('[data-research="' + k + '"]')
+                if (!node) return
+                try {
+                  history.replaceState(null, '', e.currentTarget.href)
+                } catch {
+                  return
+                }
+                e.preventDefault()
+                focus(k)
+                node.scrollIntoView({ block: 'start' })
+              }}
+            >
+              {name}
+            </a>
+          ))}
+        </nav>
         <div className="ex-grid">
           <nav className="ex-selector" aria-label={t('設計例', 'Aircraft examples')}>
             {cases.map((entry, i) => (
@@ -517,6 +593,7 @@ function Gallery() {
                     }
                   }
                   e.preventDefault()
+                  focus(null)
                   set(selection())
                 }}
                 data-case={entry.id}
@@ -553,6 +630,8 @@ function Gallery() {
           <figure>
             <img
               src="../crm.jpg"
+              width={942}
+              height={397}
               loading="lazy"
               alt={t(
                 '全機の変位分布。左右の翼端で変位が大きい。',
@@ -628,6 +707,7 @@ function Gallery() {
             </p>
           </div>
         </section>
+        <ResearchExamples t={t} lang={lang} app={app} />
       </main>
       <footer className="ex-wrap ex-foot">
         <p>
@@ -660,7 +740,7 @@ function Gallery() {
         </a>
         <a href="./volume/volume-examples.zip" download>
           <Download />
-          {t('全機3Dの9例', '3D lab · 9 studies')} · ZIP
+          {t('全機3Dの10例', '3D lab · 10 studies')} · ZIP
         </a>
         <a href="./engineering/engineering-examples.zip" download>
           <Download />

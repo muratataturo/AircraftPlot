@@ -1,0 +1,36 @@
+{
+  "sha256": "34c1c2ae5c02d4ae50fdedc0a7f0216d233ec5032fb7b724d757e5a654d6d726",
+  "recipeSHA256": "31ac4cc0c6c38d7fce243e9df8f6dea2cfc8b56e1d3d08b7731389c0acdfc5fa",
+  "source": "ed24885f5e838759dd8115f9b88e32e100ff498d3e86b0ff54d29ad9b0cd1d2b",
+  "bytes": 12629470,
+  "offsets": {
+    "points": 141,
+    "cells": 875575,
+    "types": 7752154,
+    "Mach": 9127526,
+    "Pressure_Coefficient": 9419389,
+    "Pressure": 9711240,
+    "Density": 10003090,
+    "Temperature": 10294944,
+    "Energy": 10586793,
+    "Velocity": 10878621,
+    "Momentum": 11754057
+  },
+  "nodes": 72951,
+  "cells": 343828,
+  "lower": [
+    2.349499940872192,
+    -29.46011543273926,
+    -0.05820970237255096
+  ],
+  "upper": [
+    66.71188354492188,
+    29.46011543273926,
+    18.4864444732666
+  ],
+  "mach": 0.35,
+  "maxMach": 0.4094882011413574,
+  "cpMin": -0.880929172039032,
+  "cpMax": 2.196103811264038,
+  "surface": "0428e8f64d3b383af0c3f4154b06f5713da4f9ab8edd2c1ad29feed4b5288318"
+}

@@ -1,5 +1,6 @@
 {
   "box": {"mode":"solid","youngGpa":0.2,"biasPct":35,"steps":4},
+  "finite": {"mode":"solid","law":"finiteJ2","cycle":"unload","youngGpa":0.2,"yieldMpa":0.28,"hardeningGpa":0.02,"gLoad":4,"biasPct":35,"steps":8},
   "plastic": {"mode":"solid","law":"j2","cycle":"unload","youngGpa":0.2,"yieldMpa":0.28,"hardeningGpa":0.02,"biasPct":35,"steps":4},
   "bwb": {"mode":"coupled","angle":5,"pressurePa":500},
   "evlift": {"mode":"coupled","blades":"fixed","angle":3,"sideslip":6,"pressurePa":400},

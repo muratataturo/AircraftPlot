@@ -76,13 +76,13 @@ test('examples keep edits across language changes, reloads, downloads and Creati
   await page.goto('./?lang=ja')
   await page.getByRole('link', { name: 'Examples', exact: true }).click()
   await page.locator('[data-case=solar]').click()
-  await page.getByRole('slider').fill('4')
+  await page.locator('.ex-card').getByRole('slider').fill('4')
   await expect(page.locator('[data-metric=balanceKwh] strong')).toHaveText('-0.151')
   await page.locator('.language').click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page).toHaveURL(/examples\/\?lang=en#solar\?sun=4$/)
   await page.reload()
-  await expect(page.getByRole('slider')).toHaveValue('4')
+  await expect(page.locator('.ex-card').getByRole('slider')).toHaveValue('4')
   await expect(page.locator('.ex-card h2')).toHaveText('Solar endurance aircraft')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -127,7 +127,7 @@ test('examples are keyboard accessible and responsive on small screens', async (
     await expect(page.locator('.ex-card')).toHaveAttribute('data-example', id)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   }
-  const slider = page.getByRole('slider')
+  const slider = page.locator('.ex-card').getByRole('slider')
   await slider.press('Home')
   await expect(slider).toHaveValue('0.0234')
   await scan(page)
@@ -144,7 +144,7 @@ test('examples update throughout a long slider drag without flooding browser his
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('./examples/?lang=ja#solar')
-  const slider = page.getByRole('slider')
+  const slider = page.locator('.ex-card').getByRole('slider')
   await slider.scrollIntoViewIfNeeded()
   await page.evaluate(() => {
     const replace = history.replaceState.bind(history)
@@ -215,8 +215,8 @@ test('changing an example updates the editor before the next input and preserves
   await expect(page).toHaveURL(/#solar\?sun=4$/)
   await page.goBack()
   await expect(page.locator('.ex-card')).toHaveAttribute('data-example', 'bwb')
-  await expect(page.getByRole('slider')).toHaveValue('225')
+  await expect(page.locator('.ex-card').getByRole('slider')).toHaveValue('225')
   await page.goForward()
   await expect(page.locator('.ex-card')).toHaveAttribute('data-example', 'solar')
-  await expect(page.getByRole('slider')).toHaveValue('4')
+  await expect(page.locator('.ex-card').getByRole('slider')).toHaveValue('4')
 })

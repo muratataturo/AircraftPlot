@@ -402,7 +402,7 @@ export default function Batch({ atlas, t, lang, close }: Props) {
               href={
                 'https://github.com/muratataturo/' +
                 app +
-                '/releases/download/v1.3.0/aircraft-3d-1.3.0.zip'
+                '/releases/download/v1.4.0/aircraft-3d-1.4.0.zip'
               }
             >
               <Download />

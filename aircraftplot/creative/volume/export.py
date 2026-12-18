@@ -93,8 +93,46 @@ def vtk(result, kind):
         line(f"CELL_TYPES {e}")
         data(array("i", [5]) * e, "i")
         line(f"POINT_DATA {n}")
-        scalar("external_Cp", cp)
+        scalar("interpolated_Cp" if "Tractions" in f else "external_Cp", cp)
         scalar("gauge_pressure_Pa", (result.inputs["pressurePa"] * x for x in cp))
+        if "CFDMotion" in f:
+            line("VECTORS CFD_wall_displacement_m double")
+            data(f["CFDMotion"])
+        if "Tractions" in f:
+            # Repeated triangle vertices receive scalars but only the first
+            # occurrence receives a force. Summing the VTK loads is conservative.
+            src, rows = f["Triangles"], f["Tractions"]
+            slots = {}
+            owner = []
+            for i in range(n):
+                k = i // 3 * 10 + i % 3 * 3
+                owner.append(slots.setdefault(tuple(src[k : k + 3]), len(slots) * 9))
+            scalar("interpolated_Cf_magnitude", (rows[k + 7] for k in owner))
+            scalar("interpolated_y_plus", (rows[k + 8] for k in owner))
+            q = result.inputs["pressurePa"]
+            for label, offset in (("pressure", 1), ("skin_friction", 4)):
+                line(f"VECTORS reference_{label}_N double")
+                data(
+                    q * rows[k + j + offset] if i == rows[k] else 0
+                    for i, k in enumerate(owner)
+                    for j in range(3)
+                )
+            line("VECTORS applied_N double")
+            total = result.inputs["wallLoad"] == "total"
+            data(
+                q * (rows[k + 1 + j] + (rows[k + 4 + j] if total else 0)) if i == rows[k] else 0
+                for i, k in enumerate(owner)
+                for j in range(3)
+            )
+        if "SkinMises" in f:
+            line("VECTORS bonded_displacement_m double")
+            data(f["Disp"][3 * i + j] for i in f["Boundary"] for j in range(3))
+            line(f"CELL_DATA {e}")
+            scalar("membrane_von_Mises_MPa", f["SkinMises"])
+            scalar("membrane_area_m2", f["SkinArea"])
+            scalar("membrane_thickness_stretch", f["SkinStretch"])
+            line("TENSORS membrane_cauchy_MPa double")
+            data(f["SkinStress"][6 * i + j] for i in range(e) for j in [0, 3, 5, 3, 1, 4, 5, 4, 2])
     elif kind == "skin":
         points, cells, ids = skin(result)
         n, e = len(points) // 3, len(ids)
@@ -145,7 +183,7 @@ def vtk(result, kind):
         scalar("clamped", f["Held"], "B")
         line(f"CELL_DATA {e}")
         scalar("peak_von_Mises_MPa", f["Mises"])
-        if result.inputs["law"] == "neo":
+        if result.inputs["law"] in ("neo", "finiteJ2"):
             scalar("min_det_F", f["J"])
         if "Plastic" in f:
             scalar("peak_equivalent_plastic_strain_pct", f["Plastic"])

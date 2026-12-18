@@ -1,7 +1,15 @@
 import { useState, useRef, useEffect } from 'react'
 import { FileUp, Box, ArrowLeft } from 'lucide-react'
 import type { T } from '../types'
-import { crmCases, isCRM, meshCounts, scale, type Unit, type SurfaceControls } from './stl'
+import {
+  transportCase,
+  crmCases,
+  isCRM,
+  meshCounts,
+  scale,
+  type Unit,
+  type SurfaceControls,
+} from './stl'
 
 function Value({
   name,
@@ -62,7 +70,15 @@ export function SurfacePanel({
       {local && (
         <fieldset data-stl-active disabled={busy}>
           <h4>
-            {crm ? 'NASA CRM · DPW6' : t('ローカル形状', 'Local geometry')}
+            {local.demo === 'bwb35'
+              ? 'Creative Mode · BWB'
+              : crm
+                ? crm.folder === 'rans'
+                  ? 'NASA CRM · DPW5'
+                  : crm.folder === 'vertical' || crm.folder === 'elastic'
+                    ? 'CRM · ONERA VTP'
+                    : 'NASA CRM · DPW6'
+                : t('ローカル形状', 'Local geometry')}
             <span>STL</span>
           </h4>
           <div className="vl-stl-info">
@@ -70,6 +86,119 @@ export function SurfacePanel({
             SHA256 {local.geometry.sha256.slice(0, 8)}…
           </div>
           {crm && (
+            <label className="vl-input">
+              {t('研究機の構成', 'Configuration')}
+              <select
+                data-crm-config
+                value={crm.folder}
+                onChange={(e) =>
+                  attach(undefined, transportCase(e.target.value, crm.mach, crm.beta))
+                }
+              >
+                <option value="crm">{t('水平尾翼まで', 'WBNPT')} · Euler</option>
+                <option value="vertical">{t('垂直尾翼付き', 'WBNPTV')} · Euler</option>
+                <option value="elastic">
+                  {t('垂直尾翼・静的空力弾性', 'WBNPTV · static FSI')}
+                </option>
+                <option value="rans">{t('主翼と胴体', 'Wing–body')} · RANS</option>
+              </select>
+            </label>
+          )}
+          {crm?.folder === 'vertical' && (
+            <>
+              <p>
+                {t(
+                  '主翼・胴体・ナセル・パイロン・水平尾翼にONERAの垂直尾翼を追加した独自の合成形状。ナセル内は通風、推力はゼロです。',
+                  'Independent combination of the DPW6 wing, body, flow-through nacelles, pylons and horizontal tail with the ONERA fin. No thrust.',
+                )}
+              </p>
+              <div className="vl-stl-actions">
+                {(['fin35', 'fin85'] as const).map((demo) => (
+                  <button
+                    key={demo}
+                    data-fin-mode={demo}
+                    type="button"
+                    aria-pressed={crm.mach === crmCases[demo].mach}
+                    className="vl-preset"
+                    disabled={busy || demo === local.demo}
+                    onClick={() => attach(undefined, demo)}
+                  >
+                    M {crmCases[demo].mach}
+                  </button>
+                ))}
+              </div>
+              {crm.mach === 0.85 && (
+                <div className="vl-stl-actions">
+                  {(['fin85n', 'fin85', 'fin85p'] as const).map((demo) => (
+                    <button
+                      key={demo}
+                      data-fin-beta={demo}
+                      type="button"
+                      aria-pressed={demo === local.demo}
+                      className="vl-preset"
+                      disabled={busy || demo === local.demo}
+                      onClick={() => attach(undefined, demo)}
+                    >
+                      β {crmCases[demo].beta}°
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p>
+                {t(
+                  '横滑り角はマッハ0.85で変更できます。切替時には荷重と初期設定を読み直します。',
+                  'Sideslip is available at M 0.85. Switching cases reloads loads and defaults.',
+                )}
+              </p>
+            </>
+          )}
+          {local.pressure?.motionM && (
+            <>
+              <p>
+                {t(
+                  '変形後の壁面で圧力の向きと面積を更新しています。ここで材料や荷重を変えると、最後の流れ場を固定して構造だけを解き直します。',
+                  'The last deformed CFD wall sets the pressure normals and areas. Local edits rerun the structure with that flow field held fixed.',
+                )}
+              </p>
+              {crm?.folder === 'elastic' && (
+                <div className="vl-stl-actions">
+                  <button
+                    type="button"
+                    data-elastic-toggle="fin85"
+                    onClick={() => attach(undefined, 'fin85')}
+                  >
+                    {t('変形前の流れと比較', 'Compare original flow')}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+          {local.demo === 'fin85' && (
+            <div className="vl-stl-actions">
+              <button
+                type="button"
+                data-elastic-toggle="flex85"
+                onClick={() => attach(undefined, 'flex85')}
+              >
+                {t('変形をCFDに反映した例', 'Open static aeroelastic case')}
+              </button>
+            </div>
+          )}
+          {crm?.folder === 'rans' && (
+            <p>
+              {t(
+                '主翼と胴体のみ。粘性・乱流を含む対称半機の圧縮性流れを反転して全幅に展開しました。断熱壁、推力なし。',
+                'Wing and body only. A symmetric half-domain turbulent compressible solution is mirrored to the full span. Adiabatic wall, no thrust.',
+              )}{' '}
+              <a
+                data-wingbox-link
+                href={'./examples/?study=wingbox&load=viscous&lang=' + t('ja', 'en')}
+              >
+                {t('翼箱へ荷重を写す例', 'Load transfer to the wingbox')} ↗
+              </a>
+            </p>
+          )}
+          {crm?.folder === 'crm' && (
             <>
               <p>
                 {t(
@@ -84,9 +213,9 @@ export function SurfacePanel({
                       key={demo}
                       data-crm-mode={demo}
                       type="button"
-                      aria-pressed={demo === local.demo}
+                      aria-pressed={crm.mach === crmCases[demo].mach}
                       className="vl-preset"
-                      disabled={busy || demo === local.demo}
+                      disabled={busy || crm.mach === crmCases[demo].mach}
                       onClick={() => attach(undefined, demo)}
                     >
                       M {crmCases[demo].mach}
@@ -103,8 +232,8 @@ export function SurfacePanel({
                     key={demo}
                     type="button"
                     data-crm-method={demo}
-                    aria-pressed={demo === local.demo}
-                    disabled={busy || demo === local.demo}
+                    aria-pressed={crm.muscl === crmCases[demo].muscl}
+                    disabled={busy || crm.muscl === crmCases[demo].muscl}
                     className="vl-preset"
                     onClick={() => attach(undefined, demo)}
                   >
@@ -112,6 +241,23 @@ export function SurfacePanel({
                   </button>
                 ))}
               </div>
+              {crm.mach === 0.85 && crm.muscl && (
+                <div className="vl-stl-actions">
+                  {(['ref85n', 'crm85m', 'ref85p'] as const).map((demo) => (
+                    <button
+                      key={demo}
+                      type="button"
+                      data-reference-beta={demo}
+                      aria-pressed={demo === local.demo}
+                      className="vl-preset"
+                      disabled={busy || demo === local.demo}
+                      onClick={() => attach(undefined, demo)}
+                    >
+                      β {crmCases[demo].beta}°
+                    </button>
+                  ))}
+                </div>
+              )}
               <p>
                 {t(
                   '切替時は圧力と初期条件を読み直します。静圧は101,325 Paで固定です。',
@@ -155,10 +301,20 @@ export function SurfacePanel({
           )}
           {local.pressure && (
             <p data-external-profile>
-              SU2 Euler{local.pressure.method === 'roe-muscl' ? ' · MUSCL' : ''} · M{' '}
-              {local.pressure.mach} · α {local.pressure.angle}° · β {local.pressure.sideslip}°<br />
-              S {local.geometry.areaM2} m² · {local.pressure.cells.toLocaleString('en-US')}{' '}
+              {local.pressure.solver}
+              {local.pressure.solver === 'Euler 3D'
+                ? ' · ' + local.pressure.method
+                : local.pressure.method === 'roe-muscl'
+                  ? ' · MUSCL'
+                  : local.pressure.vectors
+                    ? ' · SA'
+                    : ''}{' '}
+              · M {local.pressure.mach} · α {local.pressure.angle}° · β {local.pressure.sideslip}°
+              <br />S {local.geometry.areaM2} m² · {local.pressure.cells.toLocaleString('en-US')}{' '}
               {t('流体要素', 'flow cells')}
+              {local.pressure.vectors && (
+                <> · Re {local.pressure.reynolds!.toLocaleString('en-US')}</>
+              )}
               {local.tetra && (
                 <>
                   <br />
@@ -267,7 +423,47 @@ export function SurfacePanel({
           onClick={() => attach(undefined, 'crm')}
         >
           <Box />
-          {t('NASA CRM · 旅客機の全機解析', 'NASA CRM · full transport')}
+          {t('NASA CRM · 水平尾翼まで', 'NASA CRM · WBNPT')}
+        </button>
+        <button
+          className="vl-preset"
+          type="button"
+          disabled={busy}
+          data-fin-demo
+          onClick={() => attach(undefined, 'fin85')}
+        >
+          <Box />
+          {t('垂直尾翼と横滑り · Euler', 'Vertical tail and sideslip · Euler')}
+        </button>
+        <button
+          className="vl-preset"
+          type="button"
+          disabled={busy}
+          data-bwb-demo
+          onClick={() => attach(undefined, 'bwb35')}
+        >
+          <Box />
+          {t('BWB · 自作機の連成例', 'BWB · Custom coupling')}
+        </button>
+        <button
+          type="button"
+          className="vl-preset"
+          disabled={busy}
+          data-elastic-demo
+          onClick={() => attach(undefined, 'flex85')}
+        >
+          <Box />
+          {t('変形をCFDに反映 · 静的空力弾性', 'Static aeroelasticity · CFD + FEM')}
+        </button>
+        <button
+          className="vl-preset"
+          type="button"
+          disabled={busy}
+          data-rans-demo
+          onClick={() => attach(undefined, 'rans')}
+        >
+          <Box />
+          {t('主翼・胴体の壁面摩擦 · RANS', 'Wing–body skin friction · RANS')}
         </button>
         <p>
           {t(

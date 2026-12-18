@@ -96,6 +96,17 @@ def read_facets(raw, scale):
 
 
 PRESSURE_SCHEMA = "aero-pressure/1"
+TRACTION_SCHEMA = "aero-traction/1"
+DISPLACED_SCHEMA = "aero-displaced/1"
+EULER_METHODS = ("roe-mirror", "roe-projected", "roe-limited")
+EULER_FIELDS = {
+    "relative": (0, 1e-6),
+    "massError": (0, 1e-5),
+    "energyError": (0, 1e-5),
+    "momentumError": (0, 1e-5),
+    "pressureGap": (0, 1e6),
+}
+TRACTION_FIELDS = {"logNu": (-50, 6), "reynolds": (1e6, 3e7)}
 PRESSURE_FIELDS = {
     "mach": (0.01, 2),
     "angle": (-20, 20),
@@ -108,15 +119,77 @@ PRESSURE_FIELDS = {
 
 
 def check_pressure(profile, count):
-    if (
-        not isinstance(profile, dict)
-        or profile.get("schema") != PRESSURE_SCHEMA
+    if not isinstance(profile, dict) or "schema" not in profile:
+        raise ValueError("Invalid external pressure field")
+    fields = PRESSURE_FIELDS
+    base = {"schema", "solver", "cp"}
+    if profile.get("schema") == TRACTION_SCHEMA:
+        fields = fields | TRACTION_FIELDS
+        if (
+            profile.get("solver") != "SU2 RANS"
+            or profile.get("method") != "jst-sa"
+            or set(profile) != set(fields) | base | {"vectors", "method"}
+            or profile.get("sideslip") != 0
+        ):
+            raise ValueError("Invalid external traction field")
+        values = profile["vectors"]
+        if not isinstance(values, list) or not 0 < len(values) <= count * 9 or len(values) % 9:
+            raise ValueError("Invalid traction data")
+        previous = -1
+        for i in range(0, len(values), 9):
+            j = values[i]
+            if (
+                type(j) not in (int, float)
+                or not previous < j < count
+                or int(j) != j
+                or any(
+                    type(x) not in (int, float) or not -1e6 <= x <= 1e6
+                    for x in values[i + 1 : i + 9]
+                )
+                or min(values[i + 7 : i + 9]) < 0
+            ):
+                raise ValueError("Invalid traction vector or wall field")
+            previous = j
+    elif profile.get("solver") == "Euler 3D":
+        fields = fields | EULER_FIELDS
+        extra = {"method"}
+        if profile.get("schema") == DISPLACED_SCHEMA:
+            motion = profile.get("motionM")
+            if (
+                not isinstance(motion, list)
+                or not 0 < len(motion) <= count * 3
+                or len(motion) % 3
+                or any(type(x) not in (int, float) or not -1e4 <= x <= 1e4 for x in motion)
+            ):
+                raise ValueError("Invalid local Euler wall motion")
+            extra.add("motionM")
+        if (
+            profile.get("schema") not in (PRESSURE_SCHEMA, DISPLACED_SCHEMA)
+            or profile.get("method") not in EULER_METHODS
+            or set(profile) != set(fields) | base | extra
+            or (profile["method"] != "roe-projected" and profile["pressureGap"] != 0)
+        ):
+            raise ValueError("Invalid local Euler pressure field")
+    elif profile.get("schema") == DISPLACED_SCHEMA:
+        motion = profile.get("motionM")
+        if (
+            profile.get("solver") != "SU2 Euler"
+            or profile.get("method") != "roe-muscl"
+            or set(profile) != set(fields) | base | {"motionM", "method"}
+            or not isinstance(motion, list)
+            or not 0 < len(motion) <= count * 3
+            or len(motion) % 3
+            or any(type(x) not in (int, float) or not -1e4 <= x <= 1e4 for x in motion)
+        ):
+            raise ValueError("Invalid displaced Euler wall")
+    elif (
+        profile.get("schema") != PRESSURE_SCHEMA
         or profile.get("solver") != "SU2 Euler"
         or ("method" in profile and profile["method"] != "roe-muscl")
-        or set(profile) - {"method"} != set(PRESSURE_FIELDS) | {"schema", "solver", "cp"}
+        or set(profile) - {"method"} != set(fields) | base
     ):
         raise ValueError("Invalid external pressure field")
-    for k, (low, high) in PRESSURE_FIELDS.items():
+    for k, (low, high) in fields.items():
         value = profile[k]
         if (
             type(value) not in (int, float)
@@ -190,6 +263,15 @@ class Surface:
                     "A mapped pressure requires the matching STL in metres and a positive reference area"
                 )
             check_pressure(pressure, 3 * (len(triangles) // 10))
+            if "vectors" in pressure or "motionM" in pressure:
+                unique = {}
+                for j in range(3 * (len(triangles) // 10)):
+                    offset = j // 3 * 10 + j % 3 * 3
+                    unique.setdefault(tuple(triangles[offset : offset + 3]), j)
+                if "motionM" in pressure and len(pressure["motionM"]) != 3 * len(unique):
+                    raise ValueError("Require one CFD displacement per distinct STL vertex")
+                if "vectors" in pressure and list(unique.values()) != pressure["vectors"][::9]:
+                    raise ValueError("Require one traction per distinct STL vertex")
         if tetra is not None:
             if not pressure:
                 raise ValueError("Fitted meshes require the pressure JSON and matching STL")
@@ -215,3 +297,16 @@ class Surface:
             if expected_tetra and sha256(tetra).hexdigest() != expected_tetra:
                 raise ValueError("TET file digest mismatch")
         return cls(triangles, digest, unit, mass_kg, area_m2, pressure, tetra)
+
+
+def wall_motion(triangles, motion):
+    """Expand the first-occurrence order to three XYZ triples per facet."""
+    ids = {}
+    out = array("d")
+    for j in range(3 * (len(triangles) // 10)):
+        k = j * 3 + j // 3
+        start = ids.setdefault(tuple(triangles[k : k + 3]), 3 * len(ids))
+        out.extend(motion[start : start + 3])
+    if 3 * len(ids) != len(motion):
+        raise ValueError("Invalid wall motion length")
+    return out

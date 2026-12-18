@@ -1,8 +1,9 @@
+import { largeStrain, hasPlastic } from './inputs'
 import binary from '../../generated/volume.wasm?url'
 import meta from '../../generated/volume.json'
 import { surfaces } from '../../generated/loft'
 import { evaluate } from '../../generated/kernel'
-import { meshCounts, type Surface } from './stl'
+import { meshCounts, tractionOwners, wallMotion, type Surface } from './stl'
 import type { Design } from '../types'
 import {
   hasFlow,
@@ -91,6 +92,7 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
     new Float64Array(wasm.memory.buffer, addr, tri.length).set(tri)
     const external = s.mode === 'coupled' ? surface?.pressure : undefined
     const fitted = external && s.pressureGrid === 'tet4'
+    if (s.skinThicknessMm && !fitted) throw -24
     if (s.mode === 'coupled' && s.pressureGrid === 'tet4' && !(fitted && surface?.tetra)) throw -24
     const solid = hasSolid(s),
       fluid = hasFlow(s) && !external,
@@ -183,6 +185,23 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
         Math.sin(b),
         Math.sin(a) * Math.cos(b),
       )
+      if (external.motionM) {
+        const v = wallMotion(tri, external.motionM)
+        const p = wasm.reserve(v.byteLength)
+        if (!p) throw -2
+        new Float64Array(wasm.memory.buffer, p, v.length).set(v)
+        call('skin_motion', p, v.length)
+        fields.CFDMotion = v
+      }
+      if (external.vectors) {
+        const v = Float64Array.from(external.vectors)
+        const p = wasm.reserve(v.byteLength)
+        if (!p) throw -2
+        new Float64Array(wasm.memory.buffer, p, v.length).set(v)
+        call('skin_traction', p, v.length / 9, Number(s.wallLoad === 'total'))
+        fields.Tractions = v
+        fields.Owners = tractionOwners(tri, v)
+      }
       if (fitted) {
         const mesh = surface.tetra!
         const { n, e, f } = meshCounts(mesh)
@@ -205,11 +224,19 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
         coupled ? s.pressurePa : 9.80665 * (surface?.geometry.massKg ?? d.mass) * s.gLoad,
         s.biasPct / 100,
         heat ? 4 : external ? 5 : coupled ? 2 : Number(s.load === 'wing'),
-        Number(s.law === 'neo'),
+        Number(largeStrain(s)),
         s.steps,
         s.tolerance,
       )
-      if (s.law === 'j2')
+      if (s.skinThicknessMm)
+        call(
+          'membrane_init',
+          s.skinThicknessMm * 0.001,
+          s.skinYoungGpa * 1e9,
+          s.skinPoisson,
+          s.skinDensity,
+        )
+      if (hasPlastic(s))
         call('plastic_init', s.yieldMpa * 1e6, s.hardeningGpa * 1e9, Number(s.cycle === 'unload'))
       for (;;) {
         const more = call('fem_next')
@@ -224,6 +251,12 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
       if (fitted) {
         fields.Tets = new Int32Array(buf, r.ptrTetra, e * 4).slice()
         fields.Boundary = new Int32Array(buf, r.ptrBoundary, r.skinFaces * 3).slice()
+        if (r.ptrSkinMises) {
+          fields.SkinMises = new Float64Array(buf, r.ptrSkinMises, r.skinFaces).slice()
+          fields.SkinArea = new Float64Array(buf, r.ptrSkinArea, r.skinFaces).slice()
+          fields.SkinStress = new Float64Array(buf, r.ptrSkinStress, r.skinFaces * 6).slice()
+          fields.SkinStretch = new Float64Array(buf, r.ptrSkinStretch, r.skinFaces).slice()
+        }
         fields.Volumes = new Float64Array(buf, r.ptrVolumes, e).map((v) => v * r.h ** 3)
       } else fields.Hex = new Int32Array(buf, r.ptrHex, e * 8).slice()
       fields.Held = new Uint8Array(buf, r.ptrHeld, n).slice()
@@ -250,7 +283,7 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
       pressure,
       solid,
       solid,
-      solid && s.law === 'j2',
+      solid && hasPlastic(s),
       heat,
       heat,
       heat,
@@ -266,6 +299,46 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
       })
       sections.push(row)
     }
+    if (fields.SkinMises && fields.SkinArea) {
+      const { SkinMises, SkinArea } = fields
+      let cumulative = 0
+      for (const i of Array.from(SkinMises.keys()).sort((i, j) => SkinMises[i] - SkinMises[j])) {
+        cumulative += SkinArea[i]
+        if (cumulative >= 0.99 * r.skinAreaM2) {
+          r.skinP99MPa = SkinMises[i]
+          break
+        }
+      }
+    }
+    if (fields.Tets && fields.Mises && fields.Volumes && fields.Held) {
+      const { Mises, Volumes, Held, Tets } = fields
+      const ids = Array.from(Mises.keys()).sort((i, j) => Mises[i] - Mises[j])
+      const total = Volumes.reduce((sum, x) => sum + x, 0)
+      let running = 0
+      for (const e of ids) {
+        running += Volumes[e]
+        if (running >= 0.99 * total && r.misesP99MPa === undefined) r.misesP99MPa = Mises[e]
+        if (running >= 0.999 * total) {
+          r.misesP999MPa = Mises[e]
+          break
+        }
+      }
+      r.maxFreeMisesMPa = 0
+      r.peakAtSupport = 1
+      for (let n = ids.length - 1; n >= 0; n--) {
+        const e = ids[n]
+        if (
+          Held[Tets[e * 4]] ||
+          Held[Tets[e * 4 + 1]] ||
+          Held[Tets[e * 4 + 2]] ||
+          Held[Tets[e * 4 + 3]]
+        )
+          continue
+        r.maxFreeMisesMPa = Mises[e]
+        r.peakAtSupport = Number(Mises[e] < Mises[ids[ids.length - 1]])
+        break
+      }
+    }
     const chordCells =
       !surface && evaluate(d).wing
         ? d.area / (d.span * r.h * (['box', 'bi'].includes(d.layout) ? 2 : 1))
@@ -273,10 +346,14 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
     if (external)
       Object.assign(r, {
         solverMach: external.mach,
+        ...(external.solver === 'Euler 3D'
+          ? { solverLocal: 1, solverGap: external.pressureGap!, solverRelative: external.relative! }
+          : {}),
         solverIterations: external.iterations,
         solverLogRho: external.logRho,
         solverCells: external.cells,
         solverDynamicPa: external.dynamicPa,
+        ...(external.vectors ? { solverRe: external.reynolds, solverLogNu: external.logNu } : {}),
       })
     worker.postMessage(
       {

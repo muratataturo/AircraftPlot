@@ -1,4 +1,6 @@
-"""Three-dimensional whole-airframe solids, low-speed external flow and one-way loads.
+"""Three-dimensional airframe solids, low-speed flow and frozen external loads.
+
+The optional aeroelastic module drives the outer static coupling iterations.
 
 Use solve(design("bwb"), {"mode":"coupled"}) to run both fields. This module
 loads its optional WebAssembly runtime only when a solve is requested.
@@ -22,7 +24,7 @@ from .settings import (
     settings,
     validate_volume,
 )
-from .surface import Surface
+from .surface import Surface, wall_motion
 
 __all__ = [
     "SCHEMA",
@@ -98,7 +100,7 @@ def solid_parameters(d, s, surface=None):
         magnitude,
         s["biasPct"] / 100,
         kind,
-        int(s["law"] == "neo"),
+        int(s["law"] in ("neo", "finiteJ2")),
         s["steps"],
         s["tolerance"],
     )
@@ -124,6 +126,14 @@ def capture(m, info, solid, fluid):
             spec.update(
                 Tets=("i", 4 * e), Boundary=("i", int(info["skinFaces"]) * 3), Volumes=("d", e)
             )
+        if info["ptrSkinMises"]:
+            nskin = int(info["skinFaces"])
+            spec.update(
+                SkinMises=("d", nskin),
+                SkinStretch=("d", nskin),
+                SkinArea=("d", nskin),
+                SkinStress=("d", 6 * nskin),
+            )
         if info["ptrPlastic"]:
             spec["Plastic"] = ("d", e)
     if info["ptrTemperature"]:
@@ -134,6 +144,29 @@ def capture(m, info, solid, fluid):
         k: m.read(info["ptrTetra" if k == "Tets" else "ptr" + k], *values)
         for k, values in spec.items()
     }
+
+
+def stress_diagnostics(values, volumes, elements, held):
+    """Volume-weighted stress quantiles on the reference tetrahedral mesh."""
+    ordered = sorted(range(len(values)), key=values.__getitem__)
+    total = sum(volumes)
+    result = {}
+    running = 0.0
+    for e in ordered:
+        running += volumes[e]
+        if running >= 0.99 * total and "misesP99MPa" not in result:
+            result["misesP99MPa"] = values[e]
+        if running >= 0.999 * total:
+            result["misesP999MPa"] = values[e]
+            break
+    result["peakAtSupport"] = 1
+    result["maxFreeMisesMPa"] = 0.0
+    for e in reversed(ordered):
+        if not any(held[elements[e * 4 + j]] for j in range(4)):
+            result["maxFreeMisesMPa"] = values[e]
+            result["peakAtSupport"] = int(values[e] < values[ordered[-1]])
+            break
+    return result
 
 
 def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progress=None):
@@ -170,6 +203,8 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
     fitted = bool(external and s["pressureGrid"] == "tet4")
     if s["mode"] == "coupled" and s["pressureGrid"] == "tet4" and not (fitted and surface.tetra):
         raise ValueError("Supply a matching .tet file and pressure field to use TET4")
+    if s["skinThicknessMm"] and not fitted:
+        raise ValueError("A bonded skin requires an external load and fitted TET4 model")
     if solid and not fitted and info["components"] > 1:
         raise SolverError(-4, info)
     area = 0
@@ -198,6 +233,7 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
             trace["flow"].append(record(info, FLOW_COLUMNS))
             if progress:
                 progress("flow", info.copy())
+    motion = None
     if external:
         a, b = radians(s["angle"]), radians(s["sideslip"])
         area = surface.area_m2
@@ -205,11 +241,25 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
         m.call(
             "skin_pressure", m.doubles(cp), len(cp), area, cos(a) * cos(b), sin(b), sin(a) * cos(b)
         )
+        if "motionM" in external:
+            motion = wall_motion(surface.triangles, external["motionM"])
+            m.call("skin_motion", m.doubles(motion), len(motion))
+        if "vectors" in external:
+            z = external["vectors"]
+            m.call("skin_traction", m.doubles(z), len(z) // 9, int(s["wallLoad"] == "total"))
         if fitted:
             m.tetra_mesh(surface.tetra)
     if solid:
         m.call("fem_init", *solid_parameters(d, s, surface))
-        if s["law"] == "j2":
+        if s["skinThicknessMm"]:
+            m.call(
+                "membrane_init",
+                0.001 * s["skinThicknessMm"],
+                1e9 * s["skinYoungGpa"],
+                s["skinPoisson"],
+                s["skinDensity"],
+            )
+        if s["law"] in ("j2", "finiteJ2"):
             m.call(
                 "plastic_init",
                 s["yieldMpa"] * 1e6,
@@ -231,7 +281,7 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
         [True, True]
         + [fluid or bool(external)] * 6
         + [solid] * 2
-        + [solid and s["law"] == "j2"]
+        + [solid and s["law"] in ("j2", "finiteJ2")]
         + [heat] * 3
     )
     bands = [
@@ -245,7 +295,34 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
     if fields and external:
         data["SurfaceCp"] = array("d", external["cp"])
         data["Triangles"] = surface.triangles
+        if motion is not None:
+            data["CFDMotion"] = motion
+        if "vectors" in external:
+            data["Tractions"] = array("d", external["vectors"])
     stats = {k: v for k, v in info.items() if not k.startswith("ptr")}
+    if fitted:
+        count = int(info["solidCells"])
+        args = (
+            (data["Mises"], data["Volumes"], data["Tets"], data["Held"])
+            if fields
+            else (
+                m.read(info["ptrMises"], "d", count),
+                m.read(info["ptrVolumes"], "d", count),
+                m.read(info["ptrTetra"], "i", 4 * count),
+                m.read(info["ptrHeld"], "B", int(info["nodes"])),
+            )
+        )
+        stats.update(stress_diagnostics(*args))
+        if info["ptrSkinMises"]:
+            face_count = int(info["skinFaces"])
+            vm = data["SkinMises"] if fields else m.read(info["ptrSkinMises"], "d", face_count)
+            face_area = data["SkinArea"] if fields else m.read(info["ptrSkinArea"], "d", face_count)
+            cumulative = 0
+            for i in sorted(range(face_count), key=vm.__getitem__):
+                cumulative += face_area[i]
+                if cumulative >= 0.99 * info["skinAreaM2"]:
+                    stats["skinP99MPa"] = vm[i]
+                    break
     stats["chordCells"] = (
         d["area"] / (d["span"] * info["h"] * (2 if d["layout"] in ("box", "bi") else 1))
         if surface is None and analyze(d)["wing"]
@@ -266,6 +343,14 @@ def simulate(d, values=None, *, engineering=None, budget=512, fields=True, progr
             solverCells=external["cells"],
             solverDynamicPa=external["dynamicPa"],
         )
+        if external["solver"] == "Euler 3D":
+            stats.update(
+                solverLocal=1,
+                solverGap=external["pressureGap"],
+                solverRelative=external["relative"],
+            )
+        if "vectors" in external:
+            stats.update(solverRe=external["reynolds"], solverLogNu=external["logNu"])
     return Result(s, stats, trace, data, bands)
 
 

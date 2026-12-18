@@ -1,0 +1,57 @@
+{
+  "gmsh": "4.15.2",
+  "warnings": [],
+  "facets": 54758,
+  "points": 27377,
+  "relativeVolumeChange": 1.17867088341011e-06,
+  "volumeM3": 1833.1300104583686,
+  "addedVolumeM3": 24.73839798540543,
+  "minQuality": 0.029575492674001648,
+  "extentM": [
+    64.36238360404968,
+    58.920230865478516,
+    18.544654175639153
+  ],
+  "source": "VTP_Shape_LRM.igs",
+  "sourceSHA256": "40b8f94eb55a13f09da6bf8a115e6e2dc5275460cb9676ba03f9ddd6dc1cd9b4",
+  "geometry": "https://commonresearchmodel.larc.nasa.gov/geometry/vertical-tail-geometry/",
+  "designer": "ONERA",
+  "base": {
+    "gmsh": "4.15.2",
+    "warnings": [],
+    "source": "STEP/DPW6_CRM_wbnpt_ih+0_v09_2016-01-28_cf.stp",
+    "sourceSHA256": "a965d7e6fac690c6d01f453e65d9ef1046500069d97bd01c501eb6865010beae",
+    "stlSHA256": "d0885224e23d03c1758c7239cc2f2b95998bd71edd1b88959c6648a63e3dceff",
+    "unit": "m",
+    "referenceAreaM2": 383.6895552,
+    "referenceXYZ": [
+      33.67786,
+      0.0,
+      4.51993
+    ],
+    "configuration": "wbnpt",
+    "mesh": "fine",
+    "targetM": 0.45,
+    "curvature": 18,
+    "facets": 50792,
+    "points": 25394,
+    "relativeVolumeChange": 4.105647966732007e-08,
+    "volumeM3": 1808.393773769308,
+    "minQuality": 0.032926488802896836,
+    "extentM": [
+      64.36238360404968,
+      58.920230865478516,
+      8.773966118693352
+    ]
+  },
+  "stlSHA256": "1be712e5908b9c99dd00f1d8a5177c5352ffc4a07e3f1aaeffc7a863cef35d9f",
+  "configuration": "wbnptv",
+  "unit": "m",
+  "referenceAreaM2": 383.6895552,
+  "referenceXYZ": [
+    33.67786,
+    0.0,
+    4.51993
+  ],
+  "rootExtensionM": 0.2
+}

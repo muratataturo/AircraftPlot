@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Minus, Plus, RotateCcw, ScanLine, Camera as CameraIcon } from 'lucide-react'
 import type { Design, T } from '../types'
 import { download } from '../../common'
@@ -31,8 +31,11 @@ const units = {
   temperature: '°C',
   plastic: '%',
   stress: 'MPa',
+  membrane: 'MPa',
   movement: 'mm',
   pressure: 'Cp',
+  friction: '|Cf|',
+  yplus: 'y⁺',
   section: 'Cp',
   speed: '|u| / U',
 }
@@ -41,8 +44,11 @@ const label: Record<Plot, [string, string]> = {
   plastic: ['相当塑性ひずみ', 'Plastic strain'],
   mesh: ['全機格子', 'Airframe grid'],
   stress: ['相当応力', 'von Mises'],
+  membrane: ['外板応力', 'Skin stress'],
   movement: ['変位', 'Displacement'],
   pressure: ['表面圧力', 'Surface pressure'],
+  friction: ['壁面摩擦', 'Skin friction'],
+  yplus: ['壁面距離 y⁺', 'Wall y⁺'],
   speed: ['流速断面', 'Speed slice'],
   section: ['圧力断面', 'Pressure slice'],
 }
@@ -54,7 +60,9 @@ export function Figure({
   id,
   triangles,
   demo,
+  onPlot,
 }: {
+  onPlot?: (plot: Plot) => void
   demo?: Demo
   triangles?: Float64Array
   scene: Scene
@@ -69,12 +77,18 @@ export function Figure({
   const [error, setError] = useState(false)
   const [attempt, retry] = useState(0)
   const tab = (k: Plot) =>
-    k === 'speed' && external ? t('マッハ数断面', 'Mach slice') : t(...label[k])
+    k === 'stress' && fields.SkinMises
+      ? t('内部応力', 'Core stress')
+      : k === 'speed' && external
+        ? t('マッハ数断面', 'Mach slice')
+        : t(...label[k])
   const available: Plot[] = []
   if (fields.Temperature) available.push('temperature')
   if (fields.Plastic) available.push('plastic')
+  if (fields.SkinMises) available.push('membrane')
   if (fields.Disp) available.push('stress', 'movement')
   if (fields.SurfaceCp) available.push('pressure')
+  if (fields.Tractions) available.push('friction', 'yplus')
   if (fields.Flow) available.push('pressure')
   if (fields.Flow || external) available.push('speed', 'section')
   if (!available.length) available.push('mesh')
@@ -83,7 +97,9 @@ export function Figure({
     const requested = query === 'mach' && external ? 'speed' : (query as Plot)
     if (fields.SurfaceCp && !fields.Disp && !available.includes(requested)) {
       // The incoming FEM fields are selectable after the pressure preview.
-      return requested === 'movement' || requested === 'plastic' ? requested : 'stress'
+      return requested === 'movement' || requested === 'plastic' || requested === 'membrane'
+        ? requested
+        : 'stress'
     }
     return available.includes(requested)
       ? requested
@@ -98,8 +114,13 @@ export function Figure({
               : 'mesh'
   })
   const plot = available.includes(focus) ? focus : available[0]
-  const solid = plot === 'plastic' || plot === 'stress' || plot === 'movement'
+  useEffect(() => {
+    onPlot?.(plot)
+  }, [onPlot, plot])
+  const solid =
+    plot === 'membrane' || plot === 'plastic' || plot === 'stress' || plot === 'movement'
   const section = plot === 'speed' || plot === 'section'
+  const wall = !!fields.SurfaceCp && ['friction', 'yplus', 'pressure'].includes(plot)
   const source = section ? external : undefined
   const flow = volume?.spec === source ? volume : undefined
   useEffect(() => {
@@ -130,14 +151,17 @@ export function Figure({
   const [exaggerated, magnify] = useState(true)
   const transport = isCRM(demo)
   const [contrast, setContrast] = useState(false)
+  const [percentile, setPercentile] = useState(false)
+  const p99Limit =
+    plot === 'membrane' ? stats.skinP99MPa : plot === 'stress' ? stats.misesP99MPa : 0
+  const p99 = p99Limit > 0 && percentile
   const [sonic, setSonic] = useState(true)
   const [plane, orient] = useState(0),
     [percent, position] = useState(transport && external ? 67 : 50),
     [arrows, showArrows] = useState(true)
   const [probe, point] = useState<Probe>()
   const [size, resize] = useState<[number, number, number]>([640, 360, 1])
-  const gridOnly =
-    !fields.Tets && !(fields.SurfaceCp && plot === 'pressure') && (triangles?.length ?? 0) > 300000
+  const gridOnly = !fields.Tets && !wall && (triangles?.length ?? 0) > 300000
   const mesh = grid || gridOnly || plot === 'mesh'
   const ref = useRef<HTMLCanvasElement>(null)
   const pick = useRef<Picker>(() => undefined)
@@ -150,8 +174,13 @@ export function Figure({
     [scene, d, plot, mesh, left, section, settings.blades, triangles],
   )
   const [lo, hi] = useMemo(
-    () => (source ? tetRange(source, plot === 'speed', contrast) : range(scene, plot)),
-    [scene, plot, source, contrast],
+    () =>
+      source
+        ? tetRange(source, plot === 'speed', contrast)
+        : p99
+          ? [0, p99Limit]
+          : range(scene, plot),
+    [scene, plot, source, contrast, p99, p99Limit],
   )
   const slice = source ? tetPlane(source, plane, percent) : sectionIndex(scene, plane, percent)
   const unit = external && plot === 'speed' ? 'Mach' : units[plot]
@@ -195,7 +224,10 @@ export function Figure({
       c.width = Math.max(1, Math.round(w * r))
       c.height = Math.max(1, Math.round(h * r))
       pick.current = surf
-        ? paintSurface(ctx, scene, surf, plot, camera, factor, mesh, hold && solid, r, lines)
+        ? paintSurface(ctx, scene, surf, plot, camera, factor, mesh, hold && solid, r, lines, [
+            lo,
+            hi,
+          ])
         : flow
           ? paintTetSlice(
               ctx,
@@ -236,13 +268,15 @@ export function Figure({
     grid,
     contrast,
     sonic,
+    lo,
+    hi,
   ])
   const describe = (x: number, y: number) => {
     const rect = ref.current!.getBoundingClientRect()
     point(pick.current(x - rect.x, y - rect.y))
   }
   const minLabel = (source && contrast ? '≤ ' : '') + fmt(lo)
-  const maxLabel = (source && contrast ? '≥ ' : '') + fmt(hi)
+  const maxLabel = ((source && contrast) || p99 ? '≥ ' : '') + fmt(hi)
   const png = () => {
     const c = ref.current!,
       out = document.createElement('canvas')
@@ -261,13 +295,21 @@ export function Figure({
         (external
           ? '   ·   M ' +
             external.mach +
-            (isCRM(demo) && crmCases[demo].muscl ? ' MUSCL' : ' Roe 1')
+            (demo === 'rans'
+              ? ' RANS · SA'
+              : demo === 'bwb35' || (isCRM(demo) && crmCases[demo].muscl)
+                ? ' MUSCL'
+                : ' Roe 1')
           : '') +
         (source && plot === 'speed' && source.maxMach > 1 && sonic ? '   ·   M = 1 contour' : '') +
         (source
           ? '   ·   ' + slice.axis + '=' + fmt(slice.metres) + ' m'
           : fields.Tets
-            ? '   ·   TET4'
+            ? '   ·   TET4' +
+              (fields.SkinMises ? ' + ' + settings.skinThicknessMm + ' mm TRI3' : '') +
+              '   ·   ' +
+              fmt(settings.pressurePa, 2) +
+              ' Pa'
             : '   ·   N=' + settings.resolution) +
         (solid ? '  ·  displacement ×' + factor : ''),
       20,
@@ -436,13 +478,23 @@ export function Figure({
               ' = ' +
               fmt(slice.metres) +
               ' m'
-            : fields.SurfaceCp && plot === 'pressure'
-              ? t('SU2の圧力', 'SU2 pressure')
-              : mesh
-                ? t('計算格子', 'Solution grid')
-                : fields.Tets
-                  ? t('四面体の表面', 'TET4 surface')
-                  : t('外形に補間', 'Interpolated skin')}
+            : plot === 'membrane'
+              ? (mesh ? 'TRI3' : t('外板 · 面積平均', 'Skin · area average')) +
+                ' · ' +
+                settings.skinThicknessMm +
+                ' mm'
+              : wall
+                ? fields.Tractions
+                  ? t('RANS · 構造面への補間値', 'RANS · projected to skin')
+                  : stats.solverLocal
+                    ? t('Euler 3Dの圧力', 'Euler 3D pressure')
+                    : t('SU2の圧力', 'SU2 pressure')
+                : mesh
+                  ? t('計算格子', 'Solution grid')
+                  : fields.Tets
+                    ? t('四面体の表面', 'TET4 surface')
+                    : t('外形に補間', 'Interpolated skin')}
+          {solid && fields.SurfaceCp && ' · q = ' + fmt(settings.pressurePa, 1) + ' Pa'}
           {fields.Flow &&
             plot === 'pressure' &&
             streams &&
@@ -478,6 +530,7 @@ export function Figure({
             aria-label={t('断面の位置', 'Slice position')}
             min={0}
             max={100}
+            style={{ '--pct': percent + '%' } as CSSProperties}
             value={percent}
             onChange={(e) => {
               position(+e.target.value)
@@ -555,9 +608,18 @@ export function Figure({
               {t('3D流線', 'Streamlines')}
             </button>
           )}
-          {mesh && !(fields.SurfaceCp && plot === 'pressure') && (
+          {mesh && !wall && (
             <button aria-pressed={left} onClick={() => half(!left)}>
               {t('半断面', 'Half cut')}
+            </button>
+          )}
+          {p99Limit > 0 && (
+            <button
+              data-stress-scale
+              aria-pressed={percentile}
+              onClick={() => setPercentile(!percentile)}
+            >
+              {t('色上限をP99に', 'P99 color limit')}
             </button>
           )}
           {solid && (

@@ -1,3 +1,4 @@
+import { largeStrain } from './inputs'
 import { corner, gridPoint, cell, sides } from './surface'
 import { csv, download } from '../../common'
 import { scenario } from '../metrics'
@@ -98,8 +99,47 @@ export function vtkData(r: Result, kind: FieldKind) {
     line('CELL_TYPES ' + e)
     numbers(e, 'i', () => 5)
     line('POINT_DATA ' + n)
-    scalar('external_Cp', n, 'd', (i) => vals[i])
+    scalar(f.Tractions ? 'interpolated_Cp' : 'external_Cp', n, 'd', (i) => vals[i])
     scalar('gauge_pressure_Pa', n, 'd', (i) => r.settings.pressurePa * vals[i])
+    if (f.CFDMotion) {
+      line('VECTORS CFD_wall_displacement_m double')
+      numbers(3 * n, 'd', (i) => f.CFDMotion![i])
+    }
+    if (f.Tractions && f.Owners) {
+      const v = f.Tractions,
+        owner = f.Owners
+      scalar('interpolated_Cf_magnitude', n, 'd', (i) => v[owner[i] + 7])
+      scalar('interpolated_y_plus', n, 'd', (i) => v[owner[i] + 8])
+      for (const label of ['reference_pressure_N', 'reference_skin_friction_N', 'applied_N']) {
+        line('VECTORS ' + label + ' double')
+        numbers(3 * n, 'd', (i) => {
+          const j = Math.floor(i / 3),
+            k = owner[j]
+          if (j !== v[k]) return 0
+          const p = v[k + 1 + (i % 3)],
+            tau = v[k + 4 + (i % 3)]
+          return (
+            r.settings.pressurePa *
+            (label === 'reference_pressure_N'
+              ? p
+              : label === 'reference_skin_friction_N'
+                ? tau
+                : p + (r.settings.wallLoad === 'total' ? tau : 0))
+          )
+        })
+      }
+    }
+    if (f.SkinMises) {
+      line('VECTORS bonded_displacement_m double')
+      numbers(3 * n, 'd', (i) => f.Disp![3 * f.Boundary![Math.floor(i / 3)] + (i % 3)])
+      line('CELL_DATA ' + e)
+      scalar('membrane_von_Mises_MPa', e, 'd', (i) => f.SkinMises![i])
+      scalar('membrane_area_m2', e, 'd', (i) => f.SkinArea![i])
+      scalar('membrane_thickness_stretch', e, 'd', (i) => f.SkinStretch![i])
+      line('TENSORS membrane_cauchy_MPa double')
+      const order = [0, 3, 5, 3, 1, 4, 5, 4, 2]
+      numbers(9 * e, 'd', (i) => f.SkinStress![6 * Math.floor(i / 9) + order[i % 9]])
+    }
   } else if (kind === 'skin') {
     const offsets = corner.map((c) => cell(c, a))
     const stride = [-1, 1, -a.nx, a.nx, -a.nx * a.ny, a.nx * a.ny]
@@ -172,7 +212,7 @@ export function vtkData(r: Result, kind: FieldKind) {
     scalar('clamped', n, 'b', (i) => f.Held![i])
     line('CELL_DATA ' + e)
     scalar('peak_von_Mises_MPa', e, 'd', (i) => f.Mises![i])
-    if (r.settings.law === 'neo') scalar('min_det_F', e, 'd', (i) => f.J![i])
+    if (largeStrain(r.settings)) scalar('min_det_F', e, 'd', (i) => f.J![i])
     if (f.Plastic) scalar('peak_equivalent_plastic_strain_pct', e, 'd', (i) => f.Plastic![i])
     if (f.Temperature) scalar('steady_temperature_C', e, 'd', (i) => f.Temperature![i])
     if (f.Tets) scalar('volume_m3', e, 'd', (i) => f.Volumes![i])

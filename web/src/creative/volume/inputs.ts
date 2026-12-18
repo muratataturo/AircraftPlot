@@ -5,14 +5,17 @@ export type Field = keyof typeof meta.fields
 export type Mode = 'solid' | 'flow' | 'coupled' | 'heat'
 export type Inputs = Record<Field, number> & {
   mode: Mode
-  law: 'neo' | 'linear' | 'j2'
+  law: 'neo' | 'linear' | 'j2' | 'finiteJ2'
   cycle: 'hold' | 'unload'
   source: 'all' | 'body' | 'wing' | 'motor'
   heatApply: 'stress' | 'temperature'
   load: 'upper' | 'wing'
   blades: 'omit' | 'fixed'
   pressureGrid: 'hex8' | 'tet4'
+  wallLoad: 'total' | 'pressure'
 }
+export const hasPlastic = (s: Inputs) => s.law === 'j2' || s.law === 'finiteJ2'
+export const largeStrain = (s: Inputs) => s.law === 'neo' || s.law === 'finiteJ2'
 export const hasSolid = (s: Inputs) =>
   s.mode === 'solid' || s.mode === 'coupled' || (s.mode === 'heat' && s.heatApply === 'stress')
 export const hasFlow = (s: Inputs) => s.mode === 'flow' || s.mode === 'coupled'
@@ -66,14 +69,26 @@ export function fromLink(id: string, q: URLSearchParams): Volume | undefined {
   const preset =
     id === 'evlift' && q.get('case') === 'heat'
       ? cases.heat
-      : id === 'box' && q.get('case') === 'plastic'
-        ? cases.plastic
-        : q.get('case') === id && Object.hasOwn(cases, id)
-          ? cases[id]
-          : undefined
+      : id === 'box' && q.get('case') === 'finite'
+        ? cases.finite
+        : id === 'box' && q.get('case') === 'plastic'
+          ? cases.plastic
+          : q.get('case') === id && Object.hasOwn(cases, id)
+            ? cases[id]
+            : undefined
   const mode = q.get('mode')
   if (!preset && !mode) return
   const settings = { ...preset }
+  const load = Number(q.get('cycleLoad'))
+  if (
+    id === 'box' &&
+    preset &&
+    ['plastic', 'finite'].includes(q.get('case') ?? '') &&
+    [2, 3, 4, 6].includes(load)
+  ) {
+    settings.gLoad = load
+    settings.steps = 8
+  }
   if (mode && meta.choices.mode.includes(mode)) settings.mode = mode as Mode
   return volume(settings)
 }
@@ -92,6 +107,9 @@ export type Mesh = {
   Mask: Uint8Array
   Occupied: Int32Array
   SurfaceCp?: Float64Array
+  CFDMotion?: Float64Array
+  Tractions?: Float64Array
+  Owners?: Uint32Array
   Triangles?: Float64Array
   Tets?: Int32Array
   Boundary?: Int32Array
@@ -108,6 +126,10 @@ export type Mesh = {
   Stress?: Float64Array
   Held?: Uint8Array
   Mises?: Float64Array
+  SkinMises?: Float64Array
+  SkinStress?: Float64Array
+  SkinArea?: Float64Array
+  SkinStretch?: Float64Array
   Plastic?: Float64Array
   J?: Float64Array
   Load?: Float64Array

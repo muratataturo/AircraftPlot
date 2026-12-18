@@ -16,8 +16,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    for kernel in ("kernel", "roe"):
+        build(kernel, args.check)
+
+
+def build(kernel, check):
     with TemporaryDirectory() as tmp:
-        result = Path(tmp) / "kernel.wasm"
+        result = Path(tmp) / (kernel + ".wasm")
         subprocess.run(
             [
                 sys.executable,
@@ -38,7 +43,7 @@ def main():
                 "-Wl,--export-memory",
                 "-Wl,-z,stack-size=262144",
                 "-Wl,--strip-all",
-                "kernel.c",
+                kernel + ".c",
                 "-o",
                 str(result),
             ],
@@ -47,9 +52,9 @@ def main():
         )
         path = SOURCE / result.name
         data = result.read_bytes()
-        if args.check:
+        if check:
             if not path.exists() or path.read_bytes() != data:
-                raise SystemExit("kernel.wasm has changed. Rebuild with ziglang==0.14.1.")
+                raise SystemExit(f"{kernel}.wasm has changed. Rebuild with ziglang==0.14.1.")
         else:
             path.write_bytes(data)
         print(path.name, len(data), "bytes", hashlib.sha256(data).hexdigest())

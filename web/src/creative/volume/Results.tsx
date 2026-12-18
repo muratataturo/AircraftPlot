@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { hasPlastic, largeStrain } from './inputs'
+import { useState, type CSSProperties } from 'react'
+import { csv } from '../../common'
 import { ArrowRight, Download, Info, TriangleAlert } from 'lucide-react'
 import type { T } from '../types'
 import { fmt } from './Figure'
@@ -32,15 +34,39 @@ export function StatsLine({ r, t }: { r: Result; t: T }) {
         ...(r.fields.Disp
           ? [
               [t('最大変位', 'Peak displacement'), value(a.maxDispMm, 'mm')],
-              [t('最大ミーゼス応力', 'Peak von Mises'), value(a.maxMisesMPa, 'MPa')],
+              [
+                r.fields.SkinMises
+                  ? t('内部の最大応力', 'Peak core stress')
+                  : t('最大ミーゼス応力', 'Peak von Mises'),
+                value(a.maxMisesMPa, 'MPa'),
+              ],
             ]
           : []),
-        ...(r.fields.SurfaceCp
+        ...(r.fields.SkinMises
           ? [
-              ['SU2 · CL', value(a.meanCpLift)],
-              ['SU2 · CD', value(a.meanCpDrag)],
+              [t('外板の最大応力', 'Peak skin stress'), value(a.skinMisesMPa, 'MPa')],
+              [t('外板質量', 'Skin mass'), fmt(a.skinMassKg, 1) + ' kg'],
             ]
-          : []),
+          : r.fields.SurfaceCp
+            ? [
+                [
+                  r.fields.Tractions
+                    ? t('転送荷重 · CL', 'Applied CL')
+                    : a.solverLocal
+                      ? 'Euler · CL'
+                      : 'SU2 · CL',
+                  value(a.meanLift),
+                ],
+                [
+                  r.fields.Tractions
+                    ? t('転送荷重 · CD', 'Applied CD')
+                    : a.solverLocal
+                      ? 'Euler · CD'
+                      : 'SU2 · CD',
+                  value(a.meanDrag),
+                ],
+              ]
+            : []),
         ...(r.fields.Flow
           ? [
               [t('平均揚力係数 CL', 'Mean lift CL'), value(a.meanLift)],
@@ -82,7 +108,11 @@ function PlotLine({
   t,
   displacement = false,
   strip = false,
+  precision = 5,
+  legend,
 }: {
+  precision?: number
+  legend?: (sample: Stats) => string
   strip?: boolean
   rows: Stats[]
   series: [string, string][]
@@ -114,7 +144,7 @@ function PlotLine({
         {series.map(([k, label], i) => (
           <span key={k}>
             <i style={{ background: palette[i] }} />
-            {label} <b>{log ? rows[idx][k].toExponential(2) : fmt(rows[idx][k], 5)}</b>
+            {label} <b>{log ? rows[idx][k].toExponential(2) : fmt(rows[idx][k], precision)}</b>
           </span>
         ))}
       </div>
@@ -149,17 +179,20 @@ function PlotLine({
           min={0}
           max={rows.length - 1}
           value={idx}
+          style={{ '--pct': (100 * idx) / Math.max(1, rows.length - 1) + '%' } as CSSProperties}
           disabled={rows.length === 1}
           onChange={(e) => set(+e.target.value)}
         />
         <span>
-          {strip
-            ? 'Y ' + fmt(rows[idx].yM, 3) + ' m'
-            : log
-              ? 'Newton ' + rows[idx].newton
-              : displacement
-                ? fmt(rows[idx].maxDispMm, 4) + ' mm'
-                : t('ステップ ', 'Step ') + rows[idx].stepFlow}
+          {legend
+            ? legend(rows[idx])
+            : strip
+              ? 'Y ' + fmt(rows[idx].yM, 3) + ' m'
+              : log
+                ? 'Newton ' + rows[idx].newton
+                : displacement
+                  ? fmt(rows[idx].maxDispMm, 4) + ' mm'
+                  : t('ステップ ', 'Step ') + rows[idx].stepFlow}
         </span>
       </div>
     </div>
@@ -193,6 +226,7 @@ export function Compare({
   if (rows.length < 2) return null
   const pressure = rows.some((r) => r.settings.mode === 'coupled')
   const thermal = rows.some((r) => r.settings.mode === 'heat')
+  const skin = rows.some((r) => r.settings.skinThicknessMm > 0)
   const titles = [
     t('条件', 'Case'),
     t('分割', 'Grid'),
@@ -205,7 +239,8 @@ export function Compare({
     'CD',
     ...(thermal ? [t('最高 °C', 'Peak °C')] : []),
     t('変位 mm', 'Disp. mm'),
-    t('応力 MPa', 'Stress MPa'),
+    skin ? t('内部 MPa', 'Core MPa') : t('応力 MPa', 'Stress MPa'),
+    ...(skin ? [t('外板 mm', 'Skin mm'), t('外板 kg', 'Skin kg'), t('外板 MPa', 'Skin MPa')] : []),
   ]
   return (
     <section className="vl-panel vl-compare">
@@ -240,13 +275,26 @@ export function Compare({
                       title={t('再計算', 'Run again')}
                     >
                       {i + 1} ·{' '}
-                      {external ? 'SU2' : fluid ? 'CFD' : s.mode === 'heat' ? t('熱', 'Heat') : ''}
+                      {a.solverRe
+                        ? s.wallLoad === 'total'
+                          ? 'P + τ'
+                          : 'P'
+                        : external
+                          ? a.solverLocal
+                            ? 'Euler'
+                            : 'SU2'
+                          : fluid
+                            ? 'CFD'
+                            : s.mode === 'heat'
+                              ? t('熱', 'Heat')
+                              : ''}
                       {solid && (s.mode === 'coupled' || s.mode === 'heat') ? ' › ' : ''}
                       {solid
                         ? s.law === 'linear'
                           ? t('線形', 'Linear')
-                          : s.law === 'j2'
-                            ? 'J2' + (s.cycle === 'unload' ? ' ↘' : '')
+                          : hasPlastic(s)
+                            ? (s.law === 'finiteJ2' ? t('有限J2', 'Finite J2') : 'J2') +
+                              (s.cycle === 'unload' ? ' ↘' : '')
                             : 'FEM'
                         : ''}
                       {flowState === 'snapshot' ? ' *' : ''}
@@ -255,15 +303,22 @@ export function Compare({
                   </th>
                   <td>{external && s.pressureGrid === 'tet4' ? 'TET4' : s.resolution}</td>
                   <td>{fluid || external ? s.angle + '°' : '—'}</td>
-                  <td>{fluid ? s.reynolds : '—'}</td>
+                  <td>{fluid ? s.reynolds : a.solverRe ? fmt(a.solverRe) : '—'}</td>
                   <td>{fluid ? fmt(a.flowTime, 2) : '—'}</td>
                   <td>{fluid ? s.margin : '—'}</td>
                   {pressure && <td>{s.mode === 'coupled' ? fmt(s.pressurePa, 1) : '—'}</td>}
-                  <td>{external ? fmt(a.meanCpLift, 4) : fluid ? fmt(a.meanLift, 4) : '—'}</td>
-                  <td>{external ? fmt(a.meanCpDrag, 4) : fluid ? fmt(a.meanDrag, 4) : '—'}</td>
+                  <td>{external || fluid ? fmt(a.meanLift, 5) : '—'}</td>
+                  <td>{external || fluid ? fmt(a.meanDrag, 5) : '—'}</td>
                   {thermal && <td>{s.mode === 'heat' ? fmt(a.maxC) : '—'}</td>}
                   <td>{solid ? fmt(a.maxDispMm, 4) : '—'}</td>
                   <td>{solid ? fmt(a.maxMisesMPa, 4) : '—'}</td>
+                  {skin && (
+                    <>
+                      <td>{fmt(s.skinThicknessMm, 3)}</td>
+                      <td>{fmt(a.skinMassKg, 2)}</td>
+                      <td>{s.skinThicknessMm ? fmt(a.skinMisesMPa, 4) : '—'}</td>
+                    </>
+                  )}
                 </tr>
               )
             })}
@@ -275,7 +330,7 @@ export function Compare({
           '条件名を選ぶとその設定で再計算します。全設定はCSVに含めています。',
           'Select a run to repeat it. The CSV includes all inputs.',
         )}
-        {rows.some((r) => r.settings.law === 'j2' && r.settings.cycle === 'unload') &&
+        {rows.some((r) => hasPlastic(r.settings) && r.settings.cycle === 'unload') &&
           t(' ↘ 除荷後の値', ' ↘ Unloaded state')}
         {rows.some((r) => r.flowState === 'snapshot') &&
           t(' * 流れの変化あり', ' * Flow still changing')}
@@ -285,7 +340,7 @@ export function Compare({
 }
 function SpanProfiles({ r, t }: { r: Result; t: T }) {
   const curves: { title: string; series: [string, string][] }[] = []
-  if (r.fields.SurfaceCp)
+  if (r.fields.SurfaceCp && !r.fields.Tractions)
     curves.push({
       title: t('圧力による揚力・抗力への寄与', 'Pressure lift and drag contributions'),
       series: [
@@ -293,7 +348,7 @@ function SpanProfiles({ r, t }: { r: Result; t: T }) {
         ['pressureDCD', 'ΔCD'],
       ],
     })
-  if (r.fields.Flow)
+  if (r.fields.Flow || r.fields.Tractions)
     curves.push(
       {
         title: t('揚力係数への寄与', 'Lift contribution'),
@@ -378,7 +433,8 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
   const solid = hasSolid(s),
     flow = !!r.fields.Flow,
     heat = s.mode === 'heat',
-    external = !!r.fields.SurfaceCp
+    external = !!r.fields.SurfaceCp,
+    viscous = !!r.fields.Tractions
   const vector = (...v: number[]) => v.map((x) => fmt(x, 5)).join(' / ')
   const force = a.loadFactor * Math.hypot(a.fx, a.fy, a.fz),
     imbalance = Math.hypot(
@@ -470,7 +526,7 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
           </div>
         </div>
       )}
-      {solid && s.law !== 'neo' && a.peakGradient > 0.05 && (
+      {solid && !largeStrain(s) && a.peakGradient > 0.05 && (
         <p className="vl-message is-alert">
           {t(
             '変位勾配の最大ノルムが0.05を超えました。微小変形の仮定を確認してください。',
@@ -484,21 +540,43 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
             <TriangleAlert />
             <div>
               <b>
-                {t('SU2 Eulerで計算済みの圧力場です。', 'Precomputed SU2 Euler pressure field.')}
+                {viscous
+                  ? t('SU2 RANSで計算済みの壁面荷重です。', 'Precomputed SU2 RANS wall loads.')
+                  : a.solverLocal
+                    ? t('Euler 3Dの壁面荷重を使用します。', 'Using Euler 3D wall loads.')
+                    : t(
+                        'SU2 Eulerで計算済みの圧力場です。',
+                        'Precomputed SU2 Euler pressure field.',
+                      )}
               </b>{' '}
-              {t(
-                '読み込んだ非粘性流の圧力を使い、構造を再計算します。格子と数値粘性は抗力や変形に影響します。',
-                'The structure is recomputed under the imported inviscid pressure. Grid and numerical dissipation affect drag and deformation.',
-              )}
+              {viscous
+                ? t(
+                    '主翼と胴体の半分を乱流モデルSAで解析し、鏡映しています。法線方向の粘性応力は転送されません。表示用の係数とy⁺は構造表面への補間値です。',
+                    'Spalart–Allmaras wing–body half-grid mirrored across the center plane. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated for display.',
+                  )
+                : t(
+                    '読み込んだ非粘性流の圧力を使い、構造を再計算します。格子と数値粘性は抗力や変形に影響します。',
+                    'The structure is recomputed under the imported inviscid pressure. Grid and numerical dissipation affect drag and deformation.',
+                  )}
             </div>
           </div>
           <section className="vl-panel vl-transfer" data-pressure-transfer>
             <h4>
-              {t('圧力から構造への片方向転送', 'One-way pressure transfer')} ·{' '}
-              {r.fields.Tets ? 'TET4' : 'HEX8'}
+              {viscous
+                ? t('壁面荷重の片方向転送', 'One-way wall load transfer')
+                : r.fields.CFDMotion
+                  ? t('変形後の圧力で構造を再計算', 'Frozen deformed pressure replay')
+                  : t('圧力から構造への片方向転送', 'One-way pressure transfer')}{' '}
+              · {r.fields.Tets ? 'TET4' : 'HEX8'}
             </h4>
             <p>
-              {t('各三角形の圧力係数 × 動圧', 'Triangle Cp × dynamic pressure')}{' '}
+              {viscous
+                ? s.wallLoad === 'total'
+                  ? t('圧力と接線摩擦 · 動圧', 'Pressure and tangential shear · q')
+                  : t('圧力のみ · 動圧', 'Pressure only · q')
+                : r.fields.CFDMotion
+                  ? t('変形後の面積と法線 · 圧力係数 × 動圧', 'Updated area and normal · Cp × q')
+                  : t('各三角形の圧力係数 × 動圧', 'Triangle Cp × dynamic pressure')}{' '}
               {fmt(s.pressurePa, 2)} Pa ·{' '}
               {r.fields.Tets
                 ? t('表面の共有節点に負荷します。', 'Loads act at shared boundary nodes.')
@@ -515,7 +593,34 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                   fmt(a.solverMach) + ' / ' + fmt(s.angle) + '° / ' + fmt(s.sideslip) + '°',
                 ],
                 [t('元の動圧', 'CFD dynamic pressure'), value(a.solverDynamicPa, 'Pa')],
-                ['log₁₀ RMS ρ', fmt(a.solverLogRho, 4)],
+                [
+                  a.solverLocal
+                    ? t('密度残差の常用対数', 'log₁₀ scaled density RMS')
+                    : 'log₁₀ RMS ρ',
+                  fmt(a.solverLogRho, 4),
+                ],
+                ...(a.solverLocal
+                  ? [
+                      [
+                        t('流れの相対残差', 'Relative flow residual'),
+                        a.solverRelative.toExponential(2),
+                      ],
+                      [t('圧力と数値反力の係数差', 'Pressure vs reaction ΔC'), fmt(a.solverGap, 6)],
+                    ]
+                  : []),
+                ...(viscous
+                  ? [
+                      ['Re / log₁₀ RMS ν̃', fmt(a.solverRe) + ' / ' + fmt(a.solverLogNu, 4)],
+                      [
+                        t('圧力成分 CL / CD', 'Pressure CL / CD'),
+                        vector(a.meanCpLift, a.meanCpDrag),
+                      ],
+                      [
+                        t('転送した摩擦成分 CL / CD', 'Applied shear CL / CD'),
+                        vector(a.meanLift - a.meanCpLift, a.meanDrag - a.meanCpDrag),
+                      ],
+                    ]
+                  : []),
                 ['Fx, Fy, Fz · N', vector(a.fx, a.fy, a.fz)],
                 ['Mx, My, Mz · N·m', vector(a.momentX, a.momentY, a.momentZ)],
                 [t('合力の転送誤差', 'Force transfer error'), a.transferN.toExponential(3) + ' N'],
@@ -525,6 +630,69 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                 ],
               ]}
             />
+            {r.fields.SkinMises && (
+              <div data-membrane-results>
+                <h4>{t('外板の膜応力と質量', 'Membrane stress and skin mass')}</h4>
+                <Facts
+                  rows={[
+                    [t('初期厚さ', 'Initial thickness'), value(s.skinThicknessMm, 'mm')],
+                    [t('三角形の数', 'Membrane triangles'), fmt(a.skinFaces, 0)],
+                    [t('初期面積', 'Initial area'), value(a.skinAreaM2, 'm²')],
+                    [t('外板のみの質量', 'Skin mass only'), value(a.skinMassKg, 'kg')],
+                    [
+                      t('外板の最大ミーゼス応力', 'Peak skin von Mises'),
+                      value(a.skinMisesMPa, 'MPa'),
+                    ],
+                    [t('外板の面積重み付き99%点', 'Area-weighted P99'), value(a.skinP99MPa, 'MPa')],
+                    [t('厚さ伸び比の最小値', 'Minimum thickness ratio'), fmt(a.minSkinStretch, 6)],
+                    [t('外板のひずみエネルギー', 'Skin strain energy'), value(a.skinEnergyJ, 'J')],
+                  ]}
+                />
+                <p>
+                  {t(
+                    '初期面積×厚さ×密度で求めた外板の質量です。機体の総質量や荷重には加算しません。内部と外板の変位は同じで、外板は全表面に一様に付いています。',
+                    'Skin mass equals initial area × thickness × density. It is separate from aircraft mass and applied loads. The uniform membrane shares displacements with the solid over the entire surface.',
+                  )}
+                </p>
+              </div>
+            )}
+            {r.fields.Tets && (
+              <div data-stress-distribution>
+                <h4>
+                  {r.fields.SkinMises
+                    ? t('内部のミーゼス応力', 'Core von Mises stress')
+                    : t('ミーゼス応力の分布', 'von Mises distribution')}
+                </h4>
+                <Facts
+                  rows={[
+                    [
+                      t('体積の99%が下回る値', '99th volume percentile'),
+                      value(a.misesP99MPa, 'MPa'),
+                    ],
+                    [
+                      t('体積の99.9%が下回る値', '99.9th volume percentile'),
+                      value(a.misesP999MPa, 'MPa'),
+                    ],
+                    [
+                      t('支持節点に接しない要素の最大', 'Peak away from fixed nodes'),
+                      value(a.maxFreeMisesMPa, 'MPa'),
+                    ],
+                  ]}
+                />
+                <p>
+                  {t(
+                    '変形前の要素体積で重み付けします。',
+                    'Weighted by undeformed element volume. ',
+                  )}
+                  {!!a.peakAtSupport &&
+                    t(
+                      '最大値は支持節点に接する要素で発生しています。',
+                      'Peak stress occurs next to the support.',
+                    )}
+                  {t('いずれも許容応力ではありません。', 'These are descriptive values only.')}
+                </p>
+              </div>
+            )}
             {r.fields.Tets && (
               <p>
                 {t('格子の体積', 'Mesh volume')} {value(a.meshVolume, 'm³')} ·{' '}
@@ -665,7 +833,7 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
                 ],
                 [t('モーメントの不釣り合い', 'Moment imbalance'), value(a.balanceNm, 'N·m')],
                 [t('ひずみエネルギー', 'Strain energy'), value(a.strainEnergyJ, 'J')],
-                s.law === 'neo'
+                largeStrain(s)
                   ? [
                       t('最小 J / 最大 J', 'Min / max det F'),
                       fmt(a.minJ, 7) + ' / ' + fmt(a.maxJ, 7),
@@ -755,5 +923,152 @@ export function Details({ r, t, id }: { r: Result; t: T; id: string }) {
         )}
       </p>
     </>
+  )
+}
+
+export function ExternalHistory({ demo, t }: { demo: string; t: T }) {
+  const [rows, setRows] = useState<Stats[]>()
+  const [error, setError] = useState(false)
+  const [key, choose] = useState('rho')
+  const [recent, zoom] = useState(false)
+  const rans = demo === 'rans'
+  const labels: Record<string, string> = {
+    rho: t('密度残差 · log₁₀ RMS', 'Density · log₁₀ RMS'),
+    ...(rans ? { nu: t('SA 乱流残差 · log₁₀ RMS', 'SA variable · log₁₀ RMS') } : {}),
+    cl: t('揚力 CL', 'Lift CL'),
+    cd: t('抗力 CD', 'Drag CD'),
+    cm: t('ピッチング CMy', 'Pitch CMy'),
+  }
+  const load = async () => {
+    setError(false)
+    try {
+      const file = await import('../../generated/volume-cfd-traces.json')
+      const samples: Record<string, number[][]> = file.default
+      setRows(
+        samples[demo].map(([stage, rho, cl, cd, cm, nu], index) => ({
+          stage,
+          stepFlow: index + 1,
+          rho,
+          cl,
+          cd,
+          cm,
+          nu,
+        })),
+      )
+    } catch {
+      setError(true)
+    }
+  }
+  const displayed = rows && (recent ? rows.slice(-100) : rows)
+  const stages = rows?.at(-1)?.stage || 1
+  const names = ['stepFlow', 'stage', 'rho', 'cl', 'cd', 'cm', ...(rans ? ['nu'] : [])]
+  const extent = displayed?.map((row) => row[key]) ?? []
+  const min = Math.min(...extent),
+    max = Math.max(...extent)
+  return (
+    <details
+      className="vl-panel vl-span vl-evidence"
+      data-external-history
+      onToggle={(e) => {
+        if (e.currentTarget.open && !rows) void load()
+      }}
+    >
+      <summary>SU2 · {t('CFDの収束履歴', 'CFD convergence')}</summary>
+      {error ? (
+        <p role="alert">
+          {t(
+            '履歴を取得できません。閉じてから再度お試しください。',
+            'Could not load the history. Reopen to try again.',
+          )}
+        </p>
+      ) : !displayed || !rows ? (
+        <p>{t('履歴を読み込み中…', 'Loading history…')}</p>
+      ) : (
+        <>
+          <div className="vl-panel-title">
+            <select
+              aria-label={t('収束履歴の量', 'Convergence metric')}
+              value={key}
+              data-trace-metric
+              onChange={(e) => choose(e.target.value)}
+            >
+              {Object.entries(labels).map(([name, label]) => (
+                <option key={name} value={name}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={t('表示範囲', 'Iteration range')}
+              value={recent ? 'last' : 'all'}
+              data-trace-range
+              onChange={(e) => zoom(e.target.value === 'last')}
+            >
+              <option value="all">
+                {t('全反復', 'All iterations')} · {rows.length}
+              </option>
+              {rows.length > 100 && <option value="last">{t('最後の100回', 'Last 100')}</option>}
+            </select>
+          </div>
+          <PlotLine
+            key={key + recent}
+            rows={displayed}
+            t={t}
+            series={[[key, labels[key]]]}
+            precision={8}
+            legend={(sample) =>
+              (stages > 1 ? t('段階 ', 'Stage ') + sample.stage + ' · ' : '') +
+              sample.stepFlow +
+              ' / ' +
+              rows.length
+            }
+          />
+          <Facts
+            rows={[
+              [t('最小 〜 最大', 'Min to max'), fmt(min, 8) + ' – ' + fmt(max, 8)],
+              [t('表示範囲の変動幅', 'Range in window'), (max - min).toExponential(3)],
+            ]}
+          />
+          <p>
+            {t(
+              '外部で計算した定常解の反復履歴です。横軸は反復回数です。',
+              'External steady-state solver history. The horizontal axis counts iterations.',
+            )}{' '}
+            {stages > 1 &&
+              t('再開点は ', 'New stages start at ') +
+                rows
+                  .filter((r, i) => i > 0 && r.stage !== rows[i - 1].stage)
+                  .map((r) => r.stepFlow)
+                  .join(', ') +
+                '.'}
+          </p>
+          <div className="vl-downloads">
+            <button
+              data-trace-save
+              onClick={() =>
+                csv(
+                  [
+                    [
+                      'iteration',
+                      'stage',
+                      'log10RMS_Rho',
+                      'CL',
+                      'CD',
+                      'CMy',
+                      ...(rans ? ['log10RMS_nu'] : []),
+                    ],
+                    ...rows.map((sample) => names.map((n) => sample[n])),
+                  ],
+                  demo + '-su2',
+                )
+              }
+            >
+              <Download />
+              {t('全履歴 CSV', 'Full history CSV')}
+            </button>
+          </div>
+        </>
+      )}
+    </details>
   )
 }

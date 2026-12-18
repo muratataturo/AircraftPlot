@@ -1,3 +1,4 @@
+import { hasPlastic } from './inputs'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -37,16 +38,21 @@ import {
   type EventData,
 } from './inputs'
 import { Controls } from './Controls'
+import { EulerLab } from './EulerLab'
 import { Figure, fmt } from './Figure'
 import { Evidence, referencePressure } from './Evidence'
 import { caution, review } from './review'
-import { Compare, Details, StatsLine } from './Results'
+import { Compare, Details, ExternalHistory, StatsLine } from './Results'
 import type { Scene } from './surface'
 import { exportJSON, exportStudy } from './export'
 import {
   localDefaults,
   crmCases,
-  isCRM,
+  tractionOwners,
+  wallMotion,
+  transportInput,
+  researchLink,
+  isResearch,
   meshCounts,
   rescale,
   type SurfaceFields,
@@ -184,6 +190,9 @@ export default function VolumeLab({
   const ref = useRef<HTMLDialogElement>(null),
     scroll = useRef<HTMLDivElement>(null)
   const solver = useRef<Worker | null>(null)
+  const [euler, openEuler] = useState(
+    () => new URLSearchParams(location.search).get('case') === 'euler',
+  )
   const [version, revise] = useState(0),
     [edit, editing] = useState(false),
     [copied, shared] = useState(false)
@@ -195,8 +204,13 @@ export default function VolumeLab({
   const [result, finish] = useState<Result>()
   const [serial, advance] = useState(0)
   const [local, select] = useState<LocalStudy>()
+  const [displayedPlot, displayPlot] = useState<string>()
   const s = local?.settings ?? defaults(draft)
-  const id = local ? 'stl-' + local.geometry.sha256.slice(0, 12) : draft.id
+  const id = local
+    ? isResearch(local.demo)
+      ? local.demo
+      : 'stl-' + local.geometry.sha256.slice(0, 12)
+    : draft.id
   const busy = !!progress
   const stale = result && signature(s) !== signature(result.settings)
   function patch(data: Partial<Inputs>, replace = false) {
@@ -209,6 +223,7 @@ export default function VolumeLab({
         if (replace && data.pressurePa == null) next.pressurePa = local.pressure.dynamicPa
         if (replace && data.pressureGrid == null && local.tetra) next.pressureGrid = 'tet4'
       }
+      if (next.mode !== 'coupled' || next.pressureGrid !== 'tet4') next.skinThicknessMm = 0
       select({ ...local, settings: next })
     } else
       change(
@@ -259,12 +274,17 @@ export default function VolumeLab({
       settings.resolution <= 36 &&
       settings.margin <= 0.5 &&
       settings.lengths <= (settings.resolution <= 24 ? 5 : 3) &&
-      settings.steps <= 5 &&
+      (settings.steps <= 5 ||
+        (draft.id === 'box' &&
+          !local &&
+          hasPlastic(settings) &&
+          settings.mode === 'solid' &&
+          settings.steps <= 8)) &&
       !webLimit(settings)
     )
   }
-  async function attach(files?: File[], demo: Demo = 'stl') {
-    const research = isCRM(demo)
+  async function attach(files?: File[], demo: Demo = 'stl', fem?: string, fromEuler = false) {
+    const research = isResearch(demo)
     const su2 = demo !== 'stl'
     if (solver.current) return
     editing(false)
@@ -290,17 +310,26 @@ export default function VolumeLab({
         recipe: Blob | undefined,
         tetra: Blob | undefined,
         name = research
-          ? 'CRM · M ' + crmCases[demo].mach + (crmCases[demo].muscl ? ' · MUSCL' : ' · Roe 1')
+          ? demo === 'bwb35'
+            ? 'BWB · FSI · M 0.35'
+            : demo === 'flex85'
+              ? 'CRM + VTP · FSI · M 0.85'
+              : demo === 'rans'
+                ? 'CRM · WB · RANS'
+                : (crmCases[demo].folder === 'vertical' ? 'CRM + VTP' : 'CRM') +
+                  ' · M ' +
+                  crmCases[demo].mach +
+                  (crmCases[demo].folder === 'vertical' || crmCases[demo].beta
+                    ? ' · β ' + (crmCases[demo].beta > 0 ? '+' : '') + crmCases[demo].beta + '°'
+                    : crmCases[demo].muscl
+                      ? ' · MUSCL'
+                      : ' · Roe 1')
           : su2
             ? 'SU2 · ' + t('全翼機', 'Lifting body')
             : 'lifting-body.stl'
       if (!files) {
         const fetchInput = async (ext: string) => {
-          const base = research
-            ? 'crm/' + (ext === 'json' ? demo : 'loads')
-            : su2
-              ? 'su2/loads'
-              : 'lifting-body'
+          const base = research ? transportInput(demo, ext) : su2 ? 'su2/loads' : 'lifting-body'
           const response = await fetch('./examples/volume/' + base + '.' + ext)
           if (!response.ok) throw Error('Demo unavailable')
           return response.blob()
@@ -338,8 +367,8 @@ export default function VolumeLab({
         if (
           recipe &&
           auto(next.settings) &&
-          (research || next.triangles.length <= 300000) &&
-          (!tetra || su2 || tetra.size < 1600000)
+          (research || fromEuler || next.triangles.length <= 300000) &&
+          (!tetra || fromEuler || su2 || tetra.size < 1600000)
         )
           solve(next.settings, next)
         else editing(true)
@@ -348,6 +377,7 @@ export default function VolumeLab({
         stl,
         recipe,
         recipeSHA256: files ? undefined : flowReference(demo)?.recipeSHA256,
+        fem: !files && research ? fem : undefined,
         tetra,
         unit: 'm',
         areaM2: 0,
@@ -384,6 +414,12 @@ export default function VolumeLab({
         if (study?.pressure && settings.mode === 'coupled') {
           data.fields.SurfaceCp = Float64Array.from(study.pressure.cp)
           data.fields.Triangles = study.triangles
+          if (study.pressure.motionM)
+            data.fields.CFDMotion = wallMotion(study.triangles, study.pressure.motionM)
+          if (study.pressure.vectors) {
+            data.fields.Tractions = Float64Array.from(study.pressure.vectors)
+            data.fields.Owners = tractionOwners(study.triangles, data.fields.Tractions)
+          }
         }
         show({ stats: data.stats, fields: data.fields })
         report({
@@ -446,9 +482,9 @@ export default function VolumeLab({
     // Known examples may run on open. Large user imports require an explicit click.
     const query = new URLSearchParams(location.search)
     const demo = query.get('case')
-    if ((demo === 'stl' || demo === 'su2' || isCRM(demo)) && !query.has('draft'))
-      void attach(undefined, demo)
-    else if (auto(s)) solve()
+    if ((demo === 'stl' || demo === 'su2' || isResearch(demo)) && !query.has('draft'))
+      void attach(undefined, demo, query.get('fem') ?? undefined)
+    else if (demo !== 'euler' && auto(s)) solve()
     return () => {
       solver.current?.terminate()
       solver.current = null
@@ -461,6 +497,8 @@ export default function VolumeLab({
     return () => clearTimeout(id)
   }, [copied])
   const link = (to?: string) => {
+    if (local?.pressure && isResearch(local.demo))
+      return researchLink(local.demo, s, local.pressure, lang, to, displayedPlot)
     const url = new URL(href({ ...draft, volume: volume(s) }, lang, pins, to, view))
     url.searchParams.set('show', 'volume')
     return url.href
@@ -476,7 +514,7 @@ export default function VolumeLab({
   const grid = preview?.stats ?? (!busy ? result?.stats : undefined)
   const stage = progress?.stage,
     active = progress?.stats
-  const increments = s.steps * (s.law === 'j2' && s.cycle === 'unload' ? 2 : 1)
+  const increments = s.steps * (hasPlastic(s) && s.cycle === 'unload' ? 2 : 1)
   const external = s.mode === 'coupled' && !!local?.pressure
   const fitted = external && s.pressureGrid === 'tet4'
   const fitting = busy && fitted && local?.tetra ? meshCounts(local.tetra) : undefined
@@ -499,368 +537,438 @@ export default function VolumeLab({
       className="vl-window"
       data-mode={s.mode}
       data-busy={busy}
-      aria-labelledby="vl-title"
+      aria-labelledby={euler ? 'el-title' : 'vl-title'}
       ref={ref}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
     >
-      <div className="vl-layout" data-edit={edit}>
-        <header className="vl-head">
-          {local ? <Boxes className="vl-stl-logo" /> : <Mini d={draft.d} paint={draft.paint} />}
-          <div className="vl-id">
-            <span>
-              {app} · {t('全機3D解析', 'Full airframe · 3D lab')}
-            </span>
-            <h2 id="vl-title">{local?.name ?? draft.name}</h2>
-          </div>
-          <div className="vl-actions">
-            {!local && (
-              <button
-                onClick={engineering}
-                title={t('熱、翼、電池の工学解析へ', 'Thermal, wing and battery studies')}
-                aria-label={t('工学解析', 'Engineering')}
-              >
-                <Activity />
-                <span>{t('工学解析', 'Engineering')}</span>
-              </button>
-            )}
-            <button
-              data-volume-json
-              title={t('条件と一致する計算結果を保存', 'Save inputs and matching results')}
-              aria-label={t('条件をJSONで保存', 'Save inputs as JSON')}
-              onClick={() =>
-                local
-                  ? exportStudy(local, stale ? undefined : result)
-                  : exportJSON({ ...draft, volume: volume(s) }, record, stale ? undefined : result)
-              }
-            >
-              <FileJson />
-              <span>JSON</span>
-            </button>
-            {!local && (
-              <>
+      {euler ? (
+        <EulerLab
+          lang={lang}
+          t={t}
+          close={close}
+          back={() => openEuler(false)}
+          transfer={(files) => {
+            openEuler(false)
+            void attach(files, 'stl', undefined, true)
+          }}
+        />
+      ) : (
+        <div className="vl-layout" data-edit={edit}>
+          <header className="vl-head">
+            {local ? <Boxes className="vl-stl-logo" /> : <Mini d={draft.d} paint={draft.paint} />}
+            <div className="vl-id">
+              <span>
+                {app} · {t('全機3D解析', 'Full airframe · 3D lab')}
+              </span>
+              <h2 id="vl-title">{local?.name ?? draft.name}</h2>
+            </div>
+            <div className="vl-actions">
+              {!local && (
                 <button
-                  onClick={copy}
-                  aria-label={
-                    copied ? t('コピー済み', 'Copied') : t('共有リンクをコピー', 'Share link')
-                  }
+                  onClick={engineering}
+                  title={t('熱、翼、電池の工学解析へ', 'Thermal, wing and battery studies')}
+                  aria-label={t('工学解析', 'Engineering')}
                 >
-                  {copied ? <Check /> : <Clipboard />}
-                  <span>{copied ? t('コピー済み', 'Copied') : t('共有', 'Share')}</span>
+                  <Activity />
+                  <span>{t('工学解析', 'Engineering')}</span>
                 </button>
-                <a
-                  className="vl-cross"
-                  href={link(destination)}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={t(destination + 'で開く', 'Open in ' + destination)}
-                >
-                  {destination}
-                  <ArrowUpRight />
-                </a>
-              </>
-            )}
-          </div>
-          <IconButton className="vl-close" title={t('閉じる', 'Close')} onClick={close}>
-            <X />
-          </IconButton>
-        </header>
-        <nav className="vl-modes" aria-label={t('全機解析の種類', 'Analysis type')}>
-          {modes.map(([m, Icon, ja, en]) => (
+              )}
+              <button
+                data-volume-json
+                title={t('条件と一致する計算結果を保存', 'Save inputs and matching results')}
+                aria-label={t('条件をJSONで保存', 'Save inputs as JSON')}
+                onClick={() =>
+                  local
+                    ? exportStudy(local, stale ? undefined : result)
+                    : exportJSON(
+                        { ...draft, volume: volume(s) },
+                        record,
+                        stale ? undefined : result,
+                      )
+                }
+              >
+                <FileJson />
+                <span>JSON</span>
+              </button>
+              {(!local || (isResearch(local.demo) && s.mode === 'coupled')) && (
+                <>
+                  <button
+                    onClick={copy}
+                    aria-label={
+                      copied ? t('コピー済み', 'Copied') : t('共有リンクをコピー', 'Share link')
+                    }
+                  >
+                    {copied ? <Check /> : <Clipboard />}
+                    <span>{copied ? t('コピー済み', 'Copied') : t('共有', 'Share')}</span>
+                  </button>
+                  <a
+                    className="vl-cross"
+                    href={link(destination)}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={t(destination + 'で開く', 'Open in ' + destination)}
+                  >
+                    {destination}
+                    <ArrowUpRight />
+                  </a>
+                </>
+              )}
+            </div>
+            <IconButton className="vl-close" title={t('閉じる', 'Close')} onClick={close}>
+              <X />
+            </IconButton>
+          </header>
+          <nav className="vl-modes" aria-label={t('全機解析の種類', 'Analysis type')}>
+            {modes.map(([m, Icon, ja, en]) => (
+              <button
+                type="button"
+                key={m}
+                data-volume-mode={m}
+                aria-pressed={s.mode === m}
+                disabled={busy}
+                onClick={() => {
+                  patch({ mode: m })
+                  editing(true)
+                }}
+              >
+                <Icon />
+                {m === 'coupled' && local?.pressure
+                  ? local.pressure.solver === 'Euler 3D'
+                    ? 'Euler → FEM'
+                    : 'SU2 → FEM'
+                  : s.law === 'linear' && m === 'solid'
+                    ? t('線形FEM', 'Linear FEM')
+                    : s.law === 'finiteJ2' && m === 'solid'
+                      ? t('有限ひずみJ2', 'Finite J2')
+                      : s.law === 'j2' && m === 'solid'
+                        ? t('弾塑性FEM', 'J2 FEM')
+                        : t(ja, en)}
+              </button>
+            ))}
             <button
               type="button"
-              key={m}
-              data-volume-mode={m}
-              aria-pressed={s.mode === m}
               disabled={busy}
-              onClick={() => {
-                patch({ mode: m })
-                editing(true)
-              }}
+              data-open-euler
+              aria-pressed={false}
+              aria-label={t('Euler 3D 圧縮性流れ', 'Euler 3D compressible flow')}
+              onClick={() => openEuler(true)}
             >
-              <Icon />
-              {m === 'coupled' && local?.pressure
-                ? 'SU2 → FEM'
-                : s.law === 'linear' && m === 'solid'
-                  ? t('線形FEM', 'Linear FEM')
-                  : s.law === 'j2' && m === 'solid'
-                    ? t('弾塑性FEM', 'J2 FEM')
-                    : t(ja, en)}
+              <Wind />
+              Euler 3D
             </button>
-          ))}
-          <span>
-            {t('概念設計用', 'Concept study')} ·{' '}
-            {local && !local.geometry.massKg
-              ? 'STL'
-              : fmt(local?.geometry.massKg ?? draft.d.mass, 2) + ' kg'}
-          </span>
-        </nav>
-        <button className="vl-mobile" onClick={() => editing(!edit)} aria-expanded={edit}>
-          {edit ? <Menu /> : <SlidersHorizontal />}
-          {edit ? t('結果に戻る', 'See results') : t('条件を編集', 'Edit inputs')}
-        </button>
-        <div className="vl-body">
-          <Controls
-            surface={{ local, leave, attach, update }}
-            s={s}
-            busy={busy}
-            draft={draft}
-            t={t}
-            patch={patch}
-            reset={(example) => patch(example ? cases[example] : {}, true)}
-            run={() => solve()}
-            cancel={cancel}
-            version={version}
-          />
-          <div className="vl-results" ref={scroll}>
-            {!local && review(draft.id) && (
-              <div className="vl-message is-alert" data-model-review={review(draft.id)}>
-                {caution(draft.id, t)}
-              </div>
-            )}
-            {busy && (
-              <section className="vl-progress" role="status">
-                <div>
-                  <strong>
-                    {stage === 'stl'
-                      ? t('STLを検証中', 'Checking STL')
-                      : stage === 'mesh'
-                        ? t('立体格子を生成中', 'Meshing solids')
-                        : stage === 'heat'
-                          ? t('温度分布を計算中', 'Solving conduction')
-                          : flow
-                            ? t('CFDを計算中', 'Solving flow')
-                            : t('FEMを計算中', 'Solving solid')}
-                  </strong>
-                  {stage !== 'stl' && stage !== 'mesh' && stage !== 'heat' && (
+            <span>
+              {t('概念設計用', 'Concept study')} ·{' '}
+              {local && !local.geometry.massKg
+                ? 'STL'
+                : fmt(local?.geometry.massKg ?? draft.d.mass, 2) + ' kg'}
+            </span>
+          </nav>
+          <button className="vl-mobile" onClick={() => editing(!edit)} aria-expanded={edit}>
+            {edit ? <Menu /> : <SlidersHorizontal />}
+            {edit ? t('結果に戻る', 'See results') : t('条件を編集', 'Edit inputs')}
+          </button>
+          <div className="vl-body">
+            <Controls
+              surface={{ local, leave, attach, update }}
+              s={s}
+              busy={busy}
+              draft={draft}
+              t={t}
+              patch={patch}
+              reset={(example) => patch(example ? cases[example] : {}, true)}
+              run={() => solve()}
+              cancel={cancel}
+              version={version}
+            />
+            <div className="vl-results" ref={scroll}>
+              {!local && review(draft.id) && (
+                <div className="vl-message is-alert" data-model-review={review(draft.id)}>
+                  {caution(draft.id, t)}
+                </div>
+              )}
+              {busy && (
+                <section className="vl-progress" role="status">
+                  <div>
+                    <strong>
+                      {stage === 'stl'
+                        ? t('STLを検証中', 'Checking STL')
+                        : stage === 'mesh'
+                          ? t('立体格子を生成中', 'Meshing solids')
+                          : stage === 'heat'
+                            ? t('温度分布を計算中', 'Solving conduction')
+                            : flow
+                              ? t('CFDを計算中', 'Solving flow')
+                              : t('FEMを計算中', 'Solving solid')}
+                    </strong>
+                    {stage !== 'stl' && stage !== 'mesh' && stage !== 'heat' && (
+                      <span>
+                        {flow
+                          ? (active?.stepFlow || 0) + ' / ' + stepsFor(s)
+                          : t('荷重 ', 'Load ') +
+                            (active?.step || 1) +
+                            ' / ' +
+                            increments +
+                            ' · Newton ' +
+                            (active?.newton || 0)}
+                      </span>
+                    )}
+                    <button onClick={cancel} data-stop-solve>
+                      <Square />
+                      {t('停止', 'Stop')}
+                    </button>
+                  </div>
+                  <progress max={1} value={Math.min(0.995, ratio)} />
+                </section>
+              )}
+              {error && (
+                <div role="alert" data-volume-error={error.code} className="vl-message is-alert">
+                  <TriangleAlert />
+                  <span>
+                    {t(...(reasons[error.code] ?? reasons[0]))}
+                    {error.code === 4 && error.info
+                      ? ' ' + t('領域の数 ', 'Regions ') + error.info.components
+                      : ''}
+                    {error.info?.relative
+                      ? ' · ' + t('残差 ', 'Residual ') + error.info.relative.toExponential(2)
+                      : ''}
+                  </span>
+                </div>
+              )}
+              {stopped && (
+                <p className="vl-message" role="status">
+                  {t(
+                    '停止しました。途中の計算値は採用していません。',
+                    'Stopped. Partial results were discarded.',
+                  )}
+                </p>
+              )}
+              {result && !busy && (changed || error || stopped) && (
+                <p className="vl-message is-alert" data-stale>
+                  {t(
+                    '以下は前回完了した計算です。新しい条件は未反映です。',
+                    'Last completed run shown below. New inputs are pending.',
+                  )}
+                </p>
+              )}
+              {grid && (
+                <div className="vl-gridline" data-volume-grid>
+                  <b>
+                    <Grid3X3 />
+                    {fmt(fitting?.e ?? grid.solidCells)} {t('立体要素', 'solid cells')}
+                  </b>
+                  {grid.stepFlow > 0 && (
                     <span>
-                      {flow
-                        ? (active?.stepFlow || 0) + ' / ' + stepsFor(s)
-                        : t('荷重 ', 'Load ') +
-                          (active?.step || 1) +
-                          ' / ' +
-                          increments +
-                          ' · Newton ' +
-                          (active?.newton || 0)}
+                      {fmt(grid.gridCells - grid.solidCells)} {t('流体セル', 'fluid cells')}
                     </span>
                   )}
-                  <button onClick={cancel} data-stop-solve>
-                    <Square />
-                    {t('停止', 'Stop')}
-                  </button>
+                  {(busy ? fitted : result?.fields.Tets) ? (
+                    <span>
+                      TET4 · {fmt(fitting?.n ?? grid.nodes)} {t('節点', 'nodes')}
+                    </span>
+                  ) : (
+                    <span>Δx {fmt(grid.h, 4)} m</span>
+                  )}
+                  {grid.chordCells > 0 && (
+                    <span
+                      title={t(
+                        '主翼面積 ÷ 翼幅 ÷ 格子幅。複葉と箱翼は片面の面積。',
+                        'Wing area / span / cell size. Half the area for biplanes and box wings.',
+                      )}
+                    >
+                      {t('平均翼弦', 'Mean chord')} {fmt(grid.chordCells, 2)} {t('セル', 'cells')}
+                    </span>
+                  )}
+                  {(busy ? fitted : result?.fields.Tets) ? (
+                    <span>{t('外形に沿う四面体', 'Boundary-fitted tetrahedra')}</span>
+                  ) : (
+                    <span>
+                      {grid.nx} × {grid.ny} × {grid.nz}
+                    </span>
+                  )}
                 </div>
-                <progress max={1} value={Math.min(0.995, ratio)} />
-              </section>
-            )}
-            {error && (
-              <div role="alert" data-volume-error={error.code} className="vl-message is-alert">
-                <TriangleAlert />
-                <span>
-                  {t(...(reasons[error.code] ?? reasons[0]))}
-                  {error.code === 4 && error.info
-                    ? ' ' + t('領域の数 ', 'Regions ') + error.info.components
-                    : ''}
-                  {error.info?.relative
-                    ? ' · ' + t('残差 ', 'Residual ') + error.info.relative.toExponential(2)
-                    : ''}
-                </span>
-              </div>
-            )}
-            {stopped && (
-              <p className="vl-message" role="status">
-                {t(
-                  '停止しました。途中の計算値は採用していません。',
-                  'Stopped. Partial results were discarded.',
-                )}
-              </p>
-            )}
-            {result && !busy && (changed || error || stopped) && (
-              <p className="vl-message is-alert" data-stale>
-                {t(
-                  '以下は前回完了した計算です。新しい条件は未反映です。',
-                  'Last completed run shown below. New inputs are pending.',
-                )}
-              </p>
-            )}
-            {grid && (
-              <div className="vl-gridline" data-volume-grid>
-                <b>
-                  <Grid3X3 />
-                  {fmt(fitting?.e ?? grid.solidCells)} {t('立体要素', 'solid cells')}
-                </b>
-                {grid.stepFlow > 0 && (
-                  <span>
-                    {fmt(grid.gridCells - grid.solidCells)} {t('流体セル', 'fluid cells')}
-                  </span>
-                )}
-                {(busy ? fitted : result?.fields.Tets) ? (
-                  <span>
-                    TET4 · {fmt(fitting?.n ?? grid.nodes)} {t('節点', 'nodes')}
-                  </span>
+              )}
+              {busy ? (
+                preview ? (
+                  <div className="vl-complete" key={serial + 1}>
+                    <Figure
+                      key={external ? 'field' : 'preview'}
+                      id={id}
+                      triangles={local?.triangles}
+                      demo={local?.demo}
+                      scene={preview}
+                      d={draft.d}
+                      settings={s}
+                      t={t}
+                    />
+                  </div>
                 ) : (
-                  <span>Δx {fmt(grid.h, 4)} m</span>
-                )}
-                {grid.chordCells > 0 && (
-                  <span
-                    title={t(
-                      '主翼面積 ÷ 翼幅 ÷ 格子幅。複葉と箱翼は片面の面積。',
-                      'Wing area / span / cell size. Half the area for biplanes and box wings.',
-                    )}
-                  >
-                    {t('平均翼弦', 'Mean chord')} {fmt(grid.chordCells, 2)} {t('セル', 'cells')}
-                  </span>
-                )}
-                {(busy ? fitted : result?.fields.Tets) ? (
-                  <span>{t('外形に沿う四面体', 'Boundary-fitted tetrahedra')}</span>
-                ) : (
-                  <span>
-                    {grid.nx} × {grid.ny} × {grid.nz}
-                  </span>
-                )}
-              </div>
-            )}
-            {busy ? (
-              preview ? (
-                <div className="vl-complete" key={serial + 1}>
+                  <div className="vl-loading">{t('数値計算を準備中…', 'Preparing solver…')}</div>
+                )
+              ) : result ? (
+                <div className="vl-complete" key={serial} data-volume-ready={serial}>
+                  <StatsLine r={result} t={t} />
                   <Figure
-                    key={external ? 'field' : 'preview'}
+                    key="field"
                     id={id}
                     triangles={local?.triangles}
                     demo={local?.demo}
-                    scene={preview}
+                    scene={result}
+                    onPlot={displayPlot}
                     d={draft.d}
-                    settings={s}
+                    settings={result.settings}
                     t={t}
                   />
-                </div>
-              ) : (
-                <div className="vl-loading">{t('数値計算を準備中…', 'Preparing solver…')}</div>
-              )
-            ) : result ? (
-              <div className="vl-complete" key={serial} data-volume-ready={serial}>
-                <StatsLine r={result} t={t} />
-                <Figure
-                  key="field"
-                  id={id}
-                  triangles={local?.triangles}
-                  demo={local?.demo}
-                  scene={result}
-                  d={draft.d}
-                  settings={result.settings}
-                  t={t}
-                />
-                <div className="vl-row">
-                  {!local && (
-                    <a
-                      className="vl-batch-link"
-                      target="_blank"
-                      rel="noreferrer"
-                      href={'./?creative=' + draft.id + '&lang=' + lang + '&show=volume-data'}
-                    >
-                      {t('全機の結果一覧', 'All 3D results')}
-                      <ArrowUpRight />
-                    </a>
-                  )}
-                  <p>
-                    {t(
-                      'ドラッグで回転・断面移動 · 指した位置の値を表示',
-                      'Drag to rotate or pan slices · point to inspect',
+                  <div className="vl-row">
+                    {!local && (
+                      <a
+                        className="vl-batch-link"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={'./?creative=' + draft.id + '&lang=' + lang + '&show=volume-data'}
+                      >
+                        {t('全機の結果一覧', 'All 3D results')}
+                        <ArrowUpRight />
+                      </a>
                     )}
-                  </p>
-                  {!stale &&
-                    (local?.demo === 'crm85' || local?.demo === 'crm85m') &&
-                    external &&
-                    local.pressure && (
+                    <p>
+                      {t(
+                        'ドラッグで回転・断面移動 · 指した位置の値を表示',
+                        'Drag to rotate or pan slices · point to inspect',
+                      )}
+                    </p>
+                    {!stale &&
+                      (local?.demo === 'crm85' ||
+                        local?.demo === 'crm85m' ||
+                        local?.demo === 'fin85') &&
+                      external &&
+                      local.pressure && (
+                        <button
+                          data-equal-pressure
+                          onClick={() =>
+                            repeat({
+                              ...result.settings,
+                              pressurePa:
+                                s.pressurePa === referencePressure
+                                  ? local.pressure!.dynamicPa
+                                  : referencePressure,
+                            })
+                          }
+                        >
+                          <ArrowRightLeft />
+                          {s.pressurePa === referencePressure
+                            ? t('M 0.85の動圧に戻す', 'Restore M 0.85 q')
+                            : t('動圧をM 0.35にそろえる', 'Match M 0.35 q')}
+                        </button>
+                      )}
+                    {!stale && result.fields.Tractions && external && (
                       <button
-                        data-equal-pressure
+                        data-switch-load
                         onClick={() =>
                           repeat({
                             ...result.settings,
-                            pressurePa:
-                              s.pressurePa === referencePressure
-                                ? local.pressure!.dynamicPa
-                                : referencePressure,
+                            wallLoad: s.wallLoad === 'total' ? 'pressure' : 'total',
                           })
                         }
                       >
                         <ArrowRightLeft />
-                        {s.pressurePa === referencePressure
-                          ? t('M 0.85の動圧に戻す', 'Restore M 0.85 q')
-                          : t('動圧をM 0.35にそろえる', 'Match M 0.35 q')}
+                        {s.wallLoad === 'total'
+                          ? t('圧力のみと比較', 'Compare pressure only')
+                          : t('壁面摩擦を含める', 'Include wall shear')}
                       </button>
                     )}
-                  {!stale && local?.tetra && external && (
-                    <button
-                      data-switch-mesh
-                      onClick={() =>
-                        repeat({ ...result.settings, pressureGrid: fitted ? 'hex8' : 'tet4' })
-                      }
-                    >
-                      <ArrowRightLeft />
-                      {fitted
-                        ? t('六面体と比較', 'Compare HEX8')
-                        : t('四面体と比較', 'Compare TET4')}
-                    </button>
-                  )}
-                  {!stale &&
-                    !result.fields.Tets &&
-                    refine &&
-                    refine > result.settings.resolution && (
+                    {!stale && fitted && (
                       <button
-                        data-refine
-                        onClick={() => repeat({ ...result.settings, resolution: refine })}
+                        data-switch-skin
+                        onClick={() =>
+                          repeat({
+                            ...result.settings,
+                            skinThicknessMm: s.skinThicknessMm > 0 ? 0 : 2,
+                          })
+                        }
                       >
-                        <Grid3X3 />
-                        {t('格子比較', 'Refine')} {result.settings.resolution} → {refine}
+                        <ArrowRightLeft />
+                        {s.skinThicknessMm > 0
+                          ? t('外板を外して比較', 'Compare without skin')
+                          : t('外板2 mmを追加', 'Add 2 mm skin')}
                       </button>
                     )}
-                  {!stale && result.fields.Flow && s.lengths < 8 && (
-                    <button
-                      data-extend-time
-                      onClick={() =>
-                        repeat({ ...result.settings, lengths: Math.min(8, 2 * s.lengths) })
-                      }
-                    >
-                      <Wind />
-                      {t('時間を延長', 'Run longer')} {fmt(Math.min(8, 2 * s.lengths))} L/U
-                    </button>
+                    {!stale && local?.tetra && external && !s.skinThicknessMm && (
+                      <button
+                        data-switch-mesh
+                        onClick={() =>
+                          repeat({ ...result.settings, pressureGrid: fitted ? 'hex8' : 'tet4' })
+                        }
+                      >
+                        <ArrowRightLeft />
+                        {fitted
+                          ? t('六面体と比較', 'Compare HEX8')
+                          : t('四面体と比較', 'Compare TET4')}
+                      </button>
+                    )}
+                    {!stale &&
+                      !result.fields.Tets &&
+                      refine &&
+                      refine > result.settings.resolution && (
+                        <button
+                          data-refine
+                          onClick={() => repeat({ ...result.settings, resolution: refine })}
+                        >
+                          <Grid3X3 />
+                          {t('格子比較', 'Refine')} {result.settings.resolution} → {refine}
+                        </button>
+                      )}
+                    {!stale && result.fields.Flow && s.lengths < 8 && (
+                      <button
+                        data-extend-time
+                        onClick={() =>
+                          repeat({ ...result.settings, lengths: Math.min(8, 2 * s.lengths) })
+                        }
+                      >
+                        <Wind />
+                        {t('時間を延長', 'Run longer')} {fmt(Math.min(8, 2 * s.lengths))} L/U
+                      </button>
+                    )}
+                    {!stale && hasSolid(result.settings) && (
+                      <button
+                        data-law-compare
+                        onClick={() =>
+                          repeat({ ...result.settings, law: s.law === 'neo' ? 'linear' : 'neo' })
+                        }
+                      >
+                        <ArrowRightLeft />
+                        {s.law === 'neo'
+                          ? t('線形と比較', 'Compare linear')
+                          : t('超弾性と比較', 'Compare hyperelastic')}
+                      </button>
+                    )}
+                  </div>
+                  <Compare rows={rows} t={t} id={id} rerun={repeat} disabled={busy} />
+                  {result.fields.SurfaceCp && local?.demo && local.demo !== 'stl' && (
+                    <ExternalHistory key={local.demo} demo={local.demo} t={t} />
                   )}
-                  {!stale && hasSolid(result.settings) && (
-                    <button
-                      data-law-compare
-                      onClick={() =>
-                        repeat({ ...result.settings, law: s.law === 'neo' ? 'linear' : 'neo' })
-                      }
-                    >
-                      <ArrowRightLeft />
-                      {s.law === 'neo'
-                        ? t('線形と比較', 'Compare linear')
-                        : t('超弾性と比較', 'Compare hyperelastic')}
-                    </button>
+                  {(result.fields.Flow || (result.fields.SurfaceCp && local?.demo)) && (
+                    <Evidence
+                      key={id}
+                      demo={result.fields.SurfaceCp ? local?.demo : undefined}
+                      t={t}
+                      initial={id}
+                    />
                   )}
+                  <Details r={result} t={t} id={id} />
                 </div>
-                <Compare rows={rows} t={t} id={id} rerun={repeat} disabled={busy} />
-                {(result.fields.Flow || (result.fields.SurfaceCp && local?.demo)) && (
-                  <Evidence
-                    key={id}
-                    demo={result.fields.SurfaceCp ? local?.demo : undefined}
-                    t={t}
-                    initial={id}
-                  />
-                )}
-                <Details r={result} t={t} id={id} />
-              </div>
-            ) : (
-              <div className="vl-loading">
-                {local ? <Boxes /> : <Mini d={draft.d} paint={draft.paint} />}
-                <p>{prompt}</p>
-              </div>
-            )}
+              ) : (
+                <div className="vl-loading">
+                  {local ? <Boxes /> : <Mini d={draft.d} paint={draft.paint} />}
+                  <p>{prompt}</p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </dialog>
   )
 }

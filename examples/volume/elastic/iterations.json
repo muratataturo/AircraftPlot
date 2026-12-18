@@ -1,0 +1,383 @@
+[
+  {
+    "iteration": 0,
+    "relaxation": 1.0,
+    "thresholds": {
+      "interfaceMm": 0.05,
+      "relativeL2": 0.0001,
+      "deltaCL": 1e-05,
+      "deltaCD": 1e-05,
+      "deltaCMy": 1e-05
+    },
+    "interfaceMm": 353.98652497235423,
+    "relativeL2": 1.0,
+    "deltaCL": null,
+    "deltaCD": null,
+    "deltaCMy": null,
+    "settled": false,
+    "fluid": {
+      "CFx": 0.03280589423,
+      "CFy": 0.0002301177078,
+      "CFz": 0.4861553843,
+      "CMx": 4.305822583e-05,
+      "CMy": -0.008768132638,
+      "CMz": -1.956039873e-05,
+      "CL": 0.4842616991,
+      "CD": 0.05398047031,
+      "CSF": 0.0002301177078
+    },
+    "logRho": -9.007102028,
+    "innerIterations": 467,
+    "integrationError": 4.791687879812656e-12,
+    "transferError": 6.494804694057166e-15,
+    "motionMaxMm": 0.0,
+    "solid": {
+      "maxDispMm": 353.98652497235423,
+      "maxMisesMPa": 83.3588810369557,
+      "misesP99MPa": 21.84257509735206,
+      "relative": 3.9951318793943e-10,
+      "minJ": 0.998551765961549
+    },
+    "minFluidJ": 1.0,
+    "maxFluidJ": 1.0,
+    "referenceSHA256": {
+      "fluid.su2": "94e206d908d9389e7d100609a401e3dfb9d18669d01c41c1d457a09292e756af",
+      "wing.cfg": "3ea0d1533f6bd2c138f24cb285942394135ca103d5165ffdee3eed03e7a5374f",
+      "loads.stl": "0428e8f64d3b383af0c3f4154b06f5713da4f9ab8edd2c1ad29feed4b5288318",
+      "loads.tet": "1d91f92aa700a0bc87bb0bd565d5cdbe82e43f0b3fb9a4fc37df641506523389",
+      "loads.json": "7ec31211dbf7d38497406341b7ef1c853e247694698299a5fcf46faa36ccc1a9"
+    },
+    "runSHA256": {
+      "fluid.su2": "94e206d908d9389e7d100609a401e3dfb9d18669d01c41c1d457a09292e756af",
+      "wing.cfg": "3ea0d1533f6bd2c138f24cb285942394135ca103d5165ffdee3eed03e7a5374f",
+      "history.csv": "8f5014207f1e774913445ac38207e292cf829221361ab9ef13b673a82250ba64",
+      "surface.csv": "46218368e84e4e068ba3081e1121ed201865b300cb5114f677494e63cb7c05db"
+    },
+    "nextGrid": {
+      "minFluidJ": 0.9334796266106478,
+      "maxFluidJ": 1.0728791086946838,
+      "harmonicResidual": 9.936673620169643e-11
+    },
+    "nextSHA256": {
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "fluid.su2": "283b90de2674d482942e7ec6172d969050410bd49c74174c469803f1b40f1d27"
+    },
+    "recipeSHA256": "7ec31211dbf7d38497406341b7ef1c853e247694698299a5fcf46faa36ccc1a9"
+  },
+  {
+    "iteration": 1,
+    "relaxation": 1.0,
+    "thresholds": {
+      "interfaceMm": 0.05,
+      "relativeL2": 0.0001,
+      "deltaCL": 1e-05,
+      "deltaCD": 1e-05,
+      "deltaCMy": 1e-05
+    },
+    "interfaceMm": 34.10120113871072,
+    "relativeL2": 0.10378305984719563,
+    "deltaCL": 0.023845162899999994,
+    "deltaCD": 0.0017618132500000008,
+    "deltaCMy": 0.0018813765049999999,
+    "settled": false,
+    "fluid": {
+      "CFx": 0.03208586923,
+      "CFy": 0.0002258843865,
+      "CFz": 0.4622560675,
+      "CMx": 2.233249196e-05,
+      "CMy": -0.006886756133,
+      "CMz": -1.963241759e-05,
+      "CL": 0.4604165362,
+      "CD": 0.05221865706,
+      "CSF": 0.0002258843865
+    },
+    "logRho": -9.005706288,
+    "innerIterations": 481,
+    "integrationError": 4.0921266375448795e-11,
+    "transferError": 5.495603971894525e-15,
+    "motionMaxMm": 353.9865249723545,
+    "solid": {
+      "maxDispMm": 319.8874126663619,
+      "maxMisesMPa": 76.62589290266031,
+      "misesP99MPa": 19.85161467076524,
+      "relative": 3.8610225347213005e-10,
+      "minJ": 0.9986680102572053
+    },
+    "minFluidJ": 0.9334796266106478,
+    "maxFluidJ": 1.0728791086946838,
+    "referenceSHA256": {
+      "fluid.su2": "94e206d908d9389e7d100609a401e3dfb9d18669d01c41c1d457a09292e756af",
+      "wing.cfg": "3ea0d1533f6bd2c138f24cb285942394135ca103d5165ffdee3eed03e7a5374f",
+      "loads.stl": "0428e8f64d3b383af0c3f4154b06f5713da4f9ab8edd2c1ad29feed4b5288318",
+      "loads.tet": "1d91f92aa700a0bc87bb0bd565d5cdbe82e43f0b3fb9a4fc37df641506523389",
+      "loads.json": "7ec31211dbf7d38497406341b7ef1c853e247694698299a5fcf46faa36ccc1a9"
+    },
+    "runSHA256": {
+      "fluid.su2": "283b90de2674d482942e7ec6172d969050410bd49c74174c469803f1b40f1d27",
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "history.csv": "f603f446aa52e040958e1650c5295c696c6c39c6781be816745490d2d61c50ac",
+      "surface.csv": "6afd0839e0636403fbdea29ebc0fdd566061cfd4a4522372718ee7edad90243b"
+    },
+    "nextGrid": {
+      "minFluidJ": 0.9399807693275688,
+      "maxFluidJ": 1.0656104131841382,
+      "harmonicResidual": 9.93156114075122e-11
+    },
+    "nextSHA256": {
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "fluid.su2": "59690c3511314b30979f8ad9d7b0f1e92d69a1da43fd6bd9494b0369e699f7c3"
+    },
+    "recipeSHA256": "fa52dfbcb3e599c859553c2f952bfe45e8afddd9412f9ba0bbaac2e128a12126"
+  },
+  {
+    "iteration": 2,
+    "relaxation": 1.0,
+    "thresholds": {
+      "interfaceMm": 0.05,
+      "relativeL2": 0.0001,
+      "deltaCL": 1e-05,
+      "deltaCD": 1e-05,
+      "deltaCMy": 1e-05
+    },
+    "interfaceMm": 3.1766303303509176,
+    "relativeL2": 0.009488911311499768,
+    "deltaCL": 0.002120748100000014,
+    "deltaCD": 0.00014440086999999852,
+    "deltaCMy": 0.00017862336000000045,
+    "settled": false,
+    "fluid": {
+      "CFx": 0.03213762692,
+      "CFy": 0.000226083663,
+      "CFz": 0.4643810958,
+      "CMx": 2.655511265e-05,
+      "CMy": -0.007065379493,
+      "CMz": -1.995185562e-05,
+      "CL": 0.4625372843,
+      "CD": 0.05236305793,
+      "CSF": 0.000226083663
+    },
+    "logRho": -9.006017954,
+    "innerIterations": 495,
+    "integrationError": 1.9908852344485695e-11,
+    "transferError": 9.992007221626409e-16,
+    "motionMaxMm": 319.8874126663626,
+    "solid": {
+      "maxDispMm": 323.0638315282318,
+      "maxMisesMPa": 77.24355566191456,
+      "misesP99MPa": 20.042754642809097,
+      "relative": 3.7975470206210115e-10,
+      "minJ": 0.9986573485142746
+    },
+    "minFluidJ": 0.9399807693275688,
+    "maxFluidJ": 1.0656104131841382,
+    "referenceSHA256": {
+      "fluid.su2": "94e206d908d9389e7d100609a401e3dfb9d18669d01c41c1d457a09292e756af",
+      "wing.cfg": "3ea0d1533f6bd2c138f24cb285942394135ca103d5165ffdee3eed03e7a5374f",
+      "loads.stl": "0428e8f64d3b383af0c3f4154b06f5713da4f9ab8edd2c1ad29feed4b5288318",
+      "loads.tet": "1d91f92aa700a0bc87bb0bd565d5cdbe82e43f0b3fb9a4fc37df641506523389",
+      "loads.json": "7ec31211dbf7d38497406341b7ef1c853e247694698299a5fcf46faa36ccc1a9"
+    },
+    "runSHA256": {
+      "fluid.su2": "59690c3511314b30979f8ad9d7b0f1e92d69a1da43fd6bd9494b0369e699f7c3",
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "history.csv": "1583860e434572ad2500c73712893de94b77c5df3d381f6ed1c2d37c6bbb09d4",
+      "surface.csv": "b442f93ddf9a18d0881950d7533a05f43485938a1e2935d16a698b4608dd1ba1"
+    },
+    "nextGrid": {
+      "minFluidJ": 0.9393736337619716,
+      "maxFluidJ": 1.0662799960229998,
+      "harmonicResidual": 9.931910619828645e-11
+    },
+    "nextSHA256": {
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "fluid.su2": "a5d866f1e0914ec2a6ee9660a39628150dd60c5b4b4b9ca13b902cf172b9b29d"
+    },
+    "recipeSHA256": "96e7c43454a0e1d19a4a0ad3140fd4102fff3a82a01fb7b072344588809ce9e0"
+  },
+  {
+    "iteration": 3,
+    "relaxation": 1.0,
+    "thresholds": {
+      "interfaceMm": 0.05,
+      "relativeL2": 0.0001,
+      "deltaCL": 1e-05,
+      "deltaCD": 1e-05,
+      "deltaCMy": 1e-05
+    },
+    "interfaceMm": 0.32457761094716386,
+    "relativeL2": 0.0009256277872801043,
+    "deltaCL": 0.0002002363000000451,
+    "deltaCD": 1.3643359999995774e-05,
+    "deltaCMy": 1.7412711000000698e-05,
+    "settled": false,
+    "fluid": {
+      "CFx": 0.03213273074,
+      "CFy": 0.0002266843583,
+      "CFz": 0.464180455,
+      "CMx": 2.450041549e-05,
+      "CMy": -0.007047966782,
+      "CMz": -1.980725413e-05,
+      "CL": 0.462337048,
+      "CD": 0.05234941457,
+      "CSF": 0.0002266843583
+    },
+    "logRho": -9.008112487,
+    "innerIterations": 496,
+    "integrationError": 4.8679282826924464e-11,
+    "transferError": 6.661338147750939e-15,
+    "motionMaxMm": 323.0638315282323,
+    "solid": {
+      "maxDispMm": 322.73927710499277,
+      "maxMisesMPa": 77.18181968987192,
+      "misesP99MPa": 20.02237222191947,
+      "relative": 3.511242931468166e-10,
+      "minJ": 0.9986584145121736
+    },
+    "minFluidJ": 0.9393736337619716,
+    "maxFluidJ": 1.0662799960229998,
+    "referenceSHA256": {
+      "fluid.su2": "94e206d908d9389e7d100609a401e3dfb9d18669d01c41c1d457a09292e756af",
+      "wing.cfg": "3ea0d1533f6bd2c138f24cb285942394135ca103d5165ffdee3eed03e7a5374f",
+      "loads.stl": "0428e8f64d3b383af0c3f4154b06f5713da4f9ab8edd2c1ad29feed4b5288318",
+      "loads.tet": "1d91f92aa700a0bc87bb0bd565d5cdbe82e43f0b3fb9a4fc37df641506523389",
+      "loads.json": "7ec31211dbf7d38497406341b7ef1c853e247694698299a5fcf46faa36ccc1a9"
+    },
+    "runSHA256": {
+      "fluid.su2": "a5d866f1e0914ec2a6ee9660a39628150dd60c5b4b4b9ca13b902cf172b9b29d",
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "history.csv": "0d0ab035ba25ff601d6fd5b6c230aba6841e0e2a39bd5fce7af2df2731733e43",
+      "surface.csv": "b11ee22ca9adb0e9dd1fb9bad77443f61aa5789f9240caad590e6ccf3bed6bcd"
+    },
+    "nextGrid": {
+      "minFluidJ": 0.9394359573479963,
+      "maxFluidJ": 1.0662177863696856,
+      "harmonicResidual": 9.947829187054824e-11
+    },
+    "nextSHA256": {
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "fluid.su2": "1fe33db008f30a1d0f7dd1d6015fa16847b62bd4226cd3a28d3d79f676bd84db"
+    },
+    "recipeSHA256": "52eb9ea60635fee08f9c90cf14675e44ac2f6f18bc27f54555a7e889d311778a"
+  },
+  {
+    "iteration": 4,
+    "relaxation": 1.0,
+    "thresholds": {
+      "interfaceMm": 0.05,
+      "relativeL2": 0.0001,
+      "deltaCL": 1e-05,
+      "deltaCD": 1e-05,
+      "deltaCMy": 1e-05
+    },
+    "interfaceMm": 0.030707545041638452,
+    "relativeL2": 8.728873370335694e-05,
+    "deltaCL": 1.928440000004139e-05,
+    "deltaCD": 1.3216599999976708e-06,
+    "deltaCMy": 1.6527230000005708e-06,
+    "settled": false,
+    "fluid": {
+      "CFx": 0.03213320997,
+      "CFy": 0.0002267667542,
+      "CFz": 0.4641997787,
+      "CMx": 2.479787383e-05,
+      "CMy": -0.007049619505,
+      "CMz": -1.979681105e-05,
+      "CL": 0.4623563324,
+      "CD": 0.05235073623,
+      "CSF": 0.0002267667542
+    },
+    "logRho": -9.009895254,
+    "innerIterations": 495,
+    "integrationError": 1.917122016692474e-11,
+    "transferError": 9.71445146547012e-16,
+    "motionMaxMm": 322.73927710499265,
+    "solid": {
+      "maxDispMm": 322.7699826051383,
+      "maxMisesMPa": 77.1877706106072,
+      "misesP99MPa": 20.024113468450096,
+      "relative": 3.8181987817995886e-10,
+      "minJ": 0.9986583117755353
+    },
+    "minFluidJ": 0.9394359573479963,
+    "maxFluidJ": 1.0662177863696856,
+    "referenceSHA256": {
+      "fluid.su2": "94e206d908d9389e7d100609a401e3dfb9d18669d01c41c1d457a09292e756af",
+      "wing.cfg": "3ea0d1533f6bd2c138f24cb285942394135ca103d5165ffdee3eed03e7a5374f",
+      "loads.stl": "0428e8f64d3b383af0c3f4154b06f5713da4f9ab8edd2c1ad29feed4b5288318",
+      "loads.tet": "1d91f92aa700a0bc87bb0bd565d5cdbe82e43f0b3fb9a4fc37df641506523389",
+      "loads.json": "7ec31211dbf7d38497406341b7ef1c853e247694698299a5fcf46faa36ccc1a9"
+    },
+    "runSHA256": {
+      "fluid.su2": "1fe33db008f30a1d0f7dd1d6015fa16847b62bd4226cd3a28d3d79f676bd84db",
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "history.csv": "9d80c95feb5ba06f7b1fb37aad12e4d6fcaceecbce6266caac15fba70fca66ad",
+      "surface.csv": "dbdc379305ee5c09b328df0bb8fb36422f56524dd8e251334d7c34cbd9fd9dc8"
+    },
+    "nextGrid": {
+      "minFluidJ": 0.9394300825305089,
+      "maxFluidJ": 1.066223595628215,
+      "harmonicResidual": 9.943507260648755e-11
+    },
+    "nextSHA256": {
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "fluid.su2": "8aa54012e6d8fdbbba388973dfcf98c8b7702c0d0a864e0dd4f492859a56e03c"
+    },
+    "recipeSHA256": "34a6b9e82bb67983e17665dc047fe5033cbdc13431266523292ecdb59b2edd3e"
+  },
+  {
+    "iteration": 5,
+    "relaxation": 1.0,
+    "thresholds": {
+      "interfaceMm": 0.05,
+      "relativeL2": 0.0001,
+      "deltaCL": 1e-05,
+      "deltaCD": 1e-05,
+      "deltaCMy": 1e-05
+    },
+    "interfaceMm": 0.002704230348724797,
+    "relativeL2": 7.714513219019216e-06,
+    "deltaCL": 1.6292000000195372e-06,
+    "deltaCD": 1.1893000000096077e-07,
+    "deltaCMy": 1.4828900000030815e-07,
+    "settled": true,
+    "fluid": {
+      "CFx": 0.03213316222,
+      "CFy": 0.0002267362862,
+      "CFz": 0.4641981458,
+      "CMx": 2.477367048e-05,
+      "CMy": -0.007049471216,
+      "CMz": -1.980124059e-05,
+      "CL": 0.4623547032,
+      "CD": 0.0523506173,
+      "CSF": 0.0002267362862
+    },
+    "logRho": -9.005647128,
+    "innerIterations": 478,
+    "integrationError": 4.2201520056295294e-11,
+    "transferError": 4.274358644806853e-15,
+    "motionMaxMm": 322.7699826051386,
+    "solid": {
+      "maxDispMm": 322.7672785611618,
+      "maxMisesMPa": 77.18724909954918,
+      "misesP99MPa": 20.02396028078051,
+      "relative": 3.5871729697505793e-10,
+      "minJ": 0.9986583207751245
+    },
+    "minFluidJ": 0.9394300825305089,
+    "maxFluidJ": 1.066223595628215,
+    "referenceSHA256": {
+      "fluid.su2": "94e206d908d9389e7d100609a401e3dfb9d18669d01c41c1d457a09292e756af",
+      "wing.cfg": "3ea0d1533f6bd2c138f24cb285942394135ca103d5165ffdee3eed03e7a5374f",
+      "loads.stl": "0428e8f64d3b383af0c3f4154b06f5713da4f9ab8edd2c1ad29feed4b5288318",
+      "loads.tet": "1d91f92aa700a0bc87bb0bd565d5cdbe82e43f0b3fb9a4fc37df641506523389",
+      "loads.json": "7ec31211dbf7d38497406341b7ef1c853e247694698299a5fcf46faa36ccc1a9"
+    },
+    "runSHA256": {
+      "fluid.su2": "8aa54012e6d8fdbbba388973dfcf98c8b7702c0d0a864e0dd4f492859a56e03c",
+      "wing.cfg": "7a4dec02cab1fcc70e1cb8746a7ca8a08101310dd69093b220eeeafdbe5692a5",
+      "history.csv": "0912e22cb5b34446b1f4814056ec0f39507749fad341db4a796a236ee10f6209",
+      "surface.csv": "c19e79a9e3242e15dffce9971f8292faf470abe3a34f7a8d087f697bc29bf892"
+    },
+    "recipeSHA256": "cd9393254a3686c0635aef198b731c7432817afedadb79ce6c1a18505d0461a3"
+  }
+]

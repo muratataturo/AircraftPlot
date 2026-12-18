@@ -1,0 +1,44 @@
+[
+  {
+    "level": "L1",
+    "configuration": {
+      "mach": 0.85,
+      "angle": 2.791,
+      "temperature": 310.9277778,
+      "reynolds": 5000000.0,
+      "iterations": 1500,
+      "restart": false,
+      "cfl": 50.0,
+      "linear_steps": 5
+    },
+    "result": {
+      "iterations": 1500,
+      "logRho": -5.277113451,
+      "logNu": -7.721850608,
+      "range100": {
+        "CD": 8.739463000000114e-05,
+        "CL": 0.0011131171000000606,
+        "CMy": 0.0008046971999999958
+      },
+      "limits100": {
+        "CD": 1e-05,
+        "CL": 0.0001,
+        "CMy": 0.0001
+      },
+      "settled": false,
+      "half": {
+        "CFx": 0.003248548926,
+        "CFy": 0.1107224256,
+        "CFz": 0.5726410252,
+        "CMx": 0.971729309,
+        "CMy": -0.117291303,
+        "CMz": -0.112447241,
+        "CD": 0.03112823455,
+        "CL": 0.5718035763
+      }
+    },
+    "restartSHA256": "a5393574f4194674a58732ba4ecd30c9daaeb09f641804cbb3d038fa99545dab",
+    "history.csv": "e3832379c8654e9c85521e70c4a658e512c4a0ade2bf952b3bb1f889dc59de8b",
+    "wing.cfg": "442055854066efa25afb7b46149b66aa6b22aeded9113ca3c11d76d7787f105f"
+  }
+]
