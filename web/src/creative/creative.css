@@ -2748,3 +2748,42 @@ body:has(.cr-full) {
   accent-color: var(--accent);
   margin: 0 0 8px;
 }
+
+.cr-tool-row .cr-engineering {
+  color: var(--accent);
+  font-weight: 650;
+  background: color-mix(in srgb, var(--tint) 55%, var(--paper));
+}
+.cr-tool-row .cr-engineering:hover {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@media (min-width: 801px) and (max-width: 1280px) {
+  .cr-tool-row .cr-segments button {
+    padding-inline: 8px;
+  }
+  .cr-tool-row .cr-bookmark span {
+    display: none;
+  }
+}
+@media (min-width: 1051px) and (max-width: 1190px),
+  (max-width: 870px) and (min-width: 801px),
+  (max-width: 570px) {
+  .cr-tool-row .cr-segments button svg {
+    display: none;
+  }
+}
+@media (max-width: 405px) {
+  .cr-tool-row .cr-segments button {
+    padding-inline: 5px;
+  }
+  .cr-edit-phone svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .cr-tool-row .cr-segments button {
+    padding-inline: 4px;
+    font-size: 10.5px;
+  }
+}

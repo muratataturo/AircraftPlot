@@ -6,6 +6,10 @@
 
 [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja) と [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) のどちらでも、ボックス翼、翼胴一体機、eVTOL、太陽電池機、水素機を試せます。スライダーで条件を変えてから Creative Mode で開くと、元の案と比較できます。[初期案のJSONと資料](examples/)も用意しています。
 
+## 工学解析
+
+どの案でも「解析」を開き、飛行区間・熱・熱応力・構造・弾塑性・電池を調べられます。対象外のモデルには理由が表示されます。[手順とモジュールの計算式](ENGINEERING.md)、[5機の条件](examples/engineering/)、[テーパー比4通りの構造比較](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=engineering&module=structure&compare=table6) を収録しています。
+
 ## 最初の実験
 
 1. [ボックス翼で600案を生成](https://muratataturo.github.io/IAEA/?creative=box&show=explore&lang=ja)します。[Xuらの論文](https://doi.org/10.3390/aerospace13111060)の表6に合わせて、翼面積6通り、翼幅5通り、翼面荷重5通り、先細り比4通りを組み合わせています。総質量も翼面積と翼面荷重に応じて変わります。
@@ -106,7 +110,7 @@ assert len(candidates) == 4
 
 With AircraftPlot installed, use `python -m aircraftplot.creative --read modified.json --mesh modified.obj` or `from aircraftplot import concept` and `concept("bwb", span=80).save("wing.obj")`. GLB uses metres and Y up. OBJ and native mesh CSV use X aft, Y spanwise and Z up. The browser exports visible parts at their displayed positions. The Python models represent the assembled concept.
 
-The single-design JSON schema is `aero-design/1`. Importers check the complete `design` object and recompute results. An unknown or incompatible catalog ID falls back to a matching template. The web importer accepts files up to 1 MiB. The CLI batch without a source includes the 12,242 source records and the 18 research examples. The downloadable archives also include all 28 starting layouts. Extract a ZIP and open `index.html` for offline lookup.
+The single-design JSON schema is `aero-design/1`. Importers check the complete `design` object and recompute results. An unknown or incompatible catalog ID falls back to a matching template. The web importer accepts files up to 4 MiB. Optional `aero-study/1` overrides and duty segments travel with each study. See [Engineering](ENGINEERING.md#english-guide) for the modular analysis CLI and its separate batch export. The original Creative Mode CLI batch without a source includes the 12,242 source records and the 18 research examples. The downloadable archives also include all 28 starting layouts. Extract a ZIP and open `index.html` for offline lookup.
 
 | Column family | Interpretation |
 | --- | --- |

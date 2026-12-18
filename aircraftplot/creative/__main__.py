@@ -84,6 +84,24 @@ def report(key, d=None):
     }
 
 
+def restore_identity(record, data):
+    """Carry only validated editable metadata across CLI round trips."""
+    if isinstance(data.get("name"), str):
+        record["name"] = data["name"][:90]
+    if data.get("paint") in ("blue", "teal", "slate", "rose", "orange"):
+        record["paint"] = data["paint"]
+    if isinstance(data.get("inspiration"), str) and re.fullmatch(
+        r"10\.\d{4,9}/[-._;()/:a-z0-9]{1,160}", data["inspiration"], re.IGNORECASE
+    ):
+        record["inspiration"] = data["inspiration"]
+    if "engineering" in data:
+        from .engineering import validate_study
+
+        if data["engineering"] is None:
+            raise ValueError("Expected an aero-study/1 object")
+        record["engineering"] = validate_study(data["engineering"])
+
+
 def batch_rows(source=None, cases=None):
     if cases is None:
         cases = (
@@ -187,8 +205,7 @@ def main(argv=None):
                     print(k, r["name"], r.get("variant", ""), grade(r), sep="\t")
             return
         key = args.key
-        title = ""
-        paint = inspiration = None
+        data = {}
         if args.read:
             data = json.loads(args.read.read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict) or data.get("schema") != "aero-design/1":
@@ -197,14 +214,6 @@ def main(argv=None):
             key = data.get("id")
             if not isinstance(key, str) or key not in catalog():
                 key = "new-" + d["layout"]
-            if data.get("paint") in ("blue", "teal", "slate", "rose", "orange"):
-                paint = data["paint"]
-            if isinstance(data.get("inspiration"), str) and re.fullmatch(
-                r"10\.\d{4,9}/[-._;()/:a-z0-9]{1,160}", data["inspiration"], re.IGNORECASE
-            ):
-                inspiration = data["inspiration"]
-            if isinstance(data.get("name"), str):
-                title = data["name"][:90]
         else:
             d = design(key)
         for expr in args.set:
@@ -229,16 +238,11 @@ def main(argv=None):
                 "usable": args.usable,
                 **balance(d, args.balance, args.usable),
             }
-        if paint:
-            item["paint"] = paint
-        if inspiration:
-            item["inspiration"] = inspiration
-        if title:
-            item["name"] = title
+        restore_identity(item, data)
         if args.glb:
             from .glb import glb
 
-            args.glb.write_bytes(glb(d, paint or item["paint"], item["name"], item["source"]))
+            args.glb.write_bytes(glb(d, item["paint"], item["name"], item["source"]))
         if plot and args.mesh:
             from ..concept import concept
 

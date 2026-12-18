@@ -95,6 +95,7 @@ export function scenario(draft: Draft, r?: Entry) {
     name: draft.name,
     paint: draft.paint,
     inspiration: draft.inspiration,
+    engineering: draft.engineering,
     reference: r?.check,
     source: r?.link,
     origin: r?.origin,
@@ -116,7 +117,8 @@ export function saveJSON(draft: Draft, r: Entry) {
     draft.id + '.json',
   )
 }
-export function saveCases(drafts: Draft[], lookup: Map<string, Entry>) {
+export async function saveCases(drafts: Draft[], lookup: Map<string, Entry>) {
+  const { summary } = await import('./engineering/compute')
   const data = drafts.map((x) => scenario(x, lookup.get(x.id)))
   const rows: Record<string, unknown>[] = data.map((a) => ({
     id: a.id,
@@ -131,7 +133,16 @@ export function saveCases(drafts: Draft[], lookup: Map<string, Entry>) {
     ...Object.fromEntries(Object.entries(a.reference || {}).map(([k, v]) => ['reported_' + k, v])),
     ...Object.fromEntries(Object.entries(a.design).map(([k, v]) => ['scenario_' + k, v])),
     ...Object.fromEntries(Object.entries(a.metrics).map(([k, v]) => ['estimate_' + k, v])),
+    ...summary(a.design, a.engineering),
   }))
   const keys = Array.from(new Set(rows.flatMap((row) => Object.keys(row))))
-  csv([keys, ...rows.map((row) => keys.map((k) => safeCell(row[k])))], drafts[0].id + '-comparison')
+  csv(
+    [
+      keys,
+      ...rows.map((row) =>
+        keys.map((k) => (typeof row[k] === 'number' ? row[k] : safeCell(row[k]))),
+      ),
+    ],
+    drafts[0].id + '-comparison',
+  )
 }

@@ -113,7 +113,14 @@ export type Entry = Facts & {
   base: Design
   search: string
 }
-export type Draft = { inspiration?: string; id: string; name: string; d: Design; paint: string }
+export type Draft = {
+  engineering?: import('./engineering/types').Study
+  inspiration?: string
+  id: string
+  name: string
+  d: Design
+  paint: string
+}
 export type View = {
   mode: 'solid' | 'wire' | 'points'
   explode: boolean

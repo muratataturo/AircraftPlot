@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
+  Activity,
   ArrowLeft,
   ArrowUpRight,
   BookOpen,
@@ -23,6 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import { Dialog, IconButton, Tools, query, useLanguage } from '../common'
+import { preset as engineeringPreset } from './engineering/study'
 import { ExampleLink } from './ExampleLink'
 import { app, destination, meshActions, Stage, start } from '../creativeHost'
 import {
@@ -52,15 +54,25 @@ import { Inspector, Assumptions, type Panel } from './Inspector'
 import { Performance, Summary, Compare } from './Performance'
 import { saveCases, saveJSON, selected, metricTitle, formatted } from './metrics'
 import { Mini } from './Drawing'
-import { evaluate } from '../generated/kernel'
+import { evaluate, variations } from '../generated/kernel'
 import './creative.css'
 
 const Layouts = lazy(() => import('./Layouts'))
 const Papers = lazy(() => import('./Papers'))
 const Explorer = lazy(() => import('./Explorer'))
+const Engineering = lazy(() => import('./engineering/Engineering'))
 const storage = 'muratataturo.aero.1'
 type Modal =
-  'layouts' | 'papers' | 'explore' | 'data' | 'library' | 'guide' | 'name' | 'remove' | null
+  | 'engineering'
+  | 'layouts'
+  | 'papers'
+  | 'explore'
+  | 'data'
+  | 'library'
+  | 'guide'
+  | 'name'
+  | 'remove'
+  | null
 type Tab = 'design' | 'performance' | 'compare'
 type Project = { draft: Draft; pins: Draft[] }
 type History = { past: Project[]; now: Project; next: Project[] }
@@ -118,7 +130,26 @@ function initial(atlas: Atlas, id: string) {
         invalid: false,
       }
     }
+    if (
+      id === 'box' &&
+      query.get('compare') === 'table6' &&
+      !query.has('draft') &&
+      !query.has('pin')
+    ) {
+      const candidates = variations(fallback.d, 'table6', 1)
+        .map((delta) => ({ ...fallback.d, ...delta }))
+        .filter((d) => d.span <= 24.05 && (evaluate(d).ld ?? 0) >= 15)
+      if (candidates.length !== 4) throw Error('Table 6 grid')
+      const [draft, ...pins] = candidates.map((d) => ({
+        ...fallback,
+        d,
+        name: 'DOXWING · λ ' + d.taper.toFixed(2),
+      }))
+      return { draft, pins, invalid: false }
+    }
     const draft = query.has('draft') ? asKnown(decode(query.get('draft')!), atlas) : fallback
+    if (query.get('preset') === draft.id && !draft.engineering)
+      draft.engineering = engineeringPreset(draft.id)
     const pins = query
       .getAll('pin')
       .slice(0, 3)
@@ -206,6 +237,7 @@ function Bench({
       value === 'data' ||
       value === 'layouts' ||
       value === 'guide' ||
+      value === 'engineering' ||
       value === 'explore'
       ? value
       : null
@@ -322,7 +354,7 @@ function Bench({
   }
   async function openFile(f: File) {
     try {
-      if (f.size > 1024 * 1024) throw Error('size')
+      if (f.size > 4 * 1024 * 1024) throw Error('size')
       const p = parseJSON(await f.text())
       if (!atlas.entries.has(p.id) && !atlas.ready) {
         report(
@@ -331,6 +363,7 @@ function Bench({
         return
       }
       pick(p)
+      if (p.engineering) show('engineering')
       report(
         p.id !== refFor(p, atlas.entries).id
           ? t(
@@ -605,6 +638,20 @@ function Bench({
                   {k === 'compare' && pins.length > 0 && <b>{pins.length}</b>}
                 </button>
               ))}
+              <button
+                type="button"
+                className="cr-engineering"
+                data-engineering
+                aria-haspopup="dialog"
+                onClick={() => show('engineering')}
+                title={t(
+                  '熱・構造・弾塑性・電池の解析',
+                  'Thermal, structures, plasticity & battery sizing',
+                )}
+              >
+                <Activity />
+                {t('解析', 'Analysis')}
+              </button>
             </div>
             <button
               className="cr-edit-phone"
@@ -809,6 +856,33 @@ function Bench({
       )}
       {modal === 'data' && (
         <Browser atlas={atlas} t={t} pick={pick} close={close} report={report} />
+      )}
+      {modal === 'engineering' && (
+        <Suspense
+          fallback={
+            <div role="status" className="cr-toast">
+              {t('解析を読み込み中…', 'Loading engineering modules…')}
+            </div>
+          }
+        >
+          <Engineering
+            draft={draft}
+            record={record}
+            pins={pins}
+            view={view}
+            lang={lang}
+            t={t}
+            close={close}
+            lookup={atlas.entries}
+            revise={(next) =>
+              commit({ draft: next, pins: free && !equivalent ? [...pins, draft] : pins })
+            }
+            pin={() => makePin(draft)}
+            unpin={(i) => commit({ ...now, pins: pins.filter((_, j) => i !== j) })}
+            pinned={equivalent}
+            change={(next, group) => change(next, group)}
+          />
+        </Suspense>
       )}
       {modal === 'explore' && (
         <Suspense

@@ -36,6 +36,10 @@ jobs:
           python -m aircraftplot.creative --read scenario.json --set speed=211.5 --save changed.json
           python -m aircraftplot.creative --papers "box wing" > matches.txt
           test -s a320.glb && test -s changed.json && test -s matches.txt
+          python -m aircraftplot.creative.engineering evlift --fixed-kg 2700 --save engineering.json --csv trace.csv
+          python -m aircraftplot.creative.engineering --read engineering.json --module restraint --save restrained.json
+          python -m aircraftplot.creative.engineering --source studies --batch studies.csv
+          test -s trace.csv && test -s restrained.json && test -s studies.csv
 
   web:
     runs-on: ubuntu-latest

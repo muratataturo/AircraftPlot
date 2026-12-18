@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Activity,
   Archive,
   ArrowRight,
   ArrowUpRight,
@@ -23,6 +24,7 @@ import { encode, fresh, studies } from './catalog'
 import { Mini, Projection, type Angle } from './Drawing'
 import { fieldName, fields } from './fields'
 import { guides, type Guide } from './guides'
+import { exercises } from './engineering/study'
 import { formatted, metricTitle, saveJSON, type Metric } from './metrics'
 import { number, type Draft, type Design } from './types'
 import '../base.css'
@@ -187,6 +189,19 @@ function Experiment({
   const format = (n: number) => number(n, fields[field][3]) + (unit ? ' ' + unit : '')
   const baseline = edited ? start : undefined
   const explore = editor(lang, start) + '&show=explore'
+  const engineering =
+    editor(lang, draft, baseline) +
+    '&show=engineering&module=' +
+    exercises[id].module +
+    '&preset=' +
+    id
+  const labNames: Record<string, [string, string]> = {
+    box: ['翼の降伏と除荷後の変形', 'Wing yielding and residual curvature'],
+    bwb: ['荷重倍数1.5での翼のたわみ', 'Wing deflection at 1.5 g'],
+    evlift: ['電池の最適化と機体質量の反復計算', 'Battery sizing and mass iteration'],
+    solar: ['気温と冷却による部品温度の変化', 'Component heating and cooling'],
+    freya: ['電動化を仮定した電池の選定', 'Pack sizing for an electric conversion'],
+  }
   return (
     <article className="ex-card" data-example={id}>
       <div className="ex-heading">
@@ -256,6 +271,14 @@ function Experiment({
             {t('初期案も比較用に引き継ぎます。', 'The original will be pinned for comparison.')}
           </p>
         )}
+        <a className="ex-engineering" href={engineering}>
+          <Activity />
+          <span>
+            <b>{t('工学解析', 'Engineering')}</b>
+            {t(...labNames[id])}
+          </span>
+          <ArrowRight />
+        </a>
         {id === 'box' && (
           <div className="ex-sweep">
             <a href={explore} className="ex-explore">
@@ -265,6 +288,13 @@ function Experiment({
             </a>
             <a href={explore + '&cap=24.05&goal=15'} className="ex-filtered">
               {t('翼幅 ≤ 24.05 m、揚抗比 ≥ 15 の4案', '4 matches · span ≤ 24.05 m, L/D ≥ 15')}
+              <ChevronRight />
+            </a>
+            <a
+              href={editor(lang, start) + '&show=engineering&module=structure&compare=table6'}
+              className="ex-beams"
+            >
+              {t('4案の応力・たわみを比較', 'Compare stress and deflection for the four designs')}
               <ChevronRight />
             </a>
           </div>
@@ -298,6 +328,12 @@ function Experiment({
           <a href="./box-600.csv" download>
             <Table2 />
             {t('600案のCSV', '600-case CSV')}
+          </a>
+        )}
+        {id === 'box' && (
+          <a href="./engineering/box-600-engineering.csv" download>
+            <Table2 />
+            {t('600案の工学解析CSV', '600-case engineering CSV')}
           </a>
         )}
       </div>
@@ -412,6 +448,21 @@ function Gallery() {
               <a
                 key={entry.id}
                 href={'#' + entry.id}
+                onClick={(e) => {
+                  if (e.button !== 0 || e.altKey || e.metaKey || e.shiftKey || e.ctrlKey) return
+                  // Update the editor in the same event as the navigation. A queued
+                  // hashchange can otherwise erase the first edit on the new aircraft.
+                  const next = '#' + entry.id
+                  if (location.hash !== next) {
+                    try {
+                      history.pushState(null, '', next)
+                    } catch {
+                      return // Let the browser follow the anchor.
+                    }
+                  }
+                  e.preventDefault()
+                  set(selection())
+                }}
                 data-case={entry.id}
                 aria-current={example === entry ? 'page' : undefined}
                 title={t(...entry.title)}
@@ -456,6 +507,10 @@ function Gallery() {
           rel="noreferrer"
         >
           GitHub · examples <ArrowUpRight />
+        </a>
+        <a href="./engineering/engineering-examples.zip" download>
+          <Download />
+          {t('5機の工学解析結果', 'Engineering results')} · ZIP
         </a>
         <a href="./creative-examples.zip" download>
           <Download />

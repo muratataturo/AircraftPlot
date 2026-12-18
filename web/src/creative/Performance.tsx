@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useRef, useMemo } from 'react'
+import { lazy, Suspense, useLayoutEffect, useState, useRef, useMemo } from 'react'
 import { ArrowLeftRight, ChartNoAxesCombined, ChevronRight, Download, X } from 'lucide-react'
 import { csv, IconButton, clamp } from '../common'
 import { evaluate } from '../generated/kernel'
@@ -405,6 +405,7 @@ export function Performance({ draft, record, patch, t, pin }: Controls & { pin?:
   )
 }
 
+const EngineeringRows = lazy(() => import('./engineering/CompareRows'))
 type Comparison = {
   t: T
   draft: Draft
@@ -582,6 +583,9 @@ export function Compare({ t, draft, pins, remove, exchange, lookup }: Comparison
                 ))}
               </tr>
             ))}
+            <Suspense fallback={null}>
+              <EngineeringRows drafts={rows} t={t} />
+            </Suspense>
             <tr>
               <th colSpan={rows.length + 1} className="cr-divider">
                 {t('入力条件', 'Inputs')}

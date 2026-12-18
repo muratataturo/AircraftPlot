@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aircraftplot"
-version = "1.1.0"
-description = "Parametric aircraft meshes, point clouds and 3D plots from CSV"
+version = "1.2.0"
+description = "Parametric aircraft meshes, 3D plots and modular engineering studies"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT AND Apache-2.0 AND CC-BY-SA-4.0 AND GPL-3.0-only"
@@ -32,7 +32,7 @@ packages = ["aircraftplot"]
 "AircraftData" = "aircraftplot/data"
 
 [tool.hatch.build.targets.sdist]
-include = ["/aircraftplot", "/AircraftData", "/tests", "/scripts", "/examples", "/README.md", "/CREATIVE.md", "/LICENSE", "/pyproject.toml", "/view.py", "/arguments.py", "/helper.py", "/component.py", "/main_*.py"]
+include = ["/aircraftplot", "/AircraftData", "/tests", "/scripts", "/examples", "/README.md", "/CREATIVE.md", "/ENGINEERING.md", "/LICENSE", "/pyproject.toml", "/view.py", "/arguments.py", "/helper.py", "/component.py", "/main_*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

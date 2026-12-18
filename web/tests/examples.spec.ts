@@ -197,3 +197,26 @@ test('examples serve real JSON, GLB, CSV and ZIP downloads at the gallery path',
   }
   expect(archive).toContain('box-600.csv')
 })
+
+test('changing an example updates the editor before the next input and preserves history', async ({
+  page,
+}) => {
+  await page.goto('./examples/?lang=ja#box')
+  for (const id of ['evlift', 'freya', 'bwb', 'solar']) {
+    const active = await page.locator('[data-case=' + id + ']').evaluate(async (a) => {
+      ;(a as HTMLAnchorElement).click()
+      await Promise.resolve()
+      return document.querySelector<HTMLElement>('.ex-card')?.dataset.example
+    })
+    expect(active).toBe(id)
+    await page.locator('.ex-try').click()
+    await expect(page.locator('.ex-reset')).toBeEnabled()
+  }
+  await expect(page).toHaveURL(/#solar\?sun=4$/)
+  await page.goBack()
+  await expect(page.locator('.ex-card')).toHaveAttribute('data-example', 'bwb')
+  await expect(page.getByRole('slider')).toHaveValue('225')
+  await page.goForward()
+  await expect(page.locator('.ex-card')).toHaveAttribute('data-example', 'solar')
+  await expect(page.getByRole('slider')).toHaveValue('4')
+})

@@ -1,0 +1,22 @@
+{
+  "box": {
+    "module": "plasticity",
+    "settings": {"momentScale": 1.5}
+  },
+  "bwb": {
+    "module": "structure",
+    "settings": {"distribution": "chord", "gLoad": 1.5, "selfWeight": "on"}
+  },
+  "evlift": {
+    "module": "battery",
+    "settings": {"coupling": "on", "fixedKg": 2700}
+  },
+  "solar": {
+    "module": "thermal",
+    "settings": {"ambientShift": 10, "coolingW": 0.025, "limitC": 75}
+  },
+  "freya": {
+    "module": "battery",
+    "settings": {"profile": "electric"}
+  }
+}

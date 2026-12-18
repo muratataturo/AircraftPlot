@@ -14,6 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pscript
 
+from scripts.engineering_web import build_engineering
 from scripts.sources.literature import EXCLUDE, RULES
 
 BASE = Path(__file__).resolve().parents[1]
@@ -109,6 +110,7 @@ def publish_examples(lib):
 def build(lib):
     DIST.mkdir(parents=True, exist_ok=True)
     publish_examples(lib)
+    build_engineering(lib, BASE, DIST, PUBLIC)
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))

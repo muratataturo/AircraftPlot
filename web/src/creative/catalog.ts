@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import config from '../generated/creative.json'
+import { checkedStudy } from './engineering/study'
 import {
   type Draft,
   type Design,
@@ -174,6 +175,7 @@ export const encode = (a: Draft) =>
     a.paint,
     ...config.fields.map((k) => a.d[k as keyof Design]),
     ...(a.inspiration ? [a.inspiration] : []),
+    ...(a.engineering ? [a.engineering] : []),
   ])
 export function valid(x: unknown): x is Design {
   if (!(x && typeof x === 'object')) return false
@@ -222,23 +224,31 @@ function unpack(id: unknown, name: unknown, paint: unknown, d: unknown, paper?: 
 }
 export function decode(a: string) {
   const list = JSON.parse(a)
+  const engineering =
+    Array.isArray(list) && list.length > config.fields.length + 3 && typeof list.at(-1) === 'object'
+      ? checkedStudy(list.pop())
+      : undefined
   if (
     !Array.isArray(list) ||
     ![config.fields.length + 3, config.fields.length + 4].includes(list.length)
   )
     throw Error('length')
-  return unpack(
+  const draft = unpack(
     list[0],
     list[1],
     list[2],
     Object.fromEntries(config.fields.map((k, i) => [k, list[i + 3]])),
     list[config.fields.length + 3],
   )
+  return engineering ? { ...draft, engineering } : draft
 }
 export function parseJSON(text: string) {
   const a = JSON.parse(text)
   if (a?.schema !== 'aero-design/1') throw Error('schema')
-  return unpack(a.id, a.name, a.paint, a.design, a.inspiration)
+  const draft = unpack(a.id, a.name, a.paint, a.design, a.inspiration)
+  return a.engineering === undefined
+    ? draft
+    : { ...draft, engineering: checkedStudy(a.engineering) }
 }
 export function href(draft: Draft, lang: string, pins: Draft[] = [], target?: string, view?: View) {
   const url = target
