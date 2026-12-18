@@ -190,6 +190,7 @@ export default function VolumeLab({
   const ref = useRef<HTMLDialogElement>(null),
     scroll = useRef<HTMLDivElement>(null)
   const solver = useRef<Worker | null>(null)
+  const [automatic, setAutoMach] = useState<number>()
   const [euler, openEuler] = useState(
     () => new URLSearchParams(location.search).get('case') === 'euler',
   )
@@ -546,6 +547,13 @@ export default function VolumeLab({
     >
       {euler ? (
         <EulerLab
+          draft={draft}
+          direct={
+            automatic === undefined
+              ? undefined
+              : { mach: automatic, angle: s.angle, sideslip: s.sideslip, young: s.youngGpa }
+          }
+          surface={local && (!local.demo || local.demo === 'stl') ? local : undefined}
           lang={lang}
           t={t}
           close={close}
@@ -654,7 +662,10 @@ export default function VolumeLab({
               data-open-euler
               aria-pressed={false}
               aria-label={t('Euler 3D 圧縮性流れ', 'Euler 3D compressible flow')}
-              onClick={() => openEuler(true)}
+              onClick={() => {
+                setAutoMach(undefined)
+                openEuler(true)
+              }}
             >
               <Wind />
               Euler 3D
@@ -672,6 +683,10 @@ export default function VolumeLab({
           </button>
           <div className="vl-body">
             <Controls
+              auto={(mach) => {
+                setAutoMach(mach)
+                openEuler(true)
+              }}
               surface={{ local, leave, attach, update }}
               s={s}
               busy={busy}

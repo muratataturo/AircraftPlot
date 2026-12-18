@@ -987,6 +987,43 @@
   }
 }
 
+[data-paired-row] .ex-drag-track i {
+  top: 0;
+  height: 100%;
+}
+.ex-crm [data-paired-result] {
+  margin-top: 10px;
+}
+.ex-domains {
+  margin: 12px 0;
+  font-size: 12px;
+}
+.ex-domains summary {
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+.ex-domains table {
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  margin: 7px 0;
+  width: 100%;
+  font-size: clamp(10px, 1.5vw, 12px);
+}
+.ex-domains th,
+.ex-domains td {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 2px;
+}
+.ex-domains th:first-child,
+.ex-domains td:first-child {
+  text-align: left;
+}
+.ex-domains a {
+  color: var(--accent);
+  font-weight: 650;
+}
 .ex-crm .ex-study-chart {
   padding: clamp(12px, 2vw, 22px);
 }

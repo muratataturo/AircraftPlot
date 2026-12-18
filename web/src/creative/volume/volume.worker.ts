@@ -1,7 +1,7 @@
 import { largeStrain, hasPlastic } from './inputs'
 import binary from '../../generated/volume.wasm?url'
 import meta from '../../generated/volume.json'
-import { surfaces } from '../../generated/loft'
+import { facets } from './facets'
 import { evaluate } from '../../generated/kernel'
 import { meshCounts, tractionOwners, wallMotion, type Surface } from './stl'
 import type { Design } from '../types'
@@ -44,21 +44,6 @@ function settled(rows: Stats[]) {
   return true
 }
 
-function facets(d: Design, s: Inputs) {
-  const out: number[] = []
-  for (const [part, , , xyz, ids] of surfaces(d, true, true)) {
-    if (s.blades === 'omit' && part === 'propeller') continue
-    const tag = meta.parts.indexOf(part) + 1
-    for (let i = 0; i < ids.length; i += 3) {
-      for (let j = i; j < i + 3; j++) {
-        const p = 3 * ids[j]
-        out.push(xyz[p], xyz[p + 1], xyz[p + 2])
-      }
-      out.push(tag)
-    }
-  }
-  return Float64Array.from(out)
-}
 const pick = (obj: Stats, keys: string[]) => Object.fromEntries(keys.map((k) => [k, obj[k]]))
 const publicInfo = (v: Stats) =>
   Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('ptr')))
@@ -86,7 +71,7 @@ worker.onmessage = async ({ data: { d, s, surface } }) => {
       }
       return code
     }
-    const tri = surface?.triangles ?? facets(d, s)
+    const tri = surface?.triangles ?? facets(d, s.blades)
     const addr = wasm.reserve(tri.byteLength)
     if (!addr) throw -2
     new Float64Array(wasm.memory.buffer, addr, tri.length).set(tri)

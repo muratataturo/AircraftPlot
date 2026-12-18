@@ -6,6 +6,7 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 
 | 目的 | 入力例 | 確認する結果 |
 | --- | --- | --- |
+| [この設計で全機の連成を試す](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&grid=32&lang=ja) | 設計・STL、最長辺の分割数、遠方境界 | 流体と構造の自動格子、形状差、荷重、変形 |
 | [圧縮性CFDを自分で解く](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=euler&body=body&lang=ja) | マッハ数、迎角、横滑り角、主流静圧、解法 | 全機の壁面圧力、断面、残差、保存則 |
 | [変形した全機で再計算](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=volume&case=euler&body=fin&lang=ja) | CFDの収束後にヤング率、緩和係数 | 流体格子を更新した双方向連成、最大差と応力 |
 | [荷重を受けた全体の変形](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume&case=box) | 支持位置・幅、荷重倍数、左右差、材料 | 変位、ミーゼス応力、反力、最小J、残差 |
@@ -91,7 +92,21 @@ Euler 3Dは3次元の四面体格子に対してWebAssemblyで計算します。
 
 垂直尾翼付き機体のマッハ0.85、迎角2.5°の例は流体343,828四面体、構造98,065四面体です。一次精度の鏡映壁での変位は175.68 mmから160.19 mmへ変わりました。後述のSU2の高次再構成と値が異なります。[計算条件・比較表・再現手順](examples/volume/euler/)と[21計算・SU2照合・4連成の場データ](https://github.com/muratataturo/IAEA/releases/download/v1.4.0/euler-fields-1.4.0.zip)で確認できます。
 
-自分の設計では **CFD → FEM** から **自分の機体で静的な双方向連成** を開き、Euler 3D を選択して入力を保存します。`python -m pip install -e '.[su2]'` でメッシュ作成用のPython依存関係を導入します。機体のメッシュは手元で作ります。
+#### 編集した設計・手元のSTLをブラウザで解く
+
+**全機3D → Euler 3D → この設計** で空気側と中実構造側の四面体格子を一度に生成します。閉じたSTLは先に全機3Dで開いて、単位と正の基準面積を設定してください。ブラウザのみで格子の生成・解法・双方向の静的連成を実行できます。機体表面では同じ三角形を同じ順序で共有します。設定を引き継ぐときは **CFD → FEM → 自分の機体で静的な双方向連成 → Euler 3D · 自動格子** を使います。
+
+[6機体・3分割条件の比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=paired)では、32・48・64分割の全18条件で反復は収束しました。箱翼機の最大変位は1.669、2.730、5.132 mmです。薄い翼が厚くなったり、隙間が埋まったりするため、形状と分割数による差を必ず確認してください。[実行例、SU2との照合、領域幅の試験](examples/volume/paired/)を参照してください。
+
+```sh
+python -m pip install -e '.[euler]'
+python -m iaea.creative.volume.paired pair --key box --grid 32
+python -m iaea.creative.volume.equilibrium pair/body.eg3 pair/loads.tet loop
+```
+
+#### Gmshを使って別の格子を作る
+
+**CFD → FEM** から **自分の機体で静的な双方向連成** を開き、**Euler 3D · Gmsh** を選択して入力を保存します。`python -m pip install -e '.[su2]'` でメッシュ作成用のPython依存関係を導入します。機体のメッシュは手元で作ります。
 
 ```sh
 python -m iaea.creative.volume.coupling run --read design.json --browser
@@ -291,6 +306,8 @@ python -m scripts.verify_volume --refine refinement.csv --sphere sphere.csv
 - ソースからバイナリを照合する場合は `python -m pip install ziglang==0.14.1` と `python -m scripts.build_volume --check` を実行します。ブラウザ版の比較試験は `web` で `npm run build` 後に `npm test -- volume.spec.ts` です。
 
 ## English guide
+
+[Mesh a Creative design directly](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&lang=en). You can also open a closed STL in the 3D lab, specify the units and reference area, then switch to Euler 3D. Review the [grid and farfield studies](examples/volume/paired/#english) before interpreting loads or displacements.
 
 [Run 3D Euler flow in your browser](https://muratataturo.github.io/IAEA/?creative=bwb&lang=en&show=volume&case=euler&body=fin) or [start with the lifting body](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en&show=volume&case=euler&body=body). Choose **Solve flow**, then **Run two-way coupling**. The solver updates the full fluid mesh around a nonlinear TET4 solid, checking force, moment, cell volume and convergence. [View the 21 runs](https://muratataturo.github.io/IAEA/examples/?lang=en&study=euler) or [make your own mesh and replay the benchmarks in Python](examples/volume/euler/#local-replay). The numerical dissipation, inviscid assumptions and filled structure limit the interpretation of these results.
 

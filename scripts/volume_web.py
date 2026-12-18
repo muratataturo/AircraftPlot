@@ -235,6 +235,7 @@ def prepare(lib, root, dist):
     dist.mkdir(exist_ok=True, parents=True)
     shutil.copyfile(binary, dist / "volume.wasm")
     shutil.copyfile(module.BASE / "roe.wasm", dist / "roe.wasm")
+    shutil.copyfile(module.BASE / "paired.wasm", dist / "paired.wasm")
     guide = {
         "schema": cfg.SCHEMA,
         "values": module.NAMES,
@@ -433,6 +434,74 @@ def build_skin(root, output, volume, guide, export, refs):
             worked_files(folder, z, key + "-run", record, study, guide, export)
 
 
+def paired_examples(root, dist, output):
+    src = root / "examples/volume/paired/comparison.csv"
+    with src.open(encoding="utf-8", newline="") as f:
+        table = list(csv.DictReader(f))
+    names = ("box", "bwb", "evlift", "solar", "freya", "oa-a320")
+    expected = [(key, n) for key in names for n in (32, 48, 64)]
+    if [(a["key"], int(a["resolution"])) for a in table] != expected:
+        raise ValueError("Missing paired grid study")
+    data = []
+    for a in table:
+        row = {
+            k: float(a[k])
+            for k in (
+                "resolution",
+                "fluidCells",
+                "solidCells",
+                "volumeDifferencePct",
+                "pitchM",
+                "cl",
+                "cd",
+                "maxDispMm",
+                "maxMisesMPa",
+                "initialDispMm",
+                "initialCD",
+                "projectedCD",
+                "su2CD",
+                "dCL",
+                "cpRms",
+                "steps",
+                "gapMm",
+            )
+        }
+        if (
+            float(a["forceError"]) > 1e-9
+            or row["gapMm"] > 0.05
+            or float(a["relativeL2"]) > 1e-4
+            or float(a["su2LogRho"]) > -9
+        ):
+            raise ValueError("Unsettled coupled or independent solve")
+        data.append(dict(row, key=a["key"], gridSHA256=a["gridSHA256"]))
+    (dist / "paired-comparisons.json").write_bytes(encode(data))
+    (output / "paired").mkdir(exist_ok=True)
+    shutil.copyfile(src, output / "paired/comparison.csv")
+    controls = src.with_name("domain.csv")
+    with controls.open(encoding="utf-8", newline="") as f:
+        domains = list(csv.DictReader(f))
+    if [(r["key"], int(r["domainScale"])) for r in domains] != [
+        (key, s) for key in ("box", "bwb") for s in (4, 8, 16)
+    ]:
+        raise ValueError("Incomplete domain study")
+    for r in domains:
+        base = next(a for a in table if a["key"] == r["key"] and a["resolution"] == "32")
+        if r["tetraSHA256"] != base["tetraSHA256"] or r["resolution"] != base["resolution"]:
+            raise ValueError("The farfield controls must preserve the solid mesh")
+    (dist / "paired-domains.json").write_bytes(
+        encode(
+            [
+                dict(
+                    key=r["key"],
+                    **{k: float(r[k]) for k in ("domainScale", "halfWidthM", "maxDispMm", "cd")},
+                )
+                for r in domains
+            ]
+        )
+    )
+    shutil.copyfile(controls, output / "paired/domain.csv")
+
+
 def euler_examples(src, dist):
     """Bind each independently integrated SU2 reference to one Euler + FEM solve."""
 
@@ -551,6 +620,7 @@ def build_volume(lib, root, dist, public):
     output.mkdir(exist_ok=True, parents=True)
     publish_fields(root, dist, output)
     publish_euler(lib, root, dist, output)
+    paired_examples(root, dist, output)
     snapshot = root / "examples/volume/baselines.json"
     batch = json.loads(snapshot.read_text(encoding="utf-8"))
     if (

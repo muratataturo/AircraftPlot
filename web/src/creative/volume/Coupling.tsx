@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRightLeft, Check, Clipboard, FileJson } from 'lucide-react'
+import { ArrowRightLeft, Check, Clipboard, FileJson, Wind } from 'lucide-react'
 import { download } from '../../common'
 import { app } from '../../creativeHost'
 import { scenario } from '../metrics'
@@ -7,10 +7,12 @@ import type { Draft, T } from '../types'
 import { volume, type Inputs } from './inputs'
 import { surfaceSchema, type LocalStudy } from './stl'
 
-type Props = { t: T; draft: Draft; s: Inputs; local?: LocalStudy }
+type Props = { t: T; draft: Draft; s: Inputs; local?: LocalStudy; auto: (mach: number) => void }
 
-export function Coupling({ t, draft, s, local }: Props) {
-  const [browser, choose] = useState(false)
+export function Coupling({ t, draft, s, local, auto }: Props) {
+  const [method, choose] = useState('su2')
+  const browser = method === 'local'
+  const direct = method === 'direct'
   const [mach, setMach] = useState('0.35')
   const [copied, setCopied] = useState('')
   const [failed, setFailed] = useState(false)
@@ -62,25 +64,27 @@ export function Coupling({ t, draft, s, local }: Props) {
       </summary>
       <label className="vl-input">
         {t('流れの解法', 'Flow solver')}
-        <select
-          data-coupling-method
-          value={browser ? 'local' : 'su2'}
-          onChange={(e) => choose(e.target.value === 'local')}
-        >
+        <select data-coupling-method value={method} onChange={(e) => choose(e.target.value)}>
           <option value="su2">SU2 · Python</option>
-          <option value="local">Euler 3D · {t('ブラウザ', 'Browser')}</option>
+          <option value="direct">Euler 3D · {t('自動格子', 'Auto mesh')}</option>
+          <option value="local">Euler 3D · Gmsh</option>
         </select>
       </label>
       <p>
-        {browser
+        {direct
           ? t(
-              'PCのPythonで2種類の体積格子を作り、ブラウザでCFDと非線形FEMを解きます。SU2本体は不要です。',
-              'Create both volume meshes in Python, then run CFD and nonlinear FEM in the browser. No SU2 executable required.',
+              'ブラウザで機体の内外に四面体格子を作り、流れと変形を計算します。',
+              'Build both grids and couple the flow to the structure in this browser.',
             )
-          : t(
-              'PCでSU2とPythonを使い、変形した機体の周囲の流れを繰り返し解きます。',
-              'Recompute the flow around the deformed aircraft with Python and SU2 on your computer.',
-            )}
+          : browser
+            ? t(
+                'PCのPythonで2種類の体積格子を作り、ブラウザでCFDと非線形FEMを解きます。SU2本体は不要です。',
+                'Create both volume meshes in Python, then run CFD and nonlinear FEM in the browser. No SU2 executable required.',
+              )
+            : t(
+                'PCでSU2とPythonを使い、変形した機体の周囲の流れを繰り返し解きます。',
+                'Recompute the flow around the deformed aircraft with Python and SU2 on your computer.',
+              )}
       </p>
       <label className="vl-input">
         {t('マッハ数', 'Mach number')}
@@ -90,68 +94,109 @@ export function Coupling({ t, draft, s, local }: Props) {
           ))}
         </select>
       </label>
-      <p>
-        {browser
-          ? t(
-              '格子は形状のみを保存します。ブラウザではヤング率を指定し、ν = 0.30、支持位置42%、固定幅12%を使います。',
-              'The grids carry geometry only. Set the modulus in the browser. ν = 0.30, support position 42%, clamp width 12%.',
-            )
-          : t(
-              '迎角・横滑り・材料定数と支持条件を引き継ぎます。',
-              'Uses the current incidence, sideslip, elastic constants and supports.',
-            )}{' '}
-        Euler · TET4 · Neo-Hookean · 101,325 Pa · 288.15 K · q ={' '}
-        {Math.round(0.7 * 101325 * Number(mach) ** 2)} Pa.
-      </p>
-      {area ? (
+      {direct ? (
         <>
           <p>
-            {local
-              ? t(
-                  '元のSTLを body.stl として、保存したJSONと同じ場所に置いてください。',
-                  'Place the original STL beside the saved JSON as body.stl.',
-                )
-              : t(
-                  '最長辺64分割相当の格子から閉じた形状を作ります。独立した部品は結合してから実行してください。',
-                  'Creates a closed skin from a 64-cell mask along the longest axis. Join disconnected parts first.',
-                )}
+            {t(
+              '迎角、横滑り角、ヤング率を引き継ぎます。',
+              'Uses the current incidence, sideslip and modulus.',
+            )}{' '}
+            · ν = 0.30 · 101,325 Pa
           </p>
-          <code data-coupling-command>{command}</code>
-          <div>
-            <button type="button" onClick={save} data-coupling-download>
-              <FileJson />
-              {local ? 'surface.json' : 'design.json'}
-            </button>
-            <button type="button" onClick={copy}>
-              {copied === command ? <Check /> : <Clipboard />}
-              {copied === command ? t('コピー済み', 'Copied') : t('コマンド', 'Copy CLI')}
-            </button>
-          </div>
-          {failed && (
-            <p role="status">
+          <button
+            type="button"
+            disabled={!area || !within}
+            data-coupling-auto
+            onClick={() => auto(+mach)}
+          >
+            <Wind />
+            {t('この条件で格子を生成', 'Mesh with these conditions')}
+          </button>
+          {!area && (
+            <p role="alert">{t('基準面積を入力してください。', 'Enter the reference area.')}</p>
+          )}
+          {!within && (
+            <p role="alert">
               {t(
-                '上のコマンドを選択してコピーしてください。',
-                'Select and copy the command above.',
+                '迎角は±15°、横滑り角は±10°以内です。',
+                'Use angles within ±15° and sideslip within ±10°.',
               )}
             </p>
           )}
-          {browser ? (
+        </>
+      ) : (
+        <>
+          <p>
+            {browser
+              ? t(
+                  '格子は形状のみを保存します。ブラウザではヤング率を指定し、ν = 0.30、支持位置42%、固定幅12%を使います。',
+                  'The grids carry geometry only. Set the modulus in the browser. ν = 0.30, support position 42%, clamp width 12%.',
+                )
+              : t(
+                  '迎角・横滑り・材料定数と支持条件を引き継ぎます。',
+                  'Uses the current incidence, sideslip, elastic constants and supports.',
+                )}{' '}
+            Euler · TET4 · Neo-Hookean · 101,325 Pa · 288.15 K · q ={' '}
+            {Math.round(0.7 * 101325 * Number(mach) ** 2)} Pa.
+          </p>
+          {area ? (
             <>
               <p>
-                {t(
-                  'run/base の body.eg3・loads.stl・loads.tet を「自分のEG3格子を開く」で同時に選びます。',
-                  'Choose body.eg3, loads.stl and loads.tet together from run/base with “Open a local EG3 grid”.',
-                )}
+                {local
+                  ? t(
+                      '元のSTLを body.stl として、保存したJSONと同じ場所に置いてください。',
+                      'Place the original STL beside the saved JSON as body.stl.',
+                    )
+                  : t(
+                      '最長辺64分割相当の格子から閉じた形状を作ります。独立した部品は結合してから実行してください。',
+                      'Creates a closed skin from a 64-cell mask along the longest axis. Join disconnected parts first.',
+                    )}
               </p>
-              {within ? (
-                <a data-coupling-browser href={url} target="_blank" rel="noreferrer">
-                  {t('この気流条件でEuler 3Dを開く', 'Open Euler 3D with these conditions')} ↗
-                </a>
-              ) : (
-                <p role="alert">
+              <code data-coupling-command>{command}</code>
+              <div>
+                <button type="button" onClick={save} data-coupling-download>
+                  <FileJson />
+                  {local ? 'surface.json' : 'design.json'}
+                </button>
+                <button type="button" onClick={copy}>
+                  {copied === command ? <Check /> : <Clipboard />}
+                  {copied === command ? t('コピー済み', 'Copied') : t('コマンド', 'Copy CLI')}
+                </button>
+              </div>
+              {failed && (
+                <p role="status">
                   {t(
-                    'Euler 3Dの迎角は±15°、横滑り角は±10°以内です。',
-                    'Euler 3D requires incidence within ±15° and sideslip within ±10°.',
+                    '上のコマンドを選択してコピーしてください。',
+                    'Select and copy the command above.',
+                  )}
+                </p>
+              )}
+              {browser ? (
+                <>
+                  <p>
+                    {t(
+                      'run/base の body.eg3・loads.stl・loads.tet を「自分のEG3格子を開く」で同時に選びます。',
+                      'Choose body.eg3, loads.stl and loads.tet together from run/base with “Open a local EG3 grid”.',
+                    )}
+                  </p>
+                  {within ? (
+                    <a data-coupling-browser href={url} target="_blank" rel="noreferrer">
+                      {t('この気流条件でEuler 3Dを開く', 'Open Euler 3D with these conditions')} ↗
+                    </a>
+                  ) : (
+                    <p role="alert">
+                      {t(
+                        'Euler 3Dの迎角は±15°、横滑り角は±10°以内です。',
+                        'Euler 3D requires incidence within ±15° and sideslip within ±10°.',
+                      )}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p>
+                  {t(
+                    '収束した段階の loads.stl・loads.tet・loads.json を上の読込欄で同時に開きます。',
+                    'Load loads.stl, loads.tet and loads.json together from the converged stage using the file input above.',
                   )}
                 </p>
               )}
@@ -159,27 +204,20 @@ export function Coupling({ t, draft, s, local }: Props) {
           ) : (
             <p>
               {t(
-                '収束した段階の loads.stl・loads.tet・loads.json を上の読込欄で同時に開きます。',
-                'Load loads.stl, loads.tet and loads.json together from the converged stage using the file input above.',
+                'STLの基準面積を正の値に設定してください。',
+                'Set a positive STL reference area first.',
               )}
             </p>
           )}
+          <a
+            href={'https://github.com/muratataturo/' + app + '/blob/master/VOLUME.md#su2-run'}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('必要なソフトと実行手順', 'Install and run locally')} ↗
+          </a>
         </>
-      ) : (
-        <p>
-          {t(
-            'STLの基準面積を正の値に設定してください。',
-            'Set a positive STL reference area first.',
-          )}
-        </p>
       )}
-      <a
-        href={'https://github.com/muratataturo/' + app + '/blob/master/VOLUME.md#su2-run'}
-        target="_blank"
-        rel="noreferrer"
-      >
-        {t('必要なソフトと実行手順', 'Install and run locally')} ↗
-      </a>
     </details>
   )
 }

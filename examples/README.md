@@ -4,6 +4,8 @@
 
 [工学解析の手順](https://github.com/muratataturo/IAEA/tree/master/examples/engineering) · [熱・熱応力・構造・弾塑性・電池の実験用ZIP](https://muratataturo.github.io/IAEA/examples/engineering/engineering-examples.zip) · [4案の構造を比較](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=engineering&module=structure&compare=table6)
 
+[この設計で全機CFD](volume/paired/)を選ぶと、例のスライダーで変えた形状をそのまま格子にできます。[分割数で変位と抗力がどう変わるか比較する](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=paired) · [18条件のCSV](volume/paired/comparison.csv)
+
 [Euler 3Dで流れと変形を再計算](volume/euler/) · [有限ひずみの降伏と除荷](volume/material/) · [全幅機で流れと変形を解き直す](volume/elastic/) · [翼箱の内部を調べる](volume/wingbox/) · [風洞のねじれ測定と比較](volume/tunnel/) · [垂直尾翼と横滑り](volume/vertical/) · [主翼・胴体の粘性流れ](volume/rans/)
 
 [NASA CRM のマッハ断面と3D変形](volume/crm/) · [全機3D解析の10件の実験](volume/) · [FEM・CFD・熱伝導の入力と結果を保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [3次元の圧力と変形を比較](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure)

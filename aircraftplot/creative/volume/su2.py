@@ -456,6 +456,15 @@ def prepare(
         netgen=netgen,
     )
     dump(directory / "mesh.json", info)
+    cfg = configuration(
+        mach, angle, sideslip, static_pa, temperature_k, pole, length, areaM2, muscl
+    )
+    (directory / "wing.cfg").write_text(cfg, encoding="ascii")
+    return info
+
+
+def configuration(mach, angle, sideslip, static_pa, temperature_k, pole, length, areaM2, muscl):
+    """Return the same checked Euler configuration for both volume meshers."""
     cfg = f"""SOLVER= EULER
 MATH_PROBLEM= DIRECT
 MACH_NUMBER= {mach}
@@ -506,8 +515,7 @@ VOLUME_OUTPUT= ( COORDINATES, SOLUTION, PRIMITIVE )
 """
     if muscl:
         cfg += "LIMITER_ITER= 100\n"
-    (directory / "wing.cfg").write_text(cfg, encoding="ascii")
-    return info
+    return cfg
 
 
 def _interior(gmsh, tri, size, path, digest, optimize=False):

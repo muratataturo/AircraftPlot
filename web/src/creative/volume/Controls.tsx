@@ -113,6 +113,7 @@ type Props = {
   run: () => void
   cancel: () => void
   version: number
+  auto: (mach: number) => void
   surface: SurfaceControls
 }
 export function Controls({
@@ -126,6 +127,7 @@ export function Controls({
   reset,
   version,
   surface,
+  auto,
 }: Props) {
   const local = surface.local
   const num = (k: Field) => (
@@ -224,7 +226,7 @@ export function Controls({
         />
         <fieldset key={version} disabled={busy}>
           {s.mode === 'coupled' && !external && (
-            <Coupling draft={draft} local={local ?? undefined} s={s} t={t} />
+            <Coupling auto={auto} draft={draft} local={local ?? undefined} s={s} t={t} />
           )}
           <div className="vl-group">
             <h4>{t('計算格子', 'Grid')}</h4>

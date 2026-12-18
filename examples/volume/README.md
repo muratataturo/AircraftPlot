@@ -2,6 +2,8 @@
 
 [IAEA の Examples](https://muratataturo.github.io/IAEA/examples/?lang=ja) · [AircraftPlot の Examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [10例の入力と計算結果をZIPで保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [解法と検証](../../VOLUME.md)
 
+[設計から自動格子を作る](paired/)と、編集した形状やSTLで圧縮性流れと非線形FEMをその場で反復できます。[6機体・18条件の比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=paired)で格子幅の影響を確認してください。
+
 [Euler 3D](euler/)は[全機を囲む圧縮性流れをブラウザで計算](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=euler&body=fin)し、非線形FEMと双方向に連成します。[同じ格子で解法を比べる](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=euler)と、7条件と3解法での差を確認できます。[材料の比較](material/)では微小ひずみと有限ひずみのJ2塑性を比較します。
 
 [BWBの設計JSONから実際に連成した例](custom/)では、[最終の変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb35&plot=movement)を読み込めます。自分の設計や閉じたSTLを使う手順、圧力と変位の[収束記録](custom/coupling.csv)も同梱しています。

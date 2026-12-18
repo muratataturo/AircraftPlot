@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Table2,
+  Wind,
 } from 'lucide-react'
 import { useLanguage, type Locale, type Translator } from '../common'
 import { evaluate } from '../generated/kernel'
@@ -302,6 +303,18 @@ function Experiment({
           </span>
           <ArrowRight />
         </a>
+        <a
+          className="ex-volume ex-auto"
+          data-example-design-flow
+          href={editor(lang, draft, baseline) + '&show=volume&case=euler&body=design&grid=32'}
+        >
+          <Wind />
+          <span>
+            <b>{t('この設計で全機CFD', 'CFD on this design')}</b>
+            {t('流体と構造を自動で格子分割', 'Mesh air and structure together')}
+          </span>
+          <ArrowRight />
+        </a>
         {id === 'evlift' && (
           <a
             className="ex-volume ex-heat"
@@ -453,6 +466,7 @@ function Gallery() {
   const sections = [
     ['crm', t('機体表面の圧力', 'Surface pressure')],
     ['euler', t('全機CFDを解く', 'Run CFD')],
+    ['paired', t('自動格子の比較', 'Mesh sensitivity')],
     ['elastic', t('静的空力弾性', 'Static aeroelasticity')],
     ['wingbox', t('翼箱の内部', 'Wingbox')],
     ['material', t('降伏と除荷', 'Yielding')],

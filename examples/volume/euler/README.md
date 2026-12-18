@@ -62,6 +62,10 @@ Use `--young-gpa` or `--relaxation` to vary the modulus or outer update fraction
 
 ### Custom grids
 
+**ブラウザだけで試す場合**は全機3Dで設計かSTLを開いて **Euler 3D** へ進んでください。[自動格子の手順・精度・検証](../paired/) · [分割数を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=paired)
+
+For local meshing with no Python install, select the design or imported STL in Euler 3D. See [automatic paired grids](../paired/#english). For Gmsh, use the commands below.
+
 [自作機の格子生成と外部SU2](../custom/)も利用できます。ブラウザ用に準備する場合、オプションのPythonメッシュ作成環境を用意し、以下のどちらかを実行します。`--browser` ではSU2の実行ファイルは使いません。
 
 ```sh

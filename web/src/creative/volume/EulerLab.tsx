@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
+  Boxes,
   ChevronRight,
   Clipboard,
   Download,
@@ -14,7 +15,11 @@ import {
 } from 'lucide-react'
 import { csv, download, type Locale } from '../../common'
 import { app } from '../../creativeHost'
-import type { T } from '../types'
+import type { Draft, T } from '../types'
+import { href } from '../catalog'
+import type { LocalStudy } from './stl'
+import { GridReport } from './GridReport'
+import { pairedGrid, resolutions, scales, type MeshReport } from './paired'
 import type { Stats } from './inputs'
 import meta from '../../generated/euler.json'
 import {
@@ -46,16 +51,22 @@ const label = (k: Body, t: T) =>
     crm: 'CRM · WBNPT',
     fin: 'CRM · WBNPTV',
   })[k]
-function initial() {
+type Source = Body | 'local' | 'design' | 'surface'
+const concept = (): Conditions => ({ ...conditions('body'), mach: 0.35, angle: 5, sideslip: 0 })
+function initial(hasSurface: boolean) {
   const q = new URLSearchParams(location.search)
-  const body = models.find((x) => x === q.get('body')) ?? 'body'
-  const s = conditions(body)
-  if (q.get('case') !== 'euler') return { body, s }
+  if (q.get('case') !== 'euler' && hasSurface) return { body: 'surface' as const, s: concept() }
+  const body =
+    q.get('case') !== 'euler' || q.get('body') === 'design'
+      ? 'design'
+      : (models.find((x) => x === q.get('body')) ?? 'body')
+  const s = body === 'design' ? concept() : conditions(body)
+  if (q.get('case') !== 'euler') return { body: body as Source, s }
   const candidate = { ...s }
   for (const k of ['mach', 'angle', 'sideslip', 'staticPa'] as const)
     if (q.has(k)) candidate[k] = Number(q.get(k))
   if (meta.methods.includes(q.get('method') ?? '')) candidate.method = q.get('method') as Scheme
-  return { body, s: validConditions(candidate) ? candidate : s }
+  return { body: body as Source, s: validConditions(candidate) ? candidate : s }
 }
 const fmt = (x: number, d = 5) => (Number.isFinite(x) ? x.toFixed(d) : '–')
 const sci = (v: number) => v.toExponential(2)
@@ -327,15 +338,45 @@ function Output({
 }
 
 type Props = {
+  draft: Draft
+  surface?: LocalStudy
+  direct?: { mach: number; angle: number; sideslip: number; young: number }
   t: T
   lang: Locale
   close: () => void
   back: () => void
   transfer: (files: File[]) => void
 }
-export function EulerLab({ t, lang, close, back, transfer }: Props) {
-  const [start] = useState(initial)
-  const [key, choose] = useState<Body | 'local'>(start.body)
+export function EulerLab({ t, lang, close, back, transfer, draft, surface, direct }: Props) {
+  const [start] = useState(() => {
+    if (!direct) return initial(!!surface)
+    const { mach, angle, sideslip } = direct
+    return {
+      body: (surface ? 'surface' : 'design') as Source,
+      s: { ...concept(), mach, angle, sideslip },
+    }
+  })
+  const [key, choose] = useState<Source>(start.body)
+  const [resolution, refine] = useState<number>(
+    () =>
+      resolutions.find((n) => n === Number(new URLSearchParams(location.search).get('grid'))) ?? 32,
+  )
+  const [scale, extend] = useState<number>(
+    () => scales.find((n) => n === Number(new URLSearchParams(location.search).get('domain'))) ?? 8,
+  )
+  const [report, describe] = useState<MeshReport>()
+  const paired = key === 'design' || key === 'surface'
+  const title =
+    key === 'local'
+      ? t('ローカル格子', 'Local grid')
+      : key === 'design'
+        ? draft.name
+        : key === 'surface'
+          ? surface?.name
+          : label(key, t)
+  const current = key === 'design' ? draft.d : undefined
+  const upload = key === 'surface' ? surface : undefined
+  const mesher = useRef<AbortController | null>(null)
   const [local, pick] = useState<File[]>()
   const [grid, setGrid] = useState<Grid>()
   const [s, set] = useState(start.s)
@@ -351,22 +392,36 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
   const worker = useRef<Worker | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const controller = new AbortController()
+    mesher.current = controller
     fail(0)
     setGrid(undefined)
+    describe(undefined)
     result(undefined)
     draw([])
     fsi(undefined)
-    void readGrid(key, local, controller.signal)
-      .then((g) => {
-        if (!controller.signal.aborted) setGrid(g)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) fail(6)
-      })
+    async function prepare() {
+      const signal = controller.signal
+      if (key === 'design' || key === 'surface') {
+        if (!(current || upload)) throw 16
+        const source = current
+          ? { d: current }
+          : { triangles: upload!.triangles, area: upload!.geometry.areaM2 }
+        const data = await pairedGrid({ ...source, resolution, scale }, signal)
+        if (signal.aborted) return
+        setGrid(data.grid)
+        describe(data.report)
+      } else {
+        const data = await readGrid(key, local, signal)
+        if (!signal.aborted) setGrid(data)
+      }
+    }
+    void prepare().catch((error) => {
+      if (!controller.signal.aborted) fail(typeof error === 'number' ? error : 6)
+    })
     return () => controller.abort()
-  }, [key, local, generation])
+  }, [key, local, generation, resolution, scale, current, upload])
   useEffect(
     () => () => {
       worker.current?.terminate()
@@ -378,7 +433,7 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
   useEffect(() => {
     shared(false)
     manual('')
-  }, [key, s])
+  }, [key, s, resolution, scale])
   function restore() {
     if (!outer) return
     result(outer.base)
@@ -498,7 +553,7 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
             base: { grid, frame: f, inputs: s },
             steps: [],
             index: 0,
-            young: 70,
+            young: paired && direct ? direct.young : 70,
             relaxation: 1,
           })
       }
@@ -506,16 +561,21 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
     w.postMessage({ raw: grid.raw, inputs: s })
   }
   async function copy() {
-    if (key === 'local') return
-    const url = new URL(location.pathname, location.origin)
-    url.search = new URLSearchParams({
-      creative: 'bwb',
-      lang,
-      show: 'volume',
-      case: 'euler',
-      body: key,
-      ...Object.fromEntries(Object.entries(s).map(([k, v]) => [k, String(v)])),
-    }).toString()
+    if (key === 'local' || key === 'surface') return
+    const url =
+      key === 'design' ? new URL(href(draft, lang)) : new URL(location.pathname, location.origin)
+    if (key !== 'design') {
+      url.searchParams.set('creative', 'bwb')
+      url.searchParams.set('lang', lang)
+    }
+    url.searchParams.set('show', 'volume')
+    url.searchParams.set('case', 'euler')
+    url.searchParams.set('body', key)
+    if (key === 'design') {
+      url.searchParams.set('grid', String(resolution))
+      url.searchParams.set('domain', String(scale))
+    }
+    for (const [name, value] of Object.entries(s)) url.searchParams.set(name, String(value))
     try {
       await navigator.clipboard.writeText(url.href)
       shared(true)
@@ -561,7 +621,9 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
             ? t('未収束', 'Unsettled')
             : grid
               ? t('準備完了', 'Ready')
-              : t('読込中', 'Loading')
+              : paired
+                ? t('格子生成中', 'Meshing')
+                : t('読込中', 'Loading')
   const problems = [
     t('入力値を確認してください。', 'Check inputs.'),
     t('格子または入力が不正です。', 'Check grid and inputs.'),
@@ -601,6 +663,22 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
       '10回の更新で連成が収束せず、初期の流れに戻しました。',
       'Outer limit reached. Initial flow restored.',
     ),
+    t(
+      '格子を生成できません。形状と単位を確認し、分割数を変えてください。',
+      'Mesh generation failed. Check shape and units or change resolution.',
+    ),
+    t(
+      '分離した部品があります。接合部の形状や分割数を確認してください。',
+      'Disconnected parts. Check joints and resolution.',
+    ),
+    t(
+      '全機3D解析に戻り、STLの基準面積を入力してください。',
+      'Enter the STL reference area in the 3D lab first.',
+    ),
+    t(
+      '格子の上限に達しました。分割数を減らしてください。',
+      'Grid size limit reached. Choose a lower resolution.',
+    ),
   ]
   return (
     <div className="vl-layout el-lab" data-euler-lab>
@@ -616,7 +694,7 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
           <h2 id="el-title">Euler 3D</h2>
         </div>
         <div className="vl-actions">
-          {key !== 'local' && (
+          {key !== 'local' && key !== 'surface' && (
             <button
               type="button"
               aria-label={t('条件を共有', 'Copy conditions')}
@@ -636,6 +714,82 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
         <aside className="el-side">
           <fieldset disabled={busy}>
             <h3>{t('機体と流体格子', 'Airframe and mesh')}</h3>
+            {(['design', 'surface'] as const).map((k) =>
+              k === 'surface' && !surface ? null : (
+                <button
+                  key={k}
+                  type="button"
+                  className="el-source"
+                  data-euler-grid={k}
+                  aria-pressed={key === k}
+                  onClick={() => {
+                    if (key !== k) {
+                      choose(k)
+                      pick(undefined)
+                      set(concept())
+                    } else if (!grid) reload((x) => x + 1)
+                  }}
+                >
+                  <Boxes />
+                  <span>
+                    {k === 'design'
+                      ? t('この設計', 'Current design') + ' · ' + draft.name
+                      : 'STL · ' + surface!.name}
+                  </span>
+                </button>
+              ),
+            )}
+            {paired && (
+              <>
+                <div className="el-pair">
+                  <label>
+                    {t('最長辺の分割数', 'Longest edge')}
+                    <select
+                      data-paired-resolution
+                      value={resolution}
+                      onChange={(e) => refine(Number(e.target.value))}
+                    >
+                      {resolutions.map((n) => (
+                        <option key={n} value={n}>
+                          {n} {t('分割', 'cells')}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t('遠方境界の倍率', 'Domain scale')}
+                    <select
+                      data-paired-scale
+                      value={scale}
+                      onChange={(e) => extend(Number(e.target.value))}
+                    >
+                      {scales.map((n) => (
+                        <option key={n} value={n}>
+                          × {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <p>
+                  {key === 'design'
+                    ? t(
+                        '回転翼を除き、表示中の設計から流体と中実構造の四面体格子を生成します。',
+                        'Generates air and solid tetrahedra from this design. Rotating blades are omitted.',
+                      )
+                    : t(
+                        'STLの外形と基準面積を使います。元の格子・荷重は引き継ぎません。',
+                        'Uses only the local STL and reference area. Grids and loads are regenerated.',
+                      )}
+                </p>
+                <p>
+                  {t(
+                    'まず24〜32分割で試してください。細かい格子では数分かかります。',
+                    'Try 24–32 first. Finer runs can take several minutes.',
+                  )}
+                </p>
+              </>
+            )}
             <div className="el-models">
               {models.map((k) => (
                 <button
@@ -725,7 +879,19 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
             </p>
           </fieldset>
           <div className="el-action">
-            {busy ? (
+            {paired && !grid && !problem ? (
+              <button
+                type="button"
+                data-cancel-mesh
+                onClick={() => {
+                  mesher.current?.abort()
+                  fail(7)
+                }}
+              >
+                <Square />
+                {t('格子生成を停止', 'Stop meshing')}
+              </button>
+            ) : busy ? (
               <button
                 type="button"
                 data-euler-stop
@@ -753,7 +919,7 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
           <div className="el-top">
             <div>
               <Wind />
-              <b>{key === 'local' ? t('ローカル格子', 'Local grid') : label(key, t)}</b>
+              <b>{title}</b>
               {grid && (
                 <span>
                   {grid.count.toLocaleString('en-US')} {t('節点', 'nodes')} · {fmt(grid.area, 2)} m²
@@ -790,6 +956,7 @@ export function EulerLab({ t, lang, close, back, transfer }: Props) {
             </div>
           )}
           {grid && <EulerPlot key={grid.hash} grid={run?.grid ?? grid} run={run} t={t} />}
+          {grid && report && <GridReport t={t} grid={grid} report={report} />}
           {run && (
             <Output
               key={'output-' + run.grid.hash}

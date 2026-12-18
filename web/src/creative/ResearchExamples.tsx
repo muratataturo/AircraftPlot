@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { ArrowRight, Download } from 'lucide-react'
 import { Tunnel } from './Tunnel'
+import { PairedExamples } from './PairedExamples'
 import { EulerExamples } from './EulerExamples'
 import { MaterialCycles } from './MaterialCycles'
 import { Wingbox } from './Wingbox'
@@ -441,6 +442,7 @@ export function ResearchExamples(props: Props) {
   return (
     <>
       <EulerExamples {...props} />
+      <PairedExamples {...props} />
       <Elastic {...props} />
       <Wingbox {...props} />
       <MaterialCycles {...props} />

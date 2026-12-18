@@ -22,6 +22,12 @@
 
 ## 全機3D解析
 
+[**この設計で全機CFDを試す**](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume&case=euler&body=design&grid=32) · [6機体で分割数の影響を比べる](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=paired) · [自作機・STLの手順と18件の照合](examples/volume/paired/) · [格子、連成履歴、VTK](https://github.com/muratataturo/AircraftPlot/releases/download/v1.5.0/paired-fields-1.5.0.zip)
+
+編集した設計や手元のSTLから、流体と構造の四面体格子をブラウザ内で同時に生成できます。まず **全機3D → Euler 3D → この設計** を選び、24〜32分割で形状を点検します。格子の粗さで翼厚・抗力・変形が変わります。**格子を点検・保存** から3つの入力ファイルと検査結果を取得できます。
+
+[Build both grids from an edited aircraft](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en&show=volume&case=euler&body=design) or an imported STL, then couple the pressure to a finite-strain solid in the browser. [Check mesh sensitivity and repeat the experiments](examples/volume/paired/#english).
+
 **Euler 3D** で機体と飛行条件を選び、**流れを計算** → **双方向連成を実行** → **連成後の変形と応力を見る** の順に操作します。全幅の機体を囲む流体格子と非線形FEMの壁面を更新し、残差・力・モーメントと変形の収束を調べられます。マッハ数・迎角・横滑り角・主流静圧・解法を変更して再計算できます。
 
 - [大変形での降伏と除荷を比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=material) · [有限ひずみJ2弾塑性を実行](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume&case=finite&plot=plastic) · [18件と材料点試験](examples/volume/material/)
@@ -102,7 +108,7 @@ Creative Mode also exports the current design as JSON, scenario comparisons as C
 ## Python 3.11+
 
 ```sh
-python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.4.0/aircraftplot-1.4.0-py3-none-any.whl"
+python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.5.0/aircraftplot-1.5.0-py3-none-any.whl"
 python -m aircraftplot.creative.volume bwb --mode coupled --grid 24 --vtk airframe
 python -m aircraftplot.creative.engineering evlift --fixed-kg 2700 --save engineering.json --csv histories.csv
 python -m aircraftplot.creative --find "Airbus A320"

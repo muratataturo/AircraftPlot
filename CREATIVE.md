@@ -8,6 +8,8 @@
 
 ## 全機3D解析
 
+[編集した設計を自動で格子分割](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&grid=32&lang=ja)できます。全機3Dの **Euler 3D** でこの設計か、事前に読み込んだSTLを選びます。**流れを計算 → 双方向連成を実行** で、圧力と変位を反復します。[6機体の格子感度](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=paired)と[再現手順](examples/volume/paired/)も参照してください。
+
 [NASA CRM の遷音速と変形](examples/volume/crm/) · [機体全体のCFDと変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力を四面体に転送](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [全案の一覧](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume-data) · [操作手順・数値解法・限界](VOLUME.md)
 
 [全幅形状で流れと変形を繰り返す](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=elastic) · [NASA V15の翼箱を開く](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=wingbox) · [翼のねじれを風洞と比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=tunnel) · [横滑りでの垂直尾翼の効果](examples/volume/vertical/) · [主翼と胴体での壁面摩擦](examples/volume/rans/)
