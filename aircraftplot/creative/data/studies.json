@@ -1,0 +1,704 @@
+[
+  {
+    "id": "box",
+    "name": "DOXWING · 70",
+    "ja": "ボックス翼の構造重量",
+    "layout": "box",
+    "author": "Xu et al.",
+    "year": 2026,
+    "link": "https://doi.org/10.3390/aerospace13111060",
+    "where": "Tables 3, 4, 6 · Eq. 11",
+    "source": {
+      "mtow": 25620,
+      "span": 26,
+      "area": 61,
+      "taper": 0.55,
+      "dihedral": 5,
+      "sweep": 3,
+      "mach": 0.44,
+      "seats": 70,
+      "range": 1240.84,
+      "alt": 6705.6
+    },
+    "set": {
+      "mass": 25620,
+      "km": 1240.84
+    },
+    "note": [
+      "上下の翼は各30.5 m²。面積の合計で荷重を計算し、式11で翼構造の質量を求めます。上翼の後退角と上反角は初期値で−3°と−2°です。",
+      "Each wing has 30.5 m². Loading uses total area. Equation 11 estimates structural wing mass. Upper sweep and dihedral start at −3° and −2°."
+    ],
+    "try": [
+      "翼幅を変え、推力と構造重量を比較。回帰式は表6の範囲内に限定し、総質量は自動調整しません。",
+      "Vary span to compare drag and structural mass. The fit is limited to Table 6. Total mass remains fixed."
+    ],
+    "ref": "26 m · 61 m² · 420 kg/m²",
+    "pair": {
+      "span": 22.1
+    }
+  },
+  {
+    "id": "bwb",
+    "name": "BWB · APISAT",
+    "ja": "翼胴一体機の巡航点",
+    "layout": "bwb",
+    "author": "Nakamura, Tamaki & Imamura",
+    "year": 2026,
+    "link": "https://doi.org/10.14822/apisat.2026.0_1B12",
+    "where": "§3.1–3.2 · Table 6",
+    "source": {
+      "length": 46.0248,
+      "span": 85.34400000000001,
+      "area": 1495.18152576,
+      "alt": 10668,
+      "mach": 0.85
+    },
+    "set": {
+      "mass": 379783.484,
+      "cd0": 0.010275055,
+      "e": 0.86,
+      "engines": 3,
+      "km": 1000
+    },
+    "note": [
+      "記載の翼幅280 ftと面積16,094 ft²から求めたARは4.87です。本文の9.7とは基準が一致しません。ここでは記載寸法を優先します。",
+      "The stated span of 280 ft and area of 16,094 ft² give AR 4.87. The text gives 9.7. This exercise uses the listed dimensions."
+    ],
+    "try": [
+      "CL 0.206に質量を、基準の揚抗比15.26にCD₀を合わせました。論文の最適化後の16.08は比較用で、CFDを再現していません。",
+      "Mass is set for CL 0.206 and CD₀ is fitted to the baseline L/D of 15.26. The published 16.08 after optimization is a comparison only. No CFD is run."
+    ],
+    "ref": "L/D 15.26 → 16.08 · CFD",
+    "pair": {
+      "speed": 225
+    },
+    "check": {
+      "ld": 15.26,
+      "cl": 0.206
+    }
+  },
+  {
+    "id": "strut",
+    "name": "SBW · Regional",
+    "ja": "支柱付き高アスペクト比翼",
+    "layout": "brace",
+    "author": "Sy et al.",
+    "year": 2026,
+    "link": "https://doi.org/10.3390/engproc2026133126",
+    "where": "§3 · Fig. 7",
+    "source": {
+      "ar": 17.64,
+      "attach": 0.543,
+      "alt": 6096,
+      "range": 1389
+    },
+    "set": {
+      "area": 61,
+      "span": 32.80304863880795,
+      "km": 1389
+    },
+    "note": [
+      "ATR 72を参考にした研究ではAR 12から17.64へ変更し、支柱の取付位置を半翼幅の54.3%としています。面積61 m²はこの実験の仮定です。",
+      "The ATR 72 based study compares AR 12 and 17.64 with a strut station of 54.3% of the semispan. Here the reference area is assumed at 61 m²."
+    ],
+    "try": [
+      "同じ面積で翼幅を比較。支柱の重量や抵抗は別途加算されないため、論文の燃料削減率には換算できません。",
+      "Compare span at constant area. The strut has no additional structural or drag model, so published fuel savings cannot be inferred."
+    ],
+    "ref": "AR 12 → 17.64",
+    "pair": {
+      "span": 27.055498516937366
+    },
+    "check": {
+      "ar": 17.64
+    }
+  },
+  {
+    "id": "twin",
+    "name": "Twin · Horizon",
+    "ja": "双胴機の配置",
+    "layout": "twin",
+    "author": "Cobo-González & Cuerno-Rejado",
+    "year": 2026,
+    "link": "https://doi.org/10.3390/aerospace13040379",
+    "where": "§2–4",
+    "source": {},
+    "set": {
+      "gap": 0.265
+    },
+    "note": [
+      "胴体を2本に分けると、中央の翼や胴体同士の干渉が重要になります。この機体は設計手法のレビューに着想を得た独自案で、全寸法が仮定です。",
+      "Two bodies introduce a central wing and interference effects. This original configuration takes inspiration from the review. All dimensions are assumptions."
+    ],
+    "try": [
+      "胴体間隔は表示に反映します。干渉の影響はCD₀の感度を変えて検討してください。",
+      "Adjust separation visually. Study the sensitivity to interference by changing CD₀ explicitly."
+    ],
+    "ref": "2 fuselages",
+    "pair": {
+      "cd0": 0.022,
+      "gap": 0.32
+    }
+  },
+  {
+    "id": "heart",
+    "name": "HEART · DEP",
+    "ja": "分散推進実験機の無動力滑空",
+    "layout": "dep",
+    "author": "TU Darmstadt",
+    "year": 2026,
+    "link": "https://www.dlr.de/en/careers-and-education/research-and-promotion/dlr-design-challenge/overview/2026-theme-x-design-the-demonstrator-of-the-future/tudarmstadt_heart_report-1.pdf/@@download/file",
+    "where": "DLR Design Challenge · §§4.1–4.3, Eq. 3",
+    "source": {
+      "span": 22,
+      "area": 32.89,
+      "ar": 14.7,
+      "taper": 0.45,
+      "twist": -3,
+      "root": 2.06,
+      "tip": 0.93,
+      "mtow": 5700,
+      "empty": 4552,
+      "engines": 6,
+      "cd0": 0.03,
+      "e": 0.8,
+      "speed": 87.46
+    },
+    "set": {
+      "mass": 5700,
+      "length": 13.5,
+      "width": 1.95,
+      "sweep": 2,
+      "alt": 1000,
+      "energy": "glide",
+      "eta": 1,
+      "speed": 61.8229952016883
+    },
+    "note": [
+      "滑空条件は1,000 mからCL=0.8。実験時の速度87.46 m/sと区別し、この条件に必要な速度を計算します。全長と胴体幅は仮定です。",
+      "The glide starts at 1,000 m with CL = 0.8. Speed is solved for that lift coefficient. The report lists 87.46 m/s for the test phase. Body dimensions are assumed."
+    ],
+    "try": [
+      "後退角や電動機の後流は含みません。87.46 m/sの試験速度と、報告の滑空条件で到達距離を比較できます。",
+      "Compare the reported glide point with the test speed of 87.46 m/s. Sweep and powered slipstream are omitted."
+    ],
+    "ref": "16.9 km · CL 0.80",
+    "pair": {
+      "speed": 87.46
+    },
+    "check": {
+      "glideKm": 16.9,
+      "ld": 16.9
+    }
+  },
+  {
+    "id": "freya",
+    "name": "FREYA · H₂",
+    "ja": "空気取入口による抗力の変化",
+    "layout": "dep",
+    "author": "University of Stuttgart",
+    "year": 2026,
+    "link": "https://www.dlr.de/en/careers-and-education/research-and-promotion/dlr-design-challenge/overview/2026-theme-x-design-the-demonstrator-of-the-future/universitat-stuttgart_freya_report-1.pdf/@@download/file",
+    "where": "DLR Design Challenge · §§4.3–4.4, Tables 5.9–5.10, 6.1",
+    "source": {
+      "area": 28.34,
+      "ar": 9,
+      "mtow": 3600,
+      "root": 1.935,
+      "tip": 1.16,
+      "alt": 1700,
+      "speed": 55,
+      "cd0": 0.0531,
+      "e": 0.7,
+      "engines": 10
+    },
+    "set": {
+      "mass": 3600,
+      "length": 12,
+      "width": 1.8,
+      "sweep": 0,
+      "taper": 0.5994832041343668,
+      "energy": "hydrogen",
+      "eta": 0.36
+    },
+    "note": [
+      "表5.10の巡航時CD₀=0.0531とe=0.7を採用。翼幅は面積とARから計算。プロペラ配置と胴体寸法は模式的です。",
+      "Cruise CD₀ = 0.0531 and e = 0.7 from the report. Span follows from area and AR. Propeller positions and fuselage are illustrative."
+    ],
+    "try": [
+      "本文の巡航揚抗比は約11.5。表の係数で計算した差を確認し、取入口の抗力増分0.0297を除いた仮想案と比べます。",
+      "Check the gap to the reported cruise L/D of about 11.5. Compare a hypothetical case removing the stated 0.0297 inlet-drag increment."
+    ],
+    "ref": "CD₀ 0.0531 · inlet Δ0.0297",
+    "pair": {
+      "cd0": 0.0234
+    },
+    "check": {
+      "ld": 11.5
+    }
+  },
+  {
+    "id": "evquad",
+    "name": "UAM · Quad",
+    "ja": "電動4ローター機のホバー動力",
+    "layout": "multi",
+    "author": "Yanev & Staack",
+    "year": 2026,
+    "link": "https://doi.org/10.3390/aerospace13070566",
+    "where": "Tables 4–6 · Quad, Fig. 19",
+    "source": {
+      "rotors": 4,
+      "diameter": 7.94,
+      "mtow": 2957,
+      "pack": 400,
+      "alt": 1828.8,
+      "speed": 50,
+      "fm": 0.7,
+      "length": 5.44,
+      "width": 1.52
+    },
+    "set": {
+      "mass": 2957,
+      "minutes": 1,
+      "eta": 0.9309999999999999,
+      "energy": "battery"
+    },
+    "note": [
+      "資料の胴体全長と幅を配置の目安に使用。ホバー高度は6,000 ft。モーターと電力変換の効率を0.95×0.98と置き入力動力を比較します。翼のない機体の巡航は対象外です。",
+      "Use body dimensions as layout guides and 6,000 ft hover. Compare input power with 0.95 × 0.98 motor and electronics efficiency. Cruise of wingless craft is out of scope."
+    ],
+    "try": [
+      "論文の4ローター案と表5の参照案を比較。高度を変え、円板荷重と必要動力がどう変わるか確認できます。",
+      "Compare the four-rotor design to the reference in Table 5. Change altitude to explore disk loading and hover power."
+    ],
+    "ref": "381 kW · 6,000 ft",
+    "pair": {
+      "mass": 2939,
+      "diameter": 7.98,
+      "length": 6.4,
+      "width": 1.91,
+      "speed": 50.27777777777778
+    },
+    "check": {
+      "hoverKw": 381
+    }
+  },
+  {
+    "id": "evlift",
+    "name": "UAM · Lift + Cruise",
+    "ja": "8基の浮上用ローターと推進翼",
+    "layout": "lift",
+    "author": "Yanev & Staack",
+    "year": 2026,
+    "link": "https://doi.org/10.3390/aerospace13070566",
+    "where": "Tables 4–6 · L + C, Fig. 19",
+    "source": {
+      "span": 15,
+      "area": 18.94,
+      "rotors": 8,
+      "diameter": 3.06,
+      "mtow": 3843,
+      "pack": 400,
+      "alt": 1828.8,
+      "speed": 58.33333333333333,
+      "fm": 0.76,
+      "length": 10.47,
+      "width": 1.52,
+      "engines": 1
+    },
+    "set": {
+      "mass": 3843,
+      "minutes": 1,
+      "eta": 0.9309999999999999,
+      "energy": "battery",
+      "km": 69.45
+    },
+    "note": [
+      "ホバー高度6,000 ft、8基の独立円板と電動効率0.95×0.98を使用。巡航も同じ高度と効率で試算し、上昇、遷移、予備、電池の放電深度は含めません。",
+      "Eight independent disks hover at 6,000 ft with 0.95 × 0.98 electric efficiency. Cruise uses the same height and efficiency. Climb, transition, reserves and depth of discharge are omitted."
+    ],
+    "try": [
+      "表5の試算案と参照案で、ローター半径、機体質量、翼の面積と効率を変えます。比較するのはホバー時の入力動力です。",
+      "Switch between the study and reference designs, varying radius, mass, area and rotor efficiency. The power reference is for hover input."
+    ],
+    "ref": "932 kW · 8 × Ø 3.06 m",
+    "pair": {
+      "mass": 3724,
+      "diameter": 3.04,
+      "span": 15.24,
+      "area": 19.54,
+      "length": 9.14,
+      "width": 1.76,
+      "fm": 0.74,
+      "speed": 57.5
+    },
+    "check": {
+      "hoverKw": 932
+    }
+  },
+  {
+    "id": "hawk",
+    "name": "Hawk · H₂",
+    "ja": "水素電動ヘリの質量とホバー",
+    "layout": "helo",
+    "author": "Sajid et al.",
+    "year": 2026,
+    "link": "https://doi.org/10.3390/designs10010009",
+    "where": "Eqs. 2 & 9 · hover and mass sensitivity",
+    "source": {
+      "gross": 624,
+      "empty": 434,
+      "rotors": 1,
+      "diameter": 6.78,
+      "range": 100
+    },
+    "set": {
+      "energy": "hydrogen",
+      "eta": 0.37,
+      "length": 6.7,
+      "width": 1.25,
+      "alt": 0,
+      "minutes": 0.5,
+      "fm": 0.76
+    },
+    "note": [
+      "主ローター半径3.39 m。胴体寸法とFM=0.76を仮定。資料のローター動力と海面上での理想円板に基づく軸動力を比較します。補助電池、尾部動力や燃料電池の過渡応答は含みません。",
+      "The main rotor radius is 3.39 m. Body dimensions and FM = 0.76 are assumed. Compare sea-level shaft power to the reported value. Buffer battery, tail power and fuel-cell transients are excluded."
+    ],
+    "try": [
+      "624 kgと741 kgで同じ円板面積を保ち、質量だけを変えたときのホバー動力の変化を確認します。",
+      "Compare 624 kg and 741 kg, changing only mass while keeping the same disk area."
+    ],
+    "ref": "66.4 kW · Ø 6.78 m",
+    "pair": {
+      "mass": 741
+    },
+    "check": {
+      "shaftKw": 66.4
+    }
+  },
+  {
+    "id": "solar",
+    "name": "Aurora · Solar",
+    "ja": "太陽電池機の一日",
+    "layout": "solar",
+    "author": "Dianovsky et al.",
+    "year": 2026,
+    "link": "https://doi.org/10.1016/j.trpro.2026.01.034",
+    "where": "pp. 347–348",
+    "source": {
+      "span": 5.3,
+      "mtow": 6.7,
+      "area": 1.56,
+      "speed": 9,
+      "e": 0.85,
+      "stall": 7.82,
+      "load": 8
+    },
+    "set": {
+      "mass": 6.7,
+      "sun": 5.71,
+      "coverage": 0.75,
+      "solarEff": 0.23,
+      "km": 32.4,
+      "cd0": 0.029,
+      "eta": 0.71,
+      "taper": 1,
+      "alt": 0
+    },
+    "note": [
+      "詳細表の質量6.7 kg、翼幅5.3 m、面積1.56 m²、滞空速度9 m/sを使用。論文は発電1.540 kWhと消費1.291 kWhを報告しています。",
+      "The detailed table uses 6.7 kg, 5.3 m span, 1.56 m² and 9 m/s loiter. It reports 1.540 kWh generated against 1.291 kWh consumed daily."
+    ],
+    "try": [
+      "換算日照時間やパネル面積を変え、発電量と24時間の定常消費を比較。天候や夜間の蓄電制約は含みません。",
+      "Vary peak sun hours and panel coverage against a steady 24-hour load. Weather and overnight storage constraints are omitted."
+    ],
+    "ref": "1.540 / 1.291 kWh",
+    "pair": {
+      "sun": 4
+    },
+    "check": {
+      "pvKwh": 1.54,
+      "dailyKwh": 1.291
+    }
+  },
+  {
+    "id": "quad",
+    "name": "AAM · Quad",
+    "ja": "電動ローター機の蓄電量",
+    "layout": "multi",
+    "author": "Johnson & Silva",
+    "year": 2026,
+    "link": "https://ntrs.nasa.gov/citations/20250011599",
+    "where": "Battery weight · Fig. 15",
+    "source": {
+      "pack": 400,
+      "rotors": 4
+    },
+    "set": {
+      "diameter": 4.2,
+      "minutes": 5
+    },
+    "note": [
+      "NASAの研究で使われた搭載状態の利用可能比エネルギー400 Wh/kgが出発点です。形状・質量は独自の4ローター案です。",
+      "Start with the study’s installed usable specific energy of 400 Wh/kg. Geometry and mass are independent quadrotor assumptions."
+    ],
+    "try": [
+      "200 Wh/kgの案と必要電池質量を比べます。一定時間のホバリングだけを扱い、機体の質量増加を反復計算しません。",
+      "Compare against 200 Wh/kg for a fixed hover time. The model omits vehicle resizing and the rest of the mission."
+    ],
+    "ref": "400 ↔ 200 Wh/kg",
+    "pair": {
+      "pack": 200
+    }
+  },
+  {
+    "id": "trim",
+    "name": "UNICADO · Centrebody",
+    "ja": "翼胴一体機の内翼形状",
+    "layout": "bwb",
+    "author": "Hansmann & Stumpf",
+    "year": 2026,
+    "link": "https://doi.org/10.1007/s13272-026-00979-7",
+    "where": "Fig. 10 · fuselage sweep",
+    "source": {},
+    "set": {
+      "span": 56,
+      "length": 29,
+      "area": 483,
+      "engines": 2,
+      "sweep": 27,
+      "mass": 122000,
+      "attach": 0.57
+    },
+    "note": [
+      "研究で検討された中央部の大きな後退角を参考に、4区間で平面形を構成した独自モデルです。",
+      "This independent four-panel planform draws on the large centrebody sweeps discussed in the study."
+    ],
+    "try": [
+      "外翼の後退角を変更して平面形を比較。形状から安定性、トリム、失速、空力中心は推定しません。",
+      "Vary outer sweep to compare planforms. No trim, stability, stall or aerodynamic-centre model is included."
+    ],
+    "ref": "55°–65° · centrebody",
+    "pair": {
+      "sweep": 16
+    }
+  },
+  {
+    "id": "electric",
+    "name": "E9X · 90",
+    "ja": "電動90席機の航続条件",
+    "layout": "electric",
+    "author": "de Vries et al.",
+    "year": 2025,
+    "link": "https://doi.org/10.2514/6.2025-3153",
+    "where": "§III–V · Conclusion",
+    "source": {
+      "span": 52,
+      "ar": 13,
+      "seats": 90,
+      "engines": 6,
+      "mach": 0.45,
+      "mtow": 82500,
+      "range": 750,
+      "pack": 320
+    },
+    "set": {
+      "area": 208,
+      "alt": 7315.2,
+      "attach": 0.6923076923076923,
+      "km": 750,
+      "mass": 70125
+    },
+    "note": [
+      "6発、翼幅52 m、AR 13の再設計案。翼面積は翼幅²/AR、飛行時質量は最大離陸質量の85%と仮定しました。",
+      "Six propellers, 52 m span and AR 13 define this redesign. Area comes from span²/AR. The assumed flight mass is 85% of MTOM."
+    ],
+    "try": [
+      "750 kmの水平飛行で電池比エネルギーを比較。原研究の燃料式予備システム、上昇や降下は含みません。",
+      "Compare pack specific energy over 750 km of level flight. The fuel-powered reserve system, climb and descent are omitted."
+    ],
+    "ref": "82.5 t · 320 Wh/kg",
+    "pair": {
+      "pack": 450
+    }
+  },
+  {
+    "id": "lift",
+    "name": "NASA · Lift + Cruise",
+    "ja": "ホバーと巡航の両立",
+    "layout": "lift",
+    "author": "Hartman, Altamirano & Suh",
+    "year": 2025,
+    "link": "https://ntrs.nasa.gov/citations/20250003985",
+    "where": "Table 1",
+    "source": {
+      "gross": 3016.3892605,
+      "span": 14.72184,
+      "area": 17.911706112,
+      "rotors": 8,
+      "diameter": 3.048,
+      "engines": 1,
+      "tailSpan": 3.71856
+    },
+    "set": {
+      "km": 50,
+      "minutes": 2,
+      "alt": 0,
+      "energy": "fuel",
+      "eta": 0.3
+    },
+    "note": [
+      "8基の浮上用ローターと後部推進プロペラを持つターボエレクトリック機。ローター半径は5 ftで、直径は3.048 mです。",
+      "The reference turboelectric vehicle uses eight lifting rotors and an aft pusher. A radius of 5 ft gives a diameter of 3.048 m."
+    ],
+    "try": [
+      "ホバー時間を変えて総エネルギーに占める割合を確認。遷移、モーター故障時の余裕や干渉は扱いません。",
+      "Vary hover time to see its contribution to total energy. Transition, motor-out margins and wake interaction are omitted."
+    ],
+    "ref": "8 × Ø 3.048 m",
+    "pair": {
+      "minutes": 5
+    }
+  },
+  {
+    "id": "ttbw",
+    "name": "TTBW · NASA",
+    "ja": "トラス支持翼と折り畳み",
+    "layout": "truss",
+    "author": "Chatterji, Sridhar & Palopo",
+    "year": 2025,
+    "link": "https://ntrs.nasa.gov/citations/20250002858",
+    "where": "Tables 1–2",
+    "source": {
+      "span": 47.30496,
+      "length": 34.795968,
+      "area": 114.38222284800001,
+      "height": 8.44296,
+      "seats": 150,
+      "mtow": 60256.571207910005,
+      "range": 6296.8,
+      "empty": 33297.76228933
+    },
+    "set": {
+      "attach": 0.7603092783505155,
+      "km": 1000
+    },
+    "note": [
+      "構想機の展開時翼幅は155.2 ft、最小折り畳み幅は118 ftです。図のトラスの取付点を折り畳み位置として扱います。",
+      "The study concept has 155.2 ft deployed span and 118 ft minimum folded width. The truss attachment defines the hinge."
+    ],
+    "try": [
+      "折り畳み位置と翼幅を変更し、駐機時の幅と飛行時の必要推力を見比べます。推力は常に展開状態で計算します。",
+      "Change hinge position and span to compare parked width and flight drag. The polar always uses deployed geometry."
+    ],
+    "ref": "155.2 ↔ 118 ft",
+    "pair": {
+      "span": 42
+    },
+    "check": {
+      "gateSpan": 35.9664
+    }
+  },
+  {
+    "id": "lh2",
+    "name": "LH₂ · SA 2000",
+    "ja": "水素と灯油の輸送機",
+    "layout": "jet",
+    "author": "Hoelzen et al.",
+    "year": 2025,
+    "link": "https://doi.org/10.1016/j.apenergy.2024.124999",
+    "where": "Table 2 · SA 2000 NM",
+    "source": {
+      "mtow": 71600,
+      "empty": 50500,
+      "seats": 180,
+      "mach": 0.78,
+      "range": 3704
+    },
+    "set": {
+      "energy": "hydrogen",
+      "mass": 60860,
+      "km": 1481.6,
+      "length": 43,
+      "area": 123,
+      "eta": 0.34
+    },
+    "note": [
+      "2,000海里向けの水素機の最大離陸質量は71.6 t、灯油機は68.1 t。800海里の比較で論文はそれぞれ183 GJと167 GJのブロックエネルギーを算出しました。",
+      "For the 2,000 nmi design the reference takeoff masses are 71.6 t on hydrogen and 68.1 t on kerosene. Published 800 nmi block energy is 183 vs 167 GJ."
+    ],
+    "try": [
+      "同じ効率・翼・最大質量の85%で比較します。水平飛行のみで、水素タンク、予備燃料や地上運転は含みません。",
+      "Compare at 85% of each maximum mass, equal efficiency and equal wing area. This level-flight estimate excludes tanks, reserves and ground operations."
+    ],
+    "ref": "183 / 167 GJ · block",
+    "pair": {
+      "energy": "fuel",
+      "mass": 57885,
+      "length": 37.6
+    }
+  },
+  {
+    "id": "x57",
+    "name": "X-57 · Mod IV",
+    "ja": "電動分散推進翼",
+    "layout": "dep",
+    "author": "Borer",
+    "year": 2024,
+    "link": "https://ntrs.nasa.gov/citations/20240010807",
+    "where": "Fig. 6 · Target cruise",
+    "source": {
+      "span": 9.94,
+      "area": 6.19,
+      "alt": 2438.4,
+      "speed": 77.16666666666667,
+      "mtow": 1452,
+      "engines": 14
+    },
+    "set": {
+      "mass": 1361,
+      "km": 100
+    },
+    "note": [
+      "NASAの比較に基づく2基の翼端推進器と12基の高揚力プロペラ。Mod IIから翼面積は14.76 m²から6.19 m²へ縮小しました。",
+      "The planned Mod IV has two wingtip propellers plus twelve high-lift propellers. Wing area fell from 14.76 m² on Mod II to 6.19 m²."
+    ],
+    "try": [
+      "同じ質量と速度で翼幅と面積のみを旧翼と比較。吹き下ろしと翼端プロペラの効率向上はモデルに含みません。",
+      "Isolate the older wing dimensions at fixed mass and speed. Propeller slipstream and wingtip effects are omitted."
+    ],
+    "ref": "14.76 → 6.19 m²",
+    "pair": {
+      "span": 11.4,
+      "area": 14.76
+    }
+  },
+  {
+    "id": "starc",
+    "name": "STARC-ABL",
+    "ja": "後部電動ファン",
+    "layout": "aft",
+    "author": "NASA · EAP",
+    "year": null,
+    "link": "https://www.nasa.gov/eap-aircraft-concepts/starc-abl/",
+    "where": "Concept overview",
+    "source": {
+      "engines": 3
+    },
+    "set": {},
+    "note": [
+      "主翼下のターボファン2基から電力を取り出し、胴体後部のファンを駆動するNASAの構想です。配置を参考に、寸法は独自に仮定しました。",
+      "NASA’s concept couples two turbofans to an electric aft fan. This sketch follows the arrangement with independent dimensions."
+    ],
+    "try": [
+      "総合効率の仮定が入力エネルギーに与える影響を確認。境界層吸込みや電力伝達は直接解きません。",
+      "Vary net efficiency to examine energy sensitivity. The model does not resolve boundary layer ingestion or transmission losses."
+    ],
+    "ref": "2 + 1",
+    "pair": {
+      "eta": 0.36
+    }
+  }
+]

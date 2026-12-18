@@ -38,6 +38,7 @@ type Props = {
   update: (changes: Partial<Settings>) => void
   fullscreen: boolean
   expand: () => void
+  compact?: boolean
   failed: boolean
   retry: () => void
 }
@@ -53,7 +54,17 @@ const labels = {
   front: ['正面', 'Front'],
 } as const
 
-export function Viewport({ t, s, parts, update, fullscreen, expand, failed, retry }: Props) {
+export function Viewport({
+  t,
+  s,
+  parts,
+  update,
+  fullscreen,
+  expand,
+  failed,
+  retry,
+  compact,
+}: Props) {
   const holder = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLCanvasElement>(null)
   const back = useRef<HTMLCanvasElement>(null)
@@ -250,16 +261,18 @@ export function Viewport({ t, s, parts, update, fullscreen, expand, failed, retr
           )}
         </div>
       )}
-      <header className="model-name">
-        <div className="eyebrow">
-          <b />
-          {t(captions[s.preset][2], captions[s.preset][3])}
-        </div>
-        <h1>
-          {drone ? 'Hexa' : s.preset === 'a320' ? 'A320' : 'A320 DF'}{' '}
-          <span>{drone ? '06' : 'Concept'}</span>
-        </h1>
-      </header>
+      {!compact && (
+        <header className="model-name">
+          <div className="eyebrow">
+            <b />
+            {t(captions[s.preset][2], captions[s.preset][3])}
+          </div>
+          <h1>
+            {drone ? 'Hexa' : s.preset === 'a320' ? 'A320' : 'A320 DF'}{' '}
+            <span>{drone ? '06' : 'Concept'}</span>
+          </h1>
+        </header>
+      )}
       <div className="mode-bar floating">
         {(
           [

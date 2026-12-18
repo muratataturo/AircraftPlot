@@ -1,6 +1,18 @@
 # AircraftPlot
 
-[**3Dビューアを開く**](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
+[**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
+
+[機体データ一覧](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=data) · [文献検索](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=papers) · [使い方と計算式](CREATIVE.md) · [全件の設計・試算](https://github.com/muratataturo/IAEA/releases/download/v1.1.0/aircraft-atlas-1.1.0.zip) · [全件の3Dモデル](https://github.com/muratataturo/AircraftPlot/releases/download/v1.1.0/aircraft-models-1.1.0.zip)
+
+[![翼胴一体機を3Dで編集して揚抗比を試算する画面](web/public/creative.jpg)](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja)
+
+[翼胴一体機](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja)を回転しながら形状を確認し、[28種類の基本形状](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=layouts)や[太陽電池機](https://muratataturo.github.io/AircraftPlot/?creative=solar&lang=ja)を試せます。標準のビューアから「この寸法で自由設計」を押すと、対応する主要寸法を引き継ぎます。
+
+公開諸元12,242件、研究例18件、基本形状28件を収録。資料の重複、派生型、試作・計画機を含みます。文献索引の1,304件はDOIと書誌情報で、数値を検討した研究例は別に用意しています。実機の完全な再現、製造、運航、安全判断には使えません。
+
+[Creative Mode in English](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en) supports parametric concept studies, comparison, and links between the two apps. See the [guide](CREATIVE.md#english-guide) and [data credits](aircraftplot/creative/data/SOURCES.md) for the scope of the models and the licenses of the individual tables.
+
+## 標準モード
 
 機体の寸法や色を変えながら、3Dで形状を確認できます。ブラウザとPythonで同じCSVと機体モデルを使っています。
 
@@ -21,7 +33,7 @@
 
 通常機と分散ファン機では [IAEA](https://muratataturo.github.io/IAEA/) に翼幅と台形近似の翼面積を渡して、定常水平飛行の必要推力を試算できます。翼面積は翼幅 ×（翼根弦長 ＋ 翼端弦長）÷ 2 です。推進系の形状や分散ファンの効果は計算に含まれません。
 
-## Export
+## Standard mode export
 
 | Format | Browser | Python | Contents |
 | --- | --- | --- | --- |
@@ -35,10 +47,16 @@ The browser exports visible components in their current positions, including exp
 
 **These are illustrative concept surfaces.** The provided dimensions are examples and can differ from actual aircraft. Panels, windows, radii, winglets and nacelles are stylized. Open seams and intersections are possible. These meshes have no structural, aerodynamic or manufacturing validation.
 
+Creative Mode also exports the current design as JSON, scenario comparisons as CSV and full models as GLB with `python -m aircraftplot.creative`. The [design guide](CREATIVE.md) covers shared inputs and reference data.
+
 ## Python 3.11+
 
 ```sh
-python -m pip install https://github.com/muratataturo/AircraftPlot/releases/download/v1.0.0/aircraftplot-1.0.0-py3-none-any.whl
+python -m pip install https://github.com/muratataturo/AircraftPlot/releases/download/v1.1.0/aircraftplot-1.1.0-py3-none-any.whl
+python -m aircraftplot.creative --find "Airbus A320"
+python -m aircraftplot.creative bwb --glb wing.glb --save wing.json
+python -m aircraftplot.creative --read wing.json --set span=80 --mesh resized.obj
+python -m aircraftplot.creative new-sail --glb glider.glb
 aircraftplot --cname a320
 aircraftplot --cname a320_dist --span 38 --sweep 30 -o concept.obj
 aircraftplot --cname drone --rotor 0.64 --component propeller -o rotors.csv
@@ -87,4 +105,4 @@ The Node.js 24 build runs [scripts/webdata.py](scripts/webdata.py) with Python. 
 
 The original `view.py`, `main_normal.py`, `main_dist_fan.py` and `main_drone.py` entry points in the checkout delegate to the new renderer. Component arrays now sample mesh vertices, so row counts and order differ. Earlier standalone plots are [archived examples](legacy/plots) with the [2020 tree](https://github.com/muratataturo/AircraftPlot/tree/79cf8e264797beddfd5d9cf9ddaf29526020b8d6) available for reference.
 
-[MIT License](LICENSE) · [Report an issue](https://github.com/muratataturo/AircraftPlot/issues)
+[Original code · MIT](LICENSE) · [Data terms](aircraftplot/creative/data/SOURCES.md) · [Report an issue](https://github.com/muratataturo/AircraftPlot/issues)

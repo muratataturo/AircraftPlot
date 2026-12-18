@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Sparkles,
   ArrowUpRight,
   ChartSpline,
   Check,
@@ -21,6 +22,7 @@ import {
   SlidersHorizontal,
   Sun,
 } from 'lucide-react'
+import { transfer } from './creative/transfer'
 import { Field, IconButton, Tools, download, useLanguage } from './common'
 import { Viewport } from './Viewport'
 import { snapshot } from './export'
@@ -117,6 +119,29 @@ function Studio() {
   }
   const fieldSpec = fields(id, t)
   const area = ((s.values.root + presets[id].tipChord) * s.values.span) / 2
+  const extend =
+    id === 'drone'
+      ? transfer(
+          lang,
+          'multi',
+          { length: s.values.length, diameter: 2 * s.values.rotor, rotors: 6 },
+          undefined,
+          s.paint,
+        )
+      : transfer(
+          lang,
+          'jet',
+          {
+            length: s.values.length,
+            span: s.values.span,
+            sweep: s.values.sweep,
+            area,
+            taper: presets[id].tipChord / s.values.root,
+            dihedral: s.values.dihedral,
+          },
+          undefined,
+          s.paint,
+        )
   const team = (
     <nav className="cases" aria-label={t('機体選択', 'Aircraft')}>
       {cases.map((key) => {
@@ -128,6 +153,17 @@ function Studio() {
           </button>
         )
       })}
+      <a
+        href={'./?creative=bwb&lang=' + lang}
+        className="creative-link"
+        title="Creative Mode"
+        aria-label="Creative Mode"
+      >
+        <Sparkles />
+        <span>
+          Creative <b>Mode</b>
+        </span>
+      </a>
     </nav>
   )
   return (
@@ -276,6 +312,24 @@ function Studio() {
               </p>
             </section>
           )}
+          <section className="extended-case">
+            <a className="creative-extend" target="_blank" rel="noreferrer" href={extend}>
+              <Sparkles />
+              {t('この寸法で自由設計', 'Use dimensions in Creative Mode')}
+              <ArrowUpRight />
+            </a>
+            <p>
+              {id === 'drone'
+                ? t(
+                    '全長、ローター数と直径、配色を引き継ぎます。',
+                    'Transfers length, rotor count, diameter and livery.',
+                  )
+                : t(
+                    '全長、主翼寸法と配色を引き継ぎます。発動機の配置は基本形状に戻ります。',
+                    'Transfers length, wing dimensions and livery. Propulsion follows the new layout.',
+                  )}
+            </p>
+          </section>
           <footer className="info">
             {t('CSVを基にした概念モデルです。', 'Concept geometry derived from CSV.')}{' '}
             <a href="https://github.com/muratataturo/AircraftPlot" target="_blank" rel="noreferrer">
@@ -294,4 +348,19 @@ function Studio() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<Studio />)
+const Creative = lazy(() => import('./creative/Workbench'))
+createRoot(document.getElementById('root')!).render(
+  new URLSearchParams(location.search).has('creative') ? (
+    <Suspense
+      fallback={
+        <div className="cr-start" role="status">
+          Creative Mode…
+        </div>
+      }
+    >
+      <Creative />
+    </Suspense>
+  ) : (
+    <Studio />
+  ),
+)

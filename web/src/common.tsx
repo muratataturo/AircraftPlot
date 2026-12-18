@@ -30,6 +30,16 @@ export function download(blob: Blob, name: string) {
   a.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
+export function csv(data: (string | number)[][], name: string) {
+  const encode = (v: string | number) => '"' + String(v).replaceAll('"', '""') + '"'
+  download(
+    new Blob(['\ufeff', data.map((row) => row.map(encode).join(',')).join('\r\n') + '\r\n'], {
+      type: 'text/csv;charset=utf-8',
+    }),
+    name + '.csv',
+  )
+}
+
 export function IconButton({
   title,
   children,

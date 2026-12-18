@@ -4,18 +4,19 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aircraftplot"
-version = "1.0.0"
+version = "1.1.0"
 description = "Parametric aircraft meshes, point clouds and 3D plots from CSV"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "MIT AND Apache-2.0 AND CC-BY-SA-4.0 AND GPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{name = "muratataturo"}]
 dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8", "pillow>=10"]
-dev = ["pytest>=8", "ruff>=0.11", "build>=1.2", "matplotlib>=3.8", "pillow>=10"]
+web = ["pscript==0.8.1"]
+dev = ["pscript==0.8.1", "pytest>=8", "ruff>=0.11", "build>=1.2", "matplotlib>=3.8", "pillow>=10"]
 
 [project.urls]
 Homepage = "https://muratataturo.github.io/AircraftPlot/"
@@ -31,7 +32,7 @@ packages = ["aircraftplot"]
 "AircraftData" = "aircraftplot/data"
 
 [tool.hatch.build.targets.sdist]
-include = ["/aircraftplot", "/AircraftData", "/tests", "/scripts", "/README.md", "/LICENSE", "/pyproject.toml", "/view.py", "/arguments.py", "/helper.py", "/component.py", "/main_*.py"]
+include = ["/aircraftplot", "/AircraftData", "/tests", "/scripts", "/README.md", "/CREATIVE.md", "/LICENSE", "/pyproject.toml", "/view.py", "/arguments.py", "/helper.py", "/component.py", "/main_*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

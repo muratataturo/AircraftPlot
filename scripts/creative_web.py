@@ -1,0 +1,146 @@
+"""Build static, independently attributed datasets and translate the Python core.
+
+The generated modules are only inputs for Vite. No Python runtime or API
+is needed in a deployed site. Python and browser parity is checked in CI.
+"""
+
+import importlib.metadata as meta
+import inspect
+import json
+import shutil
+from hashlib import sha256
+from pathlib import Path
+
+import pscript
+
+from scripts.sources.literature import EXCLUDE, RULES
+
+BASE = Path(__file__).resolve().parents[1]
+DIST = BASE / "web/src/generated"
+PUBLIC = BASE / "web/public"
+
+
+def translate(module, functions, declarations):
+    src = inspect.getsource(module).split("import math as Math\n", 1)[1]
+    out = str(pscript.py2js(src, docstrings=False))
+    file = DIST / module.__name__.split(".")[-1]
+    file.with_suffix(".js").write_text(
+        "// Python source: "
+        + module.__name__
+        + " · PScript (BSD) · licenses/pscript.txt\n"
+        + out
+        + "\nexport { "
+        + ", ".join(functions)
+        + " }\n",
+        encoding="utf8",
+    )
+    file.with_suffix(".d.ts").write_text(declarations + "\n", encoding="utf8")
+
+
+def encode(data):
+    return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+
+def build(lib):
+    DIST.mkdir(parents=True, exist_ok=True)
+    licenses = PUBLIC / "licenses"
+    licenses.mkdir(parents=True, exist_ok=True)
+    entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))
+    shutil.copyfile(entry.locate(), licenses / "pscript.txt")
+    for name in ["FAST-LICENSE.txt", "GPL-3.0.txt", "SOURCES.md"]:
+        shutil.copyfile(lib.DATA / name, licenses / name)
+    translate(
+        lib.kernel,
+        ["evaluate", "air", "box_mass", "lifting_line", "variations", "mass_balance"],
+        """import type {Design, Results} from '../creative/types'
+export function evaluate(input: Design): Results
+export type Balance = {state:'input'|'unsupported'|'domain'|'limit';trace:number[][]} | {state:'ok';mass:number;storage:number;energy:number;trace:number[][]}
+export function mass_balance(input:Design,fixedKg:number,usable:number):Balance
+export function variations(input: Design, mode:'grid'|'ideas'|'table6',seed:number): Partial<Design>[]
+export function air(alt: number): [number,number]
+export function box_mass(b: number,s: number,w: number,taper: number): number | null
+export function lifting_line(b: number,s: number,taper: number,twist: number,cl: number): [number,number]""",
+    )
+    import importlib
+
+    loft = importlib.import_module(lib.__name__ + ".loft")
+    translate(
+        loft,
+        ["surfaces"],
+        """import type {Design} from '../creative/types'
+export type Bundle=[string,string,number,number[],number[]]
+export function surfaces(d: Design, detailed?: boolean):Bundle[]""",
+    )
+    catalog = lib.catalog()
+    files = {}
+    demos = []
+    fields = list(lib.design())
+    models = PUBLIC / "models"
+    models.mkdir(exist_ok=True)
+    for origin in [*lib.SOURCES, "new"]:
+        rows = []
+        for key, r in catalog.items():
+            if origin != r["origin"]:
+                continue
+            d = lib.design(key)
+            if origin in ("studies", "new"):
+                demos.append(r | {"base": d, "grade": origin, "link": lib.reference(r)})
+            else:
+                rows.append(
+                    {
+                        **r,
+                        **({"link": lib.reference(r)} if origin == "openap" else {}),
+                        "grade": lib.grade(r),
+                        "base": [d[x] for x in fields],
+                    }
+                )
+        if not rows:
+            continue
+        columns = list(dict.fromkeys(k for row in rows for k in row if k != "origin"))
+        data = encode(
+            {
+                "origin": origin,
+                "fields": columns,
+                "values": [[row.get(k) for k in columns] for row in rows],
+            }
+        )
+        filename = origin + "-" + sha256(data).hexdigest()[:12] + ".json"
+        (models / filename).write_bytes(data)
+        files[origin] = {
+            "file": filename,
+            "count": len(rows),
+            "link": lib.reference(rows[0]) if origin != "world" else "",
+        }
+    papers_path = lib.DATA / "papers.json"
+    papers = json.loads(papers_path.read_text(encoding="utf8")) if papers_path.exists() else []
+    paper_bytes = encode(papers)
+    paper_file = "papers-" + sha256(paper_bytes).hexdigest()[:12] + ".json"
+    (models / paper_file).write_bytes(paper_bytes)
+    (DIST / "themes.json").write_bytes(encode({"rules": RULES, "exclude": EXCLUDE.pattern}))
+    config = {
+        "papers": {"file": paper_file, "count": len(papers)},
+        "profiles": lib.PROFILES,
+        "limits": lib.LIMITS,
+        "options": lib.OPTIONS,
+        "demos": demos,
+        "files": files,
+        "fields": fields,
+    }
+    (DIST / "creative.json").write_bytes(encode(config))
+    examples = []
+    for r in demos:
+        d = r["base"]
+        examples.append([d, lib.analyze(d)])
+        if r.get("pair"):
+            d = d | r["pair"]
+            examples.append([d, lib.analyze(d)])
+    for d in [
+        lib.design("w173462", solver="line"),
+        lib.design("w1491866"),
+        lib.design("fast-a320-214"),
+        lib.design("w7045"),
+        lib.design("box", span=28),
+        lib.design("new-sail", solver="line", speed=16),
+    ]:
+        examples.append([d, lib.analyze(d)])
+    (DIST / "parity.json").write_bytes(encode(examples))

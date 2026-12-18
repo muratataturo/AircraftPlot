@@ -14,10 +14,11 @@ from pathlib import Path
 
 import numpy as np
 
-from aircraftplot import PRESETS, defaults, load
+from aircraftplot import PRESETS, creative, defaults, load
 from aircraftplot.geometry import assemble
 from aircraftplot.mesh import COLORS
 from aircraftplot.parameters import coordinates
+from scripts.creative_web import build
 
 
 def batches(model):
@@ -97,3 +98,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    build(creative)
