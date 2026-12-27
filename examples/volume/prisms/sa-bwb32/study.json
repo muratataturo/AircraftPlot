@@ -1,0 +1,71 @@
+{
+  "id": "sa-bwb32",
+  "ja": "翼胴一体型 · 32",
+  "en": "Blended wing · 32",
+  "geometry": "",
+  "design": "bwb",
+  "coupled": false,
+  "solidCells": 9260,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.24060857223880863,
+      "meanDrag": 0.09368888428635505,
+      "meanSide": -1.1444799294985799e-10,
+      "maxDispMm": 2.6082261071952026,
+      "maxMisesMPa": 0.014626492430402831,
+      "minJ": 0.9999921793177493,
+      "relative": 2.1876199002243518e-10,
+      "transferN": 4.3846603716520803e-11,
+      "transferNm": 3.250946170692302e-09
+    },
+    "shear": {
+      "meanLift": 0.24044766020647784,
+      "meanDrag": 0.10062786210163761,
+      "meanSide": -1.2488653488136097e-10,
+      "maxDispMm": 2.6163259921671593,
+      "maxMisesMPa": 0.014713617439663056,
+      "minJ": 0.9999921363933777,
+      "relative": 2.2140098679893712e-10,
+      "transferN": 9.252339511556006e-11,
+      "transferNm": 7.093851413512922e-10
+    },
+    "total": {
+      "meanLift": 0.2404266292256785,
+      "meanDrag": 0.10058065491640607,
+      "meanSide": -1.2423099304988242e-10,
+      "maxDispMm": 2.616019741330979,
+      "maxMisesMPa": 0.014711145494975427,
+      "minJ": 0.9999921377213913,
+      "relative": 2.2121882330057586e-10,
+      "transferN": 5.845893276061474e-11,
+      "transferNm": 3.0678606197503297e-09
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 1.8503346364031376e-16,
+      "skin_friction": 1.3010426069826053e-17,
+      "normal_viscous": 1.1519648082658485e-19,
+      "toSolid": 1.3877787807814457e-16,
+      "toSU2": 2.5678653647887018e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 3.678000817836017e-11,
+      "force": 4.421261227408191e-15,
+      "moment": 1.7170597649439762e-12
+    },
+    "fluid": {
+      "tetra": 111430,
+      "wedge": 73280
+    },
+    "solidNodes": 2940,
+    "surfaceTriangles": 4580
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 2292,
+    "triangles": 4580,
+    "bytes": 119136,
+    "sha256": "cc877311d29eb2e3f1f316a4383d5a87d506f78b152eb14414c27e23b5fe8653"
+  }
+}

@@ -17,6 +17,7 @@ type Props = {
   result: Result | { preview: Scene; settings: Inputs }
   t: T
   demo?: Demo
+  localFlow?: import('./fieldImport').LocalField
   triangles?: Float64Array
   onPlot: (plot: string) => void
   initialStep: number
@@ -31,6 +32,7 @@ export function StepView({
   result: state,
   t,
   demo,
+  localFlow,
   triangles,
   onPlot,
   initialStep,
@@ -99,6 +101,7 @@ export function StepView({
         id={name}
         triangles={triangles}
         demo={demo}
+        localFlow={localFlow}
         scene={displayed}
         onPlot={result ? pick : undefined}
         d={d}
@@ -117,11 +120,13 @@ export function StepView({
               {t('静的荷重段階', 'Static load step')} {a.step} / {end}
             </strong>
             <span aria-live="polite" data-step-state>
-              {result.settings.mode === 'heat'
-                ? t('熱膨張', 'Thermal expansion')
-                : a.step > result.settings.steps
-                  ? t('除荷', 'Unloading')
-                  : t('負荷', 'Loading')}{' '}
+              {result.fields.NodeTemp
+                ? t('空気力と熱膨張', 'Aero + thermal')
+                : result.settings.mode === 'heat'
+                  ? t('熱膨張', 'Thermal expansion')
+                  : a.step > result.settings.steps
+                    ? t('除荷', 'Unloading')
+                    : t('負荷', 'Loading')}{' '}
               {fmt(100 * a.loadFactor, 2)}%{' · '}
               {fmt(a.maxDispMm, 4)} mm · {fmt(a.maxMisesMPa, 4)} MPa
               {scene.fields.Plastic && <> · εᵖ {fmt(a.maxPlasticPct, 5)}%</>}

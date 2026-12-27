@@ -9,7 +9,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { IconButton, csv, query, type Locale } from '../../common'
+import { IconButton, csv, download as saveFile, query, type Locale } from '../../common'
 import { app } from '../../creativeHost'
 import { variations } from '../../generated/kernel'
 import { matches, queryTerms, fresh, href, type Atlas } from '../catalog'
@@ -18,6 +18,14 @@ import { Mini } from '../Drawing'
 import { number, safeCell, type T, type Entry, type Draft, type Design } from '../types'
 import { volume } from './inputs'
 import { review, caution } from './review'
+import {
+  GridSurvey,
+  type Survey,
+  matchesSurvey,
+  fields,
+  screenings,
+  surveyName,
+} from './GridSurvey'
 import './batch.css'
 
 type Row = [
@@ -29,6 +37,7 @@ type Row = [
   ...(number | null)[],
 ]
 type Dataset = {
+  survey?: Survey
   schema: string
   fields: string[]
   all: Row[]
@@ -36,7 +45,14 @@ type Dataset = {
   all_5L: Row[]
   table6_5L: Row[]
 }
-type Item = { row: Row; record: Entry; index: number; d: Design; title: string }
+type Item = {
+  hz?: number[] | null
+  row: Row
+  record: Entry
+  index: number
+  d: Design
+  title: string
+}
 type Props = { atlas: Atlas; t: T; lang: Locale; close: () => void }
 const labels = [
   'solidCells',
@@ -80,6 +96,8 @@ function scatter(items: Item[], mode: number, log: boolean) {
     [7, 6],
     [8, 9],
     [10, 11],
+    [0, 0],
+    [0, 0],
   ][mode]
   const points: { item: Item; x: number; y: number }[] = []
   let minX = Infinity,
@@ -87,8 +105,8 @@ function scatter(items: Item[], mode: number, log: boolean) {
     maxX = -Infinity,
     maxY = -Infinity
   for (const item of items) {
-    const x = item.row[xKey],
-      y = item.row[yKey]
+    const x = mode === 3 ? item.d.span : mode === 4 ? item.d.mass : item.row[xKey],
+      y = mode >= 3 ? item.hz?.[0] : item.row[yKey]
     if (typeof x !== 'number' || typeof y !== 'number') continue
     points.push({ item, x, y })
     minX = Math.min(minX, x)
@@ -157,7 +175,7 @@ function Plot({
     const radius = points.length > 2000 ? 1.85 : points.length > 120 ? 2.5 : 3.5
     for (const p of points) {
       const [x, y] = pos(p.x, p.y)
-      ctx.fillStyle = p.item.row[2] === 1 ? '#58dfc7bb' : '#ffb569bb'
+      ctx.fillStyle = mode >= 3 || p.item.row[2] === 1 ? '#58dfc7bb' : '#ffb569bb'
       ctx.beginPath()
       ctx.arc(x, y, radius, 0, Math.PI * 2)
       ctx.fill()
@@ -174,9 +192,18 @@ function Plot({
       ctx.lineWidth = 2
       ctx.stroke()
     }
-  }, [points, chosen, w, h])
-  const x = (mode ? t('最大変位 mm', 'Peak displacement mm') : 'CD') + (xlog ? ' · log' : '')
-  const y = (mode ? t('相当応力 MPa', 'von Mises MPa') : 'CL') + (ylog ? ' · log' : '')
+  }, [points, chosen, w, h, mode])
+  const x =
+    (mode === 3
+      ? t('翼幅 m', 'Span m')
+      : mode === 4
+        ? t('総質量 kg', 'Gross mass kg')
+        : mode
+          ? t('最大変位 mm', 'Peak displacement mm')
+          : 'CD') + (xlog ? ' · log' : '')
+  const y =
+    (mode >= 3 ? t('1次 Hz', 'First mode Hz') : mode ? t('相当応力 MPa', 'von Mises MPa') : 'CL') +
+    (ylog ? ' · log' : '')
   return (
     <div className="vb-plot">
       <div>
@@ -214,6 +241,16 @@ function Plot({
   )
 }
 
+const sizingFields = [
+  'series',
+  'parallel',
+  'kg',
+  'peakCellC',
+  'marginK',
+  'previousPeakC',
+  'evaluations',
+] as const
+
 export default function Batch({ atlas, t, lang, close }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [data, load] = useState<Dataset>()
@@ -223,11 +260,14 @@ export default function Batch({ atlas, t, lang, close }: Props) {
     [log, setLog] = useState(true)
   const [table, choose] = useState(query.get('batch') === 'table6')
   const [q, find] = useState(query.get('q') ?? '')
+  const [audit, screen] = useState(screenings.find((v) => v === query.get('survey')) ?? '')
   const [origin, filter] = useState(''),
     [flow, restrict] = useState('')
   const [sort, order] = useState(0),
     [reverse, flip] = useState(false)
-  const [mode, axis] = useState(0),
+  const [chart, axis] = useState(
+      query.get('plot') === 'frequency' ? (query.get('against') === 'mass' ? 4 : 3) : 0,
+    ),
     [page, go] = useState(0),
     [id, select] = useState<number>()
   const [match, group] = useState<number>()
@@ -246,6 +286,12 @@ export default function Batch({ atlas, t, lang, close }: Props) {
         const payload = (await res.json()) as Dataset
         if (payload.schema !== 'volume-batch/1' || payload.fields.join() !== expected.join())
           throw Error('schema')
+        if (
+          payload.survey &&
+          (payload.survey.fields.join() !== fields ||
+            payload.survey.rows.length !== payload.all.length)
+        )
+          throw Error('survey')
         if (!task.signal.aborted) load(payload)
       })
       .catch(() => {
@@ -259,6 +305,8 @@ export default function Batch({ atlas, t, lang, close }: Props) {
     () => variations(atlas.entries.get('box')!.base, 'table6', 1),
     [atlas.entries],
   )
+  const elastic = table ? data?.survey?.boxModes : data?.survey?.modes
+  const mode = chart >= 3 && !elastic ? 0 : chart
   const rows = useMemo(() => {
     const items: Item[] = []
     if (data) {
@@ -268,14 +316,26 @@ export default function Batch({ atlas, t, lang, close }: Props) {
         if (!record) continue
         const d = table ? { ...record.base, ...trials[index] } : record.base
         const title = table ? 'DOXWING · ' + (index + 1).toString().padStart(3, '0') : record.name
-        items.push({ row, record, index, d, title })
+        items.push({ row, record, index, d, title, hz: elastic?.[index] })
       }
     }
     return items
-  }, [atlas.entries, data, trials, table, long])
+  }, [atlas.entries, data, trials, table, long, elastic])
   const filtered = useMemo(() => {
     const keys = queryTerms(q)
-    const visible = rows.filter(({ row, record }) => {
+    const visible = rows.filter(({ row, record, index }) => {
+      if (
+        !table &&
+        audit &&
+        data?.survey &&
+        !matchesSurvey(
+          audit,
+          data.survey.rows[index],
+          data.survey.baseline?.[record.id],
+          data.survey.margin?.[record.id],
+        )
+      )
+        return false
       if (!table && (!matches(record, keys) || (origin && origin !== record.origin))) return false
       if (match != null && row[1] !== match) return false
       if (flow === 'review') return !!review(record.id)
@@ -287,14 +347,27 @@ export default function Batch({ atlas, t, lang, close }: Props) {
     })
     if (sort)
       visible.sort((a, b) => {
-        const x = a.row[sort],
-          y = b.row[sort]
+        const x = sort === -1 ? a.hz?.[0] : a.row[sort],
+          y = sort === -1 ? b.hz?.[0] : b.row[sort]
         if (typeof x !== 'number' || typeof y !== 'number')
           return Number(typeof x !== 'number') - Number(typeof y !== 'number')
         return (x - y) * (reverse ? -1 : 1)
       })
     return visible
-  }, [rows, sort, reverse, table, q, flow, origin, match])
+  }, [rows, sort, reverse, table, q, flow, origin, match, audit, data?.survey])
+  const ready = useMemo(() => {
+    const survey = data?.survey
+    if (table || !survey?.jobs) return []
+    return filtered.flatMap(({ index, record }) => {
+      const row = survey.rows[index],
+        fingerprints = survey.jobs[record.id]
+      if (row[2] !== 'ready' || !fingerprints || !row[8]) return []
+      const [gridSHA256, tetraSHA256] = fingerprints
+      return [
+        { id: record.id, cells: row[8], mach: row[5], reynolds: row[6], gridSHA256, tetraSHA256 },
+      ]
+    })
+  }, [data?.survey, table, filtered])
   const total = filtered.length,
     pages = Math.max(1, Math.ceil(total / perPage))
   const display = Math.min(page, pages - 1)
@@ -342,6 +415,22 @@ export default function Batch({ atlas, t, lang, close }: Props) {
           'mass_kg',
           'taper',
           ...expected.slice(1),
+          ...(elastic ? ['free_hz1', 'free_hz2', 'free_hz3', 'free_hz4'] : []),
+          ...(!table && data?.survey ? data.survey.fields.map((k) => 'survey_' + k) : []),
+          ...(!table && data?.survey?.sizing ? sizingFields.map((k) => 'resized_' + k) : []),
+          ...(!table && data?.survey?.baseline
+            ? [
+                'initial_worstC',
+                'initial_above50',
+                'margin_state',
+                'margin_kg',
+                'margin_series',
+                'margin_parallel',
+                'margin_worstC',
+                'margin_targetC',
+                'margin_counts',
+              ]
+            : []),
         ],
         ...filtered.map(({ index, row, record, title, d }) => [
           index,
@@ -361,6 +450,20 @@ export default function Batch({ atlas, t, lang, close }: Props) {
           state(row[3]),
           state(row[4]),
           ...row.slice(5).map((x) => x ?? ''),
+          ...(elastic ? (elastic[index] ?? ['', '', '', '']) : []),
+          ...(!table && data?.survey ? data.survey.rows[index].map((x) => x ?? '') : []),
+          ...(!table && data?.survey?.sizing
+            ? sizingFields.map((k) => data.survey!.sizing[record.id]?.[k] ?? '')
+            : []),
+          ...(!table && data?.survey?.baseline
+            ? [
+                data.survey.baseline[record.id]?.worstC ?? '',
+                data.survey.baseline[record.id]?.exceed ?? '',
+                ...(
+                  ['state', 'kg', 'series', 'parallel', 'worstC', 'targetC', 'evaluations'] as const
+                ).map((k) => data.survey!.margin?.[record.id]?.[k] ?? ''),
+              ]
+            : []),
         ]),
       ],
       table ? 'box-600-3d-filtered' : 'aircraft-3d-filtered',
@@ -377,6 +480,13 @@ export default function Batch({ atlas, t, lang, close }: Props) {
     [10, 'mm'],
     [11, 'MPa'],
   ]
+  if (elastic) columns.push([-1, 'Hz'])
+  function modalLink(item: Item) {
+    return (
+      href({ ...fresh(item.record), name: item.title, d: item.d }, lang) +
+      '&show=engineering&module=structure&vibration=1'
+    )
+  }
   return (
     <dialog
       className="vb-dialog"
@@ -476,6 +586,28 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                 </select>
               </>
             )}
+            {!table && data?.survey && (
+              <select
+                data-batch-audit
+                aria-label={t('格子と電池条件', 'Grid and battery filter')}
+                value={audit}
+                onChange={(e) => {
+                  screen(e.target.value)
+                  reset()
+                }}
+              >
+                {['', ...screenings].map((k) => (
+                  <option key={k} value={k}>
+                    {surveyName(k, t)}
+                    {k === 'ready'
+                      ? ' · ' + number(data.survey!.states.prism.ready)
+                      : k === 'thermal'
+                        ? ' · ' + number(data.survey!.states.transient.solved)
+                        : ''}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               data-batch-time
               aria-label={t('計算時間', 'Flow duration')}
@@ -513,6 +645,58 @@ export default function Batch({ atlas, t, lang, close }: Props) {
               CSV
             </button>
           </div>
+          {!table && data?.survey?.jobs && (
+            <details className="vb-fleet" data-fleet>
+              <summary>
+                {t('粘性流れの一括解析をPCで準備', 'Prepare a local RANS batch')} ·{' '}
+                {ready.length.toLocaleString('en-US')} / {total.toLocaleString('en-US')}
+              </summary>
+              <div>
+                <p>
+                  {t(
+                    '全ページの絞り込み結果から、設計巡航で格子検査を通った機体を表示順で保存します。下のコマンドは先頭1機の入力を生成します。流れの計算には別途SU2が必要です。',
+                    'Export the ordered, filtered list across pages, including only designs that pass the cruise mesh check. The command prepares the first case. Flow solves require a separate SU2 installation.',
+                  )}
+                </p>
+                <div className="vb-rerun">
+                  <button
+                    type="button"
+                    data-save-fleet
+                    disabled={!ready.length}
+                    onClick={() =>
+                      saveFile(
+                        new Blob(
+                          [JSON.stringify({ schema: 'aero-fleet/1', airframes: ready }) + '\n'],
+                          { type: 'application/json' },
+                        ),
+                        'fleet.json',
+                      )
+                    }
+                  >
+                    <Download /> {t('解析リスト', 'Analysis plan')} ·{' '}
+                    {ready.length.toLocaleString('en-US')}
+                  </button>
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    href={
+                      'https://github.com/muratataturo/' +
+                      app +
+                      '/tree/master/examples/volume/prisms#fleet'
+                    }
+                  >
+                    {t('複数機の計算と再開', 'Batch runs and resume')} <ArrowUpRight />
+                  </a>
+                </div>
+                {ready.length > 0 && (
+                  <code data-fleet-command>
+                    python -m {app.toLowerCase()}.creative.volume.hybrid.fleet fleet.json work
+                    --count 1
+                  </code>
+                )}
+              </div>
+            </details>
+          )}
           <p className="vb-caption">
             {t(
               '最長辺Lを24分割、流速U、迎角5°、Re 100の模型流れです。平均圧力を500 Paの動圧で換算した場合と、上向き2 g相当の分布荷重を別々に解析しました。時間変化が小さくても、薄い翼を十分に表せない格子では実機の性能を判断できません。',
@@ -565,8 +749,20 @@ export default function Batch({ atlas, t, lang, close }: Props) {
             <div className="vb-summary">
               <section className="vb-chart">
                 <div className="vb-axes">
-                  {['CFD', 'CFD → FEM', '2 g'].map((k, i) => (
-                    <button key={k} aria-pressed={i === mode} onClick={() => axis(i)}>
+                  {[
+                    'CFD',
+                    'CFD → FEM',
+                    '2 g',
+                    ...(elastic
+                      ? [t('翼幅と振動', 'Span × Hz'), t('質量と振動', 'Mass × Hz')]
+                      : []),
+                  ].map((k, i) => (
+                    <button
+                      key={k}
+                      data-batch-axis={i}
+                      aria-pressed={i === mode}
+                      onClick={() => axis(i)}
+                    >
                       {k}
                     </button>
                   ))}
@@ -627,13 +823,34 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                     CD · 2.5 → 5 L / U　{format(initial[7])} → {format(extended[7])}
                   </p>
                 )}
-                {mode > 0 && (
+                {mode > 0 && mode < 3 && (
                   <p>
                     {format(selected.row[mode === 1 ? 8 : 10])} mm ·{' '}
                     {format(selected.row[mode === 1 ? 9 : 11])} MPa
                   </p>
                 )}
+                {selected.hz && (
+                  <p data-batch-hz>
+                    <strong>{t('自由振動 1〜4次', 'Free modes 1–4')}</strong>{' '}
+                    {selected.hz.map((f) => f.toFixed(3)).join(' / ')} Hz
+                    <br />
+                    {t(
+                      'N 24 · 均等密度の中実体、E 70 GPa。格子に依存する試算です。',
+                      'N 24 · Uniform filled solid, E 70 GPa. Frequencies are grid-sensitive.',
+                    )}
+                  </p>
+                )}
                 <div className="vb-rerun">
+                  {selected.hz && (
+                    <a
+                      data-replay="modes"
+                      href={modalLink(selected)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t('振動を再生', 'Mode shapes')} <ArrowUpRight />
+                    </a>
+                  )}
                   <a
                     data-replay="coupled"
                     target="_blank"
@@ -660,6 +877,18 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                     {t('同じ格子', 'Same grid')} · G{selected.row[1]}
                   </button>
                 </div>
+                {!table && data?.survey && (
+                  <GridSurvey
+                    sample={data.survey.rows[selected.index]}
+                    selection={data.survey.sizing?.[selected.record.id]}
+                    gridHash={data.survey.jobs?.[selected.record.id]?.[0]}
+                    initial={data.survey.baseline?.[selected.record.id]}
+                    margin={data.survey.margin?.[selected.record.id]}
+                    id={selected.record.id}
+                    lang={lang}
+                    t={t}
+                  />
+                )}
               </section>
             </div>
           ) : (
@@ -697,6 +926,7 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                       <th colSpan={2} scope="colgroup">
                         2 g
                       </th>
+                      {elastic && <th scope="col">{t('振動 1次', 'Mode 1')}</th>}
                     </tr>
                     <tr>
                       {columns.map(([k, title]) => (
@@ -721,7 +951,7 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map(({ record, row, index, title }) => (
+                    {visible.map(({ record, row, index, title, hz }) => (
                       <tr key={index} data-picked={selected.index === index}>
                         <th scope="row">
                           <button
@@ -742,6 +972,7 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                         {row.slice(6, 12).map((x, i) => (
                           <td key={i}>{format(x as number | null)}</td>
                         ))}
+                        {elastic && <td data-hz={hz?.[0]}>{hz ? hz[0].toFixed(3) : '—'}</td>}
                       </tr>
                     ))}
                   </tbody>

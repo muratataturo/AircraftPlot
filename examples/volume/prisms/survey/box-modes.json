@@ -1,0 +1,17 @@
+{
+  "schema": "aero-free-survey/1",
+  "settings": {
+    "young_gpa": 70,
+    "nu": 0.3,
+    "count": 4,
+    "tolerance": 1e-06,
+    "limit": 96
+  },
+  "modesSHA256": "5f303b3966cc10a4424f3faa1814f653cd032c9cf68f74ef87fe7a1970013bcc",
+  "sourceSHA256": "73bf7769fa3bf8b8f2412efa610b18b1b28017df77a0a07e3797b889f7f24d43",
+  "states": {
+    "ok": 600
+  },
+  "count": 600,
+  "tableSHA256": "3c5867e58cb38143feb3b7bf97b186a78d146409ed7d09244ea70d136b4e32e0"
+}

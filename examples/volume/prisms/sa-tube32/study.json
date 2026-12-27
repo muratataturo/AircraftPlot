@@ -1,0 +1,71 @@
+{
+  "id": "sa-tube32",
+  "ja": "旅客機型 · 32",
+  "en": "Transport · 32",
+  "geometry": "",
+  "design": "oa-a320",
+  "coupled": false,
+  "solidCells": 12086,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.42491727109869315,
+      "meanDrag": 0.27219089009327263,
+      "meanSide": 6.825361175100336e-11,
+      "maxDispMm": 0.3069829084705578,
+      "maxMisesMPa": 0.2487862110156569,
+      "minJ": 0.9999985958174266,
+      "relative": 1.4950993028816267e-11,
+      "transferN": 3.3601302733057387e-10,
+      "transferNm": 1.948354794793375e-09
+    },
+    "shear": {
+      "meanLift": 0.4247268227645911,
+      "meanDrag": 0.2899111717268703,
+      "meanSide": 9.692736517172814e-11,
+      "maxDispMm": 0.3072903236368496,
+      "maxMisesMPa": 0.24944625275101692,
+      "minJ": 0.9999985925088417,
+      "relative": 1.463747568627063e-11,
+      "transferN": 2.1002054201877163e-10,
+      "transferNm": 2.690147952760089e-09
+    },
+    "total": {
+      "meanLift": 0.4246935499200642,
+      "meanDrag": 0.28977753742321843,
+      "meanSide": 9.39104314595761e-11,
+      "maxDispMm": 0.3072386071757455,
+      "maxMisesMPa": 0.24940517021343467,
+      "minJ": 0.9999985928028577,
+      "relative": 1.4206383117292113e-11,
+      "transferN": 1.3022061800072293e-10,
+      "transferNm": 3.198685901182962e-10
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 1.9984014443252818e-15,
+      "skin_friction": 1.672864459247527e-17,
+      "normal_viscous": 2.221023985610149e-19,
+      "toSolid": 3.774758283725532e-15,
+      "toSU2": 5.016237425436998e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 1.0969983506540116e-12,
+      "force": 2.041300168243873e-15,
+      "moment": 2.1367057340911464e-14
+    },
+    "fluid": {
+      "tetra": 136152,
+      "wedge": 97472
+    },
+    "solidNodes": 3899,
+    "surfaceTriangles": 6092
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 3048,
+    "triangles": 6092,
+    "bytes": 158448,
+    "sha256": "bae72fa80bbb6c095f678d4b792a5d10e42f975c1c97cd5bb62ac0b6f0d338cc"
+  }
+}

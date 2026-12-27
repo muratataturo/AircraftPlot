@@ -8,6 +8,16 @@ The bounds limit the input domain, not operating or certification limits.
 FIELDS = {
     "ambientShift": ("mission", "標準大気からの温度差", "Ambient offset", "K", -50, 65, 1, 0),
     "accessoryKw": ("mission", "追加の機器消費電力", "Additional load", "kW", 0, 50000, 0.1, 0),
+    "cruiseCd": (
+        "mission",
+        "巡航の全抗力係数",
+        "Total cruise drag coefficient",
+        "",
+        0.0001,
+        5,
+        0.001,
+        0.03,
+    ),
     "electricEta": (
         "mission",
         "電動化時の駆動効率",
@@ -144,6 +154,7 @@ CHOICES = {
         {
             "aircraft": ("現在の機体", "Current aircraft"),
             "electric": ("仮想の電動化", "Electric conversion"),
+            "drag": ("巡航CDを指定して電動化", "Electric drive with specified CD"),
             "manual": ("区間を指定", "Custom duty cycle"),
         },
     ),

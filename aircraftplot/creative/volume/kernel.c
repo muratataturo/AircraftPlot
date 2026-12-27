@@ -103,6 +103,8 @@ enum Code {
 #include "flow.h"
 #include "heat.h"
 #include "solid.h"
+#include "tet_heat.h"
+#include "tet_cycle.h"
 
 // One strip per y-cell across *all* components, including fuselage and pods.
 // The host labels only fields actually computed by the requested solvers.

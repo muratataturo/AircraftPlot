@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { Chart } from './Chart'
+import { FlightHeat } from './FlightHeatPanel'
 import { fmt, units, reason, legLabel } from './format'
 import { Stats, Panel, Notice, Reference, Missing, Pick, Table } from './Pieces'
 import type { ViewProps, Resize, Search, Data } from './types'
@@ -90,6 +91,7 @@ function Convergence({ p, r }: { p: ViewProps; r?: Resize }) {
   const { t, update, settings, draft } = p
   const applicable =
     settings.profile !== 'manual' &&
+    settings.profile !== 'drag' &&
     settings.objective === 'mass' &&
     (draft.d.energy === 'battery' || settings.profile === 'electric')
   if (!applicable && !r) return null
@@ -231,6 +233,12 @@ export function BatteryPanel(p: ViewProps) {
   const ends: Data[] = best ? best.trace.filter((_, i) => i % 13 === 12) : []
   return (
     <>
+      {s.profile === 'drag' && (
+        <Notice>
+          {t('巡航の全抗力係数を指定した電動機です。', 'Electric drive at specified total drag. ')}
+          CD {s.cruiseCd.toPrecision(7)} · η {s.electricEta}%
+        </Notice>
+      )}
       {s.profile === 'electric' && (
         <Notice>
           {t(
@@ -337,6 +345,7 @@ export function BatteryPanel(p: ViewProps) {
               ])}
             />
           </Panel>
+          <FlightHeat d={draft.d} pack={best} t={t} legs={m.legs} s={s} candidates={r.candidates} />
           <Panel title={t('制約と余裕', 'Constraint margins')}>
             <Table
               headers={[

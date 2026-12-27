@@ -69,7 +69,7 @@ def test_invalid_settings(invalid):
 
 def test_custom_segments_and_invalid_schema():
     seg = {"powerKw": 2, "minutes": 60, "ambientC": 10}
-    for raw in [[{}], [seg | {"minutes": 0}], [seg | {"ambientC": "n/a"}], [seg] * 13]:
+    for raw in [[{}], [seg | {"minutes": 0}], [seg | {"ambientC": "n/a"}], [seg] * 33]:
         with pytest.raises(ValueError):
             e.study({}, raw)
     for raw in [{}, [], {"schema": "aero-study/2", "settings": {}, "segments": []}]:
@@ -552,3 +552,35 @@ def test_vtk_hollow_wing_coordinates_orientation_and_stress(tmp_path):
     with pytest.raises(SystemExit):
         cli.main(["new-helo", "--vtk", str(target)])
     assert target.read_text() == text
+
+
+@pytest.mark.parametrize("key", ["new-light", "evlift", "new-sail"])
+def test_fixed_cruise_drag_power_and_no_implicit_resize(key):
+    design = creative.design(key)
+    base = solve(key, profile="electric", electricEta=82, accessoryKw=0.7)
+    result = solve(
+        key,
+        profile="drag",
+        cruiseCd=0.06125,
+        electricEta=82,
+        accessoryKw=0.7,
+        coupling="on",
+    )
+    rho = creative.analyze(design)["rho"]
+    drag = 0.5 * rho * design["speed"] ** 2 * design["area"] * 0.06125
+    assert result["mission"]["battery"] is True
+    assert result["resize"]["state"] == "mode"
+    expected = drag * design["speed"] / 820 + 0.7
+    cruise = []
+    for leg, ref in zip(result["mission"]["legs"], base["mission"]["legs"], strict=True):
+        if leg["kind"] == "cruise":
+            cruise.append(leg)
+            assert leg["powerKw"] == pytest.approx(expected, rel=1e-13)
+            assert leg["minutes"] == ref["minutes"]
+        else:
+            assert leg == ref
+    assert len(cruise) == 1
+    assert solve("new-multi", profile="drag")["mission"]["state"] == "domain"
+    for bad in (0, float("inf"), -0.5):
+        with pytest.raises(ValueError):
+            solve(key, profile="drag", cruiseCd=bad)

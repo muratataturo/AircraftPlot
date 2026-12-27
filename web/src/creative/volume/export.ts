@@ -114,6 +114,8 @@ export function vtkData(r: Result, kind: FieldKind) {
   const { list, line, numbers, scalar } = vtkWriter()
   const a = r.stats,
     f = r.fields
+  const thermalName = f.NodeTemp && !f.HeatSource ? 'temperature_C' : 'steady_temperature_C'
+  if (kind === 'heat' && f.NodeTemp) kind = 'solid'
   line('# vtk DataFile Version 3.0\nCreative Mode - full airframe - concept only\nBINARY')
   if (kind === 'skin' && f.SurfaceCp) {
     const vals = f.SurfaceCp,
@@ -137,29 +139,43 @@ export function vtkData(r: Result, kind: FieldKind) {
         owner = f.Owners
       scalar('interpolated_Cf_magnitude', n, 'd', (i) => v[owner[i] + 7])
       scalar('interpolated_y_plus', n, 'd', (i) => v[owner[i] + 8])
-      for (const label of ['reference_pressure_N', 'reference_skin_friction_N', 'applied_N']) {
+      for (const label of [
+        'reference_pressure_N',
+        'reference_skin_friction_N',
+        ...(f.NormalViscous ? ['reference_normal_viscous_N'] : []),
+        'applied_N',
+      ]) {
         line('VECTORS ' + label + ' double')
         numbers(3 * n, 'd', (i) => {
           const j = Math.floor(i / 3),
             k = owner[j]
           if (j !== v[k]) return 0
           const p = v[k + 1 + (i % 3)],
-            tau = v[k + 4 + (i % 3)]
+            tau = v[k + 4 + (i % 3)],
+            normal = f.NormalViscous?.[k / 3 + (i % 3)] ?? 0
           return (
             r.settings.pressurePa *
             (label === 'reference_pressure_N'
               ? p
               : label === 'reference_skin_friction_N'
                 ? tau
-                : p + (r.settings.wallLoad === 'total' ? tau : 0))
+                : label === 'reference_normal_viscous_N'
+                  ? normal
+                  : p +
+                    (r.settings.wallLoad !== 'pressure' ? tau : 0) +
+                    (r.settings.wallLoad === 'total' ? normal : 0))
           )
         })
       }
     }
+    if (f.NodeTemp) scalar(thermalName, n, 'd', (i) => f.NodeTemp![f.Boundary![i]])
     if (f.SkinMises) {
       line('VECTORS bonded_displacement_m double')
       numbers(3 * n, 'd', (i) => f.Disp![3 * f.Boundary![Math.floor(i / 3)] + (i % 3)])
-      line('CELL_DATA ' + e)
+    }
+    if (f.SkinMises || f.FaceHeat) line('CELL_DATA ' + e)
+    if (f.FaceHeat) scalar('rejected_W', e, 'd', (i) => f.FaceHeat![i])
+    if (f.SkinMises) {
       scalar('membrane_von_Mises_MPa', e, 'd', (i) => f.SkinMises![i])
       scalar('membrane_area_m2', e, 'd', (i) => f.SkinArea![i])
       scalar('membrane_thickness_stretch', e, 'd', (i) => f.SkinStretch![i])
@@ -243,12 +259,21 @@ export function vtkData(r: Result, kind: FieldKind) {
       scalar('nodal_mass_kg', n, 'd', (i) => f.NodalMass![i])
       scalar('payload_mass_kg', n, 'd', (i) => f.Payload![i])
     }
+    if (f.NodeTemp) scalar('nodal_temperature_C', n, 'd', (i) => f.NodeTemp![i])
     scalar('clamped', n, 'b', (i) => f.Held![i])
     line('CELL_DATA ' + e)
     scalar('peak_von_Mises_MPa', e, 'd', (i) => f.Mises![i])
     if (kind === 'solid' && largeStrain(r.settings)) scalar('min_det_F', e, 'd', (i) => f.J![i])
     if (f.Plastic) scalar('peak_equivalent_plastic_strain_pct', e, 'd', (i) => f.Plastic![i])
-    if (f.Temperature) scalar('steady_temperature_C', e, 'd', (i) => f.Temperature![i])
+    if (f.Temperature) scalar(thermalName, e, 'd', (i) => f.Temperature![i])
+    if (f.NodeTemp) {
+      line('VECTORS heat_flux_W_m2 double')
+      numbers(3 * e, 'd', (i) => f.HeatFlux![i])
+    }
+    if (f.HeatSource && f.Cooling) {
+      scalar('source_W', e, 'd', (i) => f.HeatSource![i])
+      scalar('rejected_W', e, 'd', (i) => f.Cooling![i])
+    }
     if (f.Tets) scalar('volume_m3', e, 'd', (i) => f.Volumes![i])
     else scalar('loft_region', e, 'b', (i) => f.Mask[f.Occupied[i]])
     if (kind === 'step') {

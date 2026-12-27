@@ -4,6 +4,14 @@
 
 [工学解析の手順](https://github.com/muratataturo/IAEA/tree/master/examples/engineering) · [熱・熱応力・構造・弾塑性・電池の実験用ZIP](https://muratataturo.github.io/IAEA/examples/engineering/engineering-examples.zip) · [4案の構造を比較](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=engineering&module=structure&compare=table6)
 
+[翼胴一体型の全幅RANSとFEM](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=prisms&run=sa-bwb24) · [風洞と揚力を合わせる](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=lift) · [飛行中の熱と構造](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=flightheat) · [電池を12条件で選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=sizing&design=quad&sample=10)
+
+[電池配置と振動・熱応力を比較](https://muratataturo.github.io/AircraftPlot/examples/?study=modes&site=pair&modeN=48&mode=2&lang=ja) · [自分の機体で固有振動を計算](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=engineering&module=structure&vibration=1&lang=ja) · [NASA X-57 の地上振動試験](https://muratataturo.github.io/AircraftPlot/examples/?study=gvt&gvt=pairs&test=11&lang=ja)
+
+[850 kgの電動機で抗力から電池まで計算](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=power) · [全機の熱変形を時刻ごとに追う](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=expansion&design=quad&step=141)
+
+[全幅の粘性流れと熱の手順](volume/prisms/) · [NASA X-57 の電力履歴と電池選定](engineering/x57/) · [Full-span RANS and FEM](volume/prisms/#english) · [NASA X-57 cases](engineering/x57/#english)
+
 [搭載位置と変形を変えて流れを解き直す](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=equilibrium&run=fin85p-pair) · [AircraftPlotで箱翼機を試す](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=equilibrium&run=auto-box)
 
 同じ格子で初期の流れと連成後を比較できます。**流れを計算** の後に、中央固定か慣性リリーフを選び、必要に応じて外板、総質量と搭載位置を設定します。**双方向連成を実行** で表面圧力を更新し、収束後は **連成後の変形と応力を見る** で断面や節点力を調べられます。 [15条件と独立検算](volume/equilibrium/)

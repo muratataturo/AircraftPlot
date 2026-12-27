@@ -53,10 +53,11 @@ def options(directory):
     return args
 
 
-def status(path):
+def status(path, *, full=None):
     """Keep a residual check separate from stability of the last 100 coefficients."""
     config = Path(path).with_name("wing.cfg")
-    full = config.is_file() and parse(config).get("full", False)
+    if full is None:
+        full = config.is_file() and parse(config).get("full", False)
     names = FULL_COMPONENTS if full else COMPONENTS
     with Path(path).open(encoding="utf-8-sig", newline="") as f:
         rows = csv.reader(f, skipinitialspace=True)
@@ -102,10 +103,12 @@ def dual(x, quad):
     return out
 
 
-def components(x, force, angle, area=grid.AREA, sideslip=None):
+def components(
+    x, force, angle, area=grid.AREA, sideslip=None, *, origin=grid.ORIGIN, length=grid.CHORD
+):
     """force in N/Pa. Moments about the aerodynamic pole, scaled by the mean chord."""
     f = force.sum(0) / area
-    m = np.cross(x - grid.ORIGIN, force).sum(0) / (area * grid.CHORD)
+    m = np.cross(x - origin, force).sum(0) / (area * length)
     a = math.radians(angle)
     cd = f[0] * math.cos(a) + f[2] * math.sin(a)
     cl = f[2] * math.cos(a) - f[0] * math.sin(a)
@@ -139,12 +142,12 @@ def stats(x):
     return dict(zip(("min", "median", "p95", "max"), map(float, q), strict=True))
 
 
-def wall(g, directory, mach, angle, audit, sideslip=None):
+def wall(g, directory, mach, angle, audit, sideslip=None, *, normal_stress=False):
     """Use float64 CSV total energy for Cp and the VTU skin-friction vector.
 
     The force normal is the outward normal of the fluid. Viscous normal stress
-    is absent from the skin-friction field. Report its numerical effect instead
-    of forcing the integrated vector to match the printed coefficients.
+    is absent from the skin-friction field. On request, reconstruct that term
+    from the full-span velocity gradients in the double-precision restart.
     """
     ids, q = np.unique(g.body, return_inverse=True)
     q = q.reshape(-1, 4)
@@ -214,11 +217,31 @@ def wall(g, directory, mach, angle, audit, sideslip=None):
         or not np.allclose(viscous, td, atol=5e-5, rtol=0)
     ):
         raise ValueError("Mismatch between the wall integral and SU2 forces or moments")
+    axial = np.zeros_like(t)
+    nd = np.zeros_like(td)
+    if normal_stress:
+        from . import stress
+
+        if not g.full:
+            raise ValueError("Viscous normal stress requires a full-span restart")
+        state = stress.restart(directory / "restart.dat", g.xyz)
+        if not np.allclose(state[ids, 3:9], data[index, 4:10], rtol=1e-12, atol=1e-12):
+            raise ValueError("Restart and wall fields differ")
+        axial, err = stress.recover(
+            g.xyz, g.hexes, ids, state, -n, a["Laminar_Viscosity"][index].astype(float), cf
+        )
+        nd = components(x, axial, angle, area, sideslip)
+        if not (
+            np.allclose(viscous, td + nd, rtol=0, atol=5.1e-7)
+            and np.allclose(reference, pd + td + nd, rtol=0, atol=2e-8)
+        ):
+            raise ValueError("Viscous surface loads disagree with SU2")
+        audit.update(normalViscousFull=as_dict(nd), maxCfError=err)
     for label, value in (
         ("pressure", pd),
         ("viscous", viscous),
         ("shear", td),
-        ("transmittedMinusSolver", pd + td - reference),
+        ("transmittedMinusSolver", pd + td + nd - reference),
     ):
         audit[label + domain.capitalize()] = as_dict(value)
     if g.full:
@@ -226,7 +249,7 @@ def wall(g, directory, mach, angle, audit, sideslip=None):
         # Use the full reference area so the two per-side results can be added.
         weights = (1.0 + np.sign(x[:, 1:2])) / 2
         audit["sideLoads"] = {
-            name: as_dict(components(x, w * (p + t), angle, area, sideslip))
+            name: as_dict(components(x, w * (p + t + axial), angle, area, sideslip))
             for name, w in (("positiveY", weights), ("negativeY", 1 - weights))
         }
     audit.update(
@@ -234,4 +257,5 @@ def wall(g, directory, mach, angle, audit, sideslip=None):
         cfMagnitude=stats(np.linalg.norm(cf, axis=1)),
         skinFrictionAreaM2=float(norm.sum()),
     )
-    return x, q, p, t, np.column_stack((cp, np.linalg.norm(cf, axis=1), yplus))
+    surface = x, q, p, t, np.column_stack((cp, np.linalg.norm(cf, axis=1), yplus))
+    return (*surface, axial) if normal_stress else surface

@@ -1,0 +1,2 @@
+id,series,parallel,cells,kg,endSoc,lossKwh,evaluated,passes,resolution,film,maxStepS,contactScale,peakCellC,peakTimeS,targetC
+solar,4,1,4,0.35,20.097967842182406,0.0006205573370146348,12,1,24,25,5,0.5,25.02125966759876,20.0,49.0

@@ -1,3 +1,5 @@
+import { WeightCheck } from './WeightCheck'
+import { isViscous, viscousCases, type ViscousStudy, modes, studyName } from './viscous'
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import tables from '../../generated/volume-comparisons.json'
@@ -40,6 +42,7 @@ export function Evidence({ demo, t, initial }: { demo?: Demo; t: T; initial: str
   const crm = isCRM(demo)
   const fitted = crm || demo === 'su2'
   const [tab, setTab] = useState(initial === 'box' ? 'box' : 'bwb')
+  if (isViscous(demo)) return <ViscousEvidence s={viscousCases[demo]} t={t} />
   if (demo === 'rans') return <WallEvidence t={t} />
   if (demo === 'flex85' || demo === 'bwb35')
     return <ElasticEvidence custom={demo === 'bwb35'} t={t} />
@@ -653,6 +656,149 @@ function ElasticEvidence({ t, custom }: { t: T; custom: boolean }) {
             {t('全反復をグラフで比較', 'Compare all iterations')} ↗
           </a>
         )}
+      </div>
+    </details>
+  )
+}
+
+function ViscousEvidence({ s, t }: { s: ViscousStudy; t: T }) {
+  const base = './examples/volume/prisms/' + s.id + '/'
+  const label = t('全幅の粘性流れと非線形FEM', 'Full-span viscous flow and nonlinear FEM')
+  const mixed = s.prisms > 0
+  const total = s.parts.total
+  const force = (c: ViscousStudy['ca']) =>
+    [c.CL, c.CD, c.CSF, c.CMx, c.CMy, c.CMz].map((x) => fmt(x, 7))
+  return (
+    <details className="vl-panel vl-evidence" data-viscous-check={s.id} open>
+      <summary>
+        {label} · {studyName(s, t)}
+      </summary>
+      <p>
+        {t('公開時の計算条件', 'Published conditions')} · M {s.mach} · α {s.angle}° · β {s.sideslip}
+        ° · Re {fmt(s.re, 0)} · q {fmt(s.q, 2)} Pa
+        <br />
+        SU2 · RANS / SA · {fmt(s.cells, 0)} {t('要素', 'cells')} ·{' '}
+        {mixed
+          ? fmt(s.prisms, 0) + ' PRISM6 (' + s.layers + t('層', ' layers') + ') + TET4'
+          : 'HEX8'}
+        <br />
+        {t('最終形状の反復数', 'Flow iterations on final shape')} {fmt(s.iterations, 0)} · log₁₀ RMS
+        ρ {fmt(s.rho)} · SA {fmt(s.nu)}
+        <br />
+        {t('流体壁面の y⁺ 中央値 / 95%点 / 最大', 'Wall y⁺ median / p95 / max')} ·{' '}
+        {fmt(s.y.median, 2)} / {fmt(s.y.p95, 2)} / {fmt(s.y.max, 2)}
+      </p>
+      <WeightCheck study={s} t={t} />
+      <DataTable
+        label={t('壁面力とモーメント係数', 'Wall forces and moments')}
+        titles={[t('成分', 'Component'), 'CL', 'CD', 'CSF', 'CMx', 'CMy', 'CMz']}
+        rows={[
+          [t('圧力', 'Pressure'), ...force(s.pressure)],
+          [t('接線摩擦', 'Tangential shear'), ...force(s.shear)],
+          [t('法線粘性応力', 'Normal viscous stress'), ...force(s.normal)],
+          [t('全体', 'Whole model'), ...force(s.ca)],
+          ['Y < 0', ...force(s.sides.negativeY)],
+          ['Y > 0', ...force(s.sides.positiveY)],
+        ]}
+      />
+      <p>
+        {t(
+          '全幅で流れを解き、中心面上の荷重は左右に等分しています。',
+          'Flow covers both wings. Loads on the center plane are split evenly.',
+        )}{' '}
+        {t('構造', 'Solid')} · {fmt(s.solidCells, 0)} TET4 · E {s.settings.youngGpa ?? 70} GPa
+      </p>
+      <DataTable
+        label={t(
+          '同じ流れで荷重を切り替えたときの構造応答',
+          'Structural responses under the same flow field',
+        )}
+        titles={[
+          t('荷重', 'Load'),
+          'CL',
+          'CD',
+          t('最大変位 mm', 'Peak mm'),
+          t('最大ミーゼス MPa', 'Peak von Mises MPa'),
+          'min J',
+        ]}
+        rows={modes(t).map(([key, title]) => {
+          const r = s.parts[key]
+          return [
+            title,
+            fmt(r.meanLift, 7),
+            fmt(r.meanDrag, 7),
+            fmt(r.maxDispMm, 6),
+            fmt(r.maxMisesMPa, 5),
+            fmt(r.minJ, 6),
+          ]
+        })}
+      />
+      {s.coupled && (
+        <>
+          <p>
+            {t(
+              '静的連成の履歴。各形状で流れを解き直し、FEMで求めた変位と流体壁面に反映した変位を比較しました。',
+              'Static coupling. Each step resolves the flow on the updated shape and compares the FEM displacement with the motion applied to the fluid wall.',
+            )}
+          </p>
+          <DataTable
+            label={t('流体と構造の反復', 'Fluid–structure iterations')}
+            titles={[
+              '#',
+              'CL',
+              'CD',
+              t('壁面 mm', 'Applied mm'),
+              t('FEM mm', 'Solid mm'),
+              t('ずれ mm', 'Gap mm'),
+              'L₂ / ‖u‖',
+            ]}
+            rows={s.coupling.map((v) => [
+              String(v.step),
+              fmt(v.CL, 7),
+              fmt(v.CD, 7),
+              fmt(v.appliedMm, 6),
+              fmt(v.maxDispMm, 6),
+              fmt(v.interfaceMm, 6),
+              fmt(v.relativeL2, 6),
+            ])}
+          />
+        </>
+      )}
+      <p>
+        {t('荷重係数の最大差', 'Peak coefficient difference')} · SU2{' '}
+        {fmt(s.verification.errors.toSU2)} · FEM {fmt(s.verification.errors.toSolid)}
+        <br />
+        {t('全成分の構造残差', 'Relative structural residual, total load')} {fmt(total.relative)}
+      </p>
+      <p>
+        {t(
+          '上の数値は公開した計算結果です。画面で材料や支持を変えると最終荷重で構造だけを再計算します。中実構造と粗い格子による検討用の値です。',
+          'These tables retain the published results. Changing material or supports recomputes the solid under the final loads. The filled solid and coarse grid support exploratory comparisons.',
+        )}
+      </p>
+      <div className="vl-study-files">
+        {mixed && (
+          <a href={base + 'job.zip'} download>
+            <Download /> {t('入力', 'Job')} ZIP
+          </a>
+        )}
+        {mixed && (
+          <a href={base + 'coupling.csv'} download>
+            <Download /> {t('反復', 'Steps')} CSV
+          </a>
+        )}
+        <a href={base + 'audit.json'} download>
+          <Download /> {t('検証', 'Audit')} JSON
+        </a>
+        <a href={base + 'study.json'} download>
+          <Download /> FEM JSON
+        </a>
+        <a href="./examples/volume/prisms/comparison.csv" download>
+          <Download /> {t('全条件', 'All cases')} CSV
+        </a>
+        <a href={'./examples/?study=prisms&run=' + s.id + '&lang=' + t('ja', 'en')}>
+          {t('計算例を比較', 'Compare cases')} ↗
+        </a>
       </div>
     </details>
   )

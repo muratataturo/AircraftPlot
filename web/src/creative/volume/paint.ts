@@ -21,7 +21,7 @@ const origin = (p: Point, s: Scene) =>
  * Coordinates are in cell units. The horizontal axis on a side view is x. */
 export function paintSurface(
   ctx: CanvasRenderingContext2D,
-  scene: Scene,
+  scene: Scene | null,
   surf: Surface,
   plot: Plot,
   cam: Camera,
@@ -31,9 +31,13 @@ export function paintSurface(
   ratio: number,
   lines: Point[][],
   scaleRange?: number[],
+  // For motion studies, fit the undeformed shape once with space for both extrema.
+  referencePadding?: number,
 ): Picker {
   const { width: w, height: h } = ctx.canvas
-  const { mid } = bounds(scene)
+  // Gallery walls are already in metres and supply their own scale.
+  if (!scene && !scaleRange) throw Error('Missing scale for surface in metres')
+  const mid: Point = scene ? bounds(scene).mid : [0, 0, 0]
   const a = (cam.yaw * Math.PI) / 180,
     p = (cam.pitch * Math.PI) / 180
   const ca = Math.cos(a),
@@ -53,11 +57,14 @@ export function paintSurface(
     xmax = -Infinity,
     ymin = Infinity,
     ymax = -Infinity
-  for (const [x, y] of vertices) {
-    xmin = Math.min(xmin, x)
-    xmax = Math.max(xmax, x)
-    ymin = Math.min(ymin, y)
-    ymax = Math.max(ymax, y)
+  const pad = referencePadding ?? 0
+  const frame =
+    referencePadding === undefined ? vertices : surf.vertices.map((v) => rotate(...minus(v.p, mid)))
+  for (const [x, y] of frame) {
+    xmin = Math.min(xmin, x - pad)
+    xmax = Math.max(xmax, x + pad)
+    ymin = Math.min(ymin, y - pad)
+    ymax = Math.max(ymax, y + pad)
   }
   const scale =
     cam.zoom *
@@ -73,7 +80,7 @@ export function paintSurface(
     image = pixels.data
   const depth = new Float32Array(w * h).fill(-Infinity),
     field = new Float32Array(w * h)
-  const [lo, hi] = scaleRange ?? range(scene, plot),
+  const [lo, hi] = scaleRange ?? range(scene!, plot),
     colors = palette(plot)
   const faces = surf.faces,
     nodes = surf.vertices
@@ -189,7 +196,7 @@ export function paintSurface(
     ctx.stroke()
     ctx.fillText('XYZ'[i], startX + (27 * d[0] - 3) * ratio, startY + (27 * d[1] + 3) * ratio)
   }
-  const metres = scale / scene.stats.h
+  const metres = scale / (scene?.stats.h ?? 1)
   const power = 10 ** Math.floor(Math.log10((60 * ratio) / metres))
   const length = [5, 2, 1].find((c) => power * c * metres < 80 * ratio)! * power
   const bx = w - 18 * ratio,
@@ -211,13 +218,12 @@ export function paintSurface(
       v = (y * ratio - y0) / scale,
       t = depth[k] / scale
     const forward = v * sp + t * cp
-    return {
-      value: field[k],
-      position: origin(
-        [mid[0] + u * ca + forward * sa, mid[1] + u * sa - forward * ca, mid[2] - v * cp + t * sp],
-        scene,
-      ),
-    }
+    const q: Point = [
+      mid[0] + u * ca + forward * sa,
+      mid[1] + u * sa - forward * ca,
+      mid[2] - v * cp + t * sp,
+    ]
+    return { value: field[k], position: scene ? origin(q, scene) : q }
   }
 }
 

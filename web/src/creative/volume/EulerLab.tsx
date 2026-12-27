@@ -19,6 +19,7 @@ import type { Draft, T } from '../types'
 import { href } from '../catalog'
 import type { LocalStudy } from './stl'
 import { GridReport } from './GridReport'
+import { RansPanel } from './RansPanel'
 import { pairedGrid, resolutions, scales, type MeshReport } from './paired'
 import type { Stats, Inputs } from './inputs'
 import { mechanics, setupFromLink, shareSetup, type Setup } from './structure'
@@ -1020,6 +1021,19 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
           )}
           {grid && <EulerPlot key={grid.hash} grid={run?.grid ?? grid} run={run} t={t} />}
           {grid && report && <GridReport t={t} grid={grid} report={report} />}
+          {grid && (
+            <RansPanel
+              draft={key === 'design' ? draft : undefined}
+              resolution={resolution}
+              scale={scale}
+              key={key + grid.hash}
+              t={t}
+              grid={grid}
+              flow={s}
+              setup={setup}
+              busy={busy}
+            />
+          )}
           {run && (
             <Output
               key={'output-' + run.grid.hash}

@@ -16,6 +16,7 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 | [外部流れ](https://muratataturo.github.io/IAEA/?creative=solar&lang=ja&show=volume&case=solar) | 迎角、横滑り、Re、格子幅、領域、時間 | 流線、速度・圧力断面、圧力係数、力・モーメント |
 | [流体から構造へ](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) | 内蔵CFDまたは外部圧力、換算動圧、構造条件 | 表面圧力、荷重の合力とモーメント、変位と応力 |
 | [温度による変形](https://muratataturo.github.io/AircraftPlot/?creative=evlift&lang=ja&show=volume&case=heat) | 発熱部、総発熱、熱伝導率、熱伝達率、線膨張係数 | 温度、熱収支、熱膨張、拘束応力 |
+| [電池配置と固有振動](https://muratataturo.github.io/IAEA/examples/?study=modes&site=pair&modeN=48&mode=2&lang=ja) | 配置、格子、次数、位相 | 自由振動の形、各方向の運動エネルギー、熱応力と温度 |
 | [支持なしの全機と搭載位置](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=relief) | 総質量、搭載位置、外板厚さ | 慣性力、重心、加速度、左右の変形 |
 | [除荷後に残る変形](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=cycle) | 負荷・除荷の段階数、材料、支持 | 圧力に対する変形履歴、内部断面、塑性とエネルギー収支 |
 | [横滑りと尾翼](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=fin85p&plot=stress) | 垂直尾翼の有無、β ±3°・0°、材料・支持 | 横力・ヨー、最大応力と体積重み付きP99 |
@@ -23,6 +24,19 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 | [変形後の流れ](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=elastic) | 非変形・変形後の圧力、SU2とFEMの反復 | 界面のずれ、揚力・抗力・ピッチモーメント、変位 |
 | [風洞で測った翼のねじれ](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=tunnel) | マッハ数・迎角、測定位置、曲げ・ねじり剛性 | NTF 197 の実測、CFDからの予測、5点のRMSE |
 | [翼箱の内部](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=wingbox) | 指定静荷重・RANS荷重、線形・大回転 | 桁、リブ、外板、はりの変形と応力 |
+
+## 粘性流れから構造と電池へ
+
+[翼胴一体型の全幅RANSとFEM](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=prisms&run=sa-bwb24) · [風洞と揚力を合わせる](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=lift) · [飛行中の熱と構造](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=flightheat) · [電池を12条件で選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=sizing&design=quad&sample=10)
+
+[850 kgの電動機で抗力から電池まで計算](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=power) · [全機の熱変形を時刻ごとに追う](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=expansion&design=quad&step=141)
+
+[全幅の粘性流れと熱の手順](examples/volume/prisms/) · [NASA X-57 の電力履歴と電池選定](examples/engineering/x57/) · [Full-span RANS and FEM](examples/volume/prisms/#english) · [NASA X-57 cases](examples/engineering/x57/#english)
+
+- [全幅の計算例](examples/volume/prisms/comparison.csv) では、SU2 8.6 の定常 RANS と Spalart–Allmaras モデルを使用します。同じ節点で受け渡す圧力・せん断・法線粘性応力と流体側の6分力を照合します。混合格子は壁近くに三角柱、その外側に四面体を配置します。主翼・胴体の研究用格子は六面体です。新しい粘性流れの計算にはローカルの SU2 が必要です。
+- [幾何形状と格子の比較](examples/volume/prisms/levels.csv) では動圧、翼弦長、基準面積をそろえます。[等揚力比較](examples/volume/prisms/#lift) は試験と同じ揚力係数になる迎角で抗力差を求めます。目標揚力に到達してもモーメントの釣合いは別に確認してください。
+- [壁面と電池の実験](examples/volume/prisms/#mission) ではセル群と3次元熱伝導を陰的に連成し、区間端の温度場、搭載質量、外力を非線形FEMへ渡します。流れの断熱壁と構造側の熱境界は独立した仮定です。
+- [全機種の格子](examples/volume/prisms/#fleet) では各設計で粘性流れを解く前に、適用範囲と形状の再現度を調べられます。4,726 件の格子を準備し、粘性流れの計算結果は個別に記録しています。
 
 ## ブラウザで試す
 
@@ -70,6 +84,8 @@ Path("skin.vtk").write_bytes(r.vtk("skin"))
 `r.summary()` は集計値、履歴、翼幅方向の分布を返します。`r.fields` は数値配列です。`fields=False` を渡すと配列の複製を省けます。対応する場があるときに `vtk("solid")`、`vtk("skin")`、`vtk("flow")`、`vtk("heat")` を使えます。設定の範囲は `--list` で確認します。ブラウザは最長辺64分割まで、Pythonは160分割まで指定できます。実用上の上限は形状、節点数とメモリにも依存します。Pythonの既定の計算用メモリは512 MiB、`--memory` で最大768 MiBです。大きい場合はまず分割数を減らします。
 
 ## 構造モデルと熱伝導
+
+[電池配置と振動・熱応力を比較](https://muratataturo.github.io/AircraftPlot/examples/?study=modes&site=pair&modeN=48&mode=2&lang=ja) · [自分の機体で固有振動を計算](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=engineering&module=structure&vibration=1&lang=ja)。支持なしの全機の振動形を表示し、全節点の質量とベクトルを VTK で取得できます。[格子差と残差の検査](examples/volume/prisms/#modes) を確認してください。 · [NASA X-57 の地上振動試験](https://muratataturo.github.io/AircraftPlot/examples/?study=gvt&gvt=pairs&test=11&lang=ja)
 
 - 外形の各面と立方体の交差を調べ、外側から到達できない部分を埋めて中実とみなします。薄い翼やローターは1セル以上の厚さになります。隙間が埋まる場合もあります。解析用の内部構造や部品間接触はありません。プロペラは省略または停止状態です。
 - 固定部は指定した前後位置と幅に入る胴体中央付近の節点群です。3方向の変位を拘束します。上面の分布荷重は合計 `質量 × 9.80665 × 荷重倍数` Nになるよう正規化します。翼のみの指定や左右差を試せます。中央固定では支持部の反力で釣り合いを取ります。機体を拘束せずに外力と慣性力を釣り合わせる場合は、[慣性リリーフ](examples/volume/relief/)を選びます。いずれも飛行トリムは解きません。
@@ -140,7 +156,9 @@ D3Q19格子ボルツマン法で低速の粘性流れを時間発展させます
 
 ### 12,288案と箱翼600案の一括計算
 
-この一括表はv1.3.0で計算したHEX8と内蔵流れの結果です。v1.4.0のZIPには元の表と対応するコード、追加した四面体・翼箱・風洞比較を収録しています。`states.json` には計算時と同梱版のカーネルのSHA-256を分けて記載しました。個別のNASA CRM計算をカタログ全機に適用したという意味ではありません。
+[1次の振動数と総質量を比較する](https://muratataturo.github.io/IAEA/?creative=oa-a320&show=volume-data&plot=frequency&against=mass&lang=ja)と、各行にTET4の自由振動1〜4次を表示します。選択した機体の「振動を再生」から同じ格子で再計算できます。[固有振動の計算条件と全行の結果](examples/volume/prisms/#fleet)も参照してください。
+
+流れと静的荷重の一括表はv1.3.0で計算したHEX8と内蔵流れの結果です。v1.4.0のZIPには元の表と対応するコード、追加した四面体・翼箱・風洞比較を収録しています。`states.json` には計算時と同梱版のカーネルのSHA-256を分けて記載しました。個別のNASA CRM計算をカタログ全機に適用したという意味ではありません。
 
 [集計表と再現用のコードを取得](https://github.com/muratataturo/IAEA/releases/download/v1.4.0/aircraft-3d-1.4.0.zip) · [カタログの出典と利用条件](https://github.com/muratataturo/IAEA/blob/v1.3.0/iaea/creative/data/SOURCES.md)
 
@@ -352,6 +370,8 @@ python -m scripts.verify_volume --refine refinement.csv --sphere sphere.csv
 - ソースからバイナリを照合する場合は `python -m pip install ziglang==0.14.1` と `python -m scripts.build_volume --check` を実行します。ブラウザ版の比較試験は `web` で `npm run build` 後に `npm test -- volume.spec.ts` です。
 
 ## English guide
+
+Start with the [full-span RANS and nonlinear FEM examples](examples/volume/prisms/#english). Inspect separate wall tractions, check a two-way static iteration or compare drag at the tunnel lift. In [the thermal experiment](https://muratataturo.github.io/IAEA/examples/?lang=en&study=flightheat), a lumped battery interacts with a 3D solid. You can replay the cruise response, change cooling and repeat the integer pack search. New viscous solutions require a local SU2 8.6 installation.
 
 [Compare 15 moving-wall cases](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=equilibrium) including symmetric and asymmetric payloads. [Reproduce and validate the results](examples/volume/equilibrium/README.md#english). Each update solves pressure on the moved wall and recomputes the finite deformation from the reference solid. Inertia relief balances forces and moments in an accelerating frame at zero spin. No trajectory, trim, flutter or failure model is implied.
 

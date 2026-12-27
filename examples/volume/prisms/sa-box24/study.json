@@ -1,0 +1,71 @@
+{
+  "id": "sa-box24",
+  "ja": "箱翼 · 24",
+  "en": "Box wing · 24",
+  "geometry": "",
+  "design": "box",
+  "coupled": true,
+  "solidCells": 7674,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.15364131735209266,
+      "meanDrag": 0.49491117044609834,
+      "meanSide": -2.691590007004493e-09,
+      "maxDispMm": 1.4483246629559594,
+      "maxMisesMPa": 0.42309023237244225,
+      "minJ": 0.9999517860390955,
+      "relative": 1.3791912875509238e-09,
+      "transferN": 1.6270962609391584e-10,
+      "transferNm": 2.649451198056659e-10
+    },
+    "shear": {
+      "meanLift": 0.1534166065215175,
+      "meanDrag": 0.5130728848150451,
+      "meanSide": -2.695383448902066e-09,
+      "maxDispMm": 1.4724156741728294,
+      "maxMisesMPa": 0.42940831438490046,
+      "minJ": 0.9999515120876956,
+      "relative": 1.466289107208121e-09,
+      "transferN": 9.136106131619008e-11,
+      "transferNm": 9.568931230108732e-11
+    },
+    "total": {
+      "meanLift": 0.15334547250155556,
+      "meanDrag": 0.5128331179729427,
+      "meanSide": -2.6631428695624204e-09,
+      "maxDispMm": 1.4718397572507975,
+      "maxMisesMPa": 0.4292375553953094,
+      "minJ": 0.9999515302088066,
+      "relative": 1.46433725952841e-09,
+      "transferN": 8.304291153847493e-11,
+      "transferNm": 2.5501630397795207e-10
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 1.609823385706477e-15,
+      "skin_friction": 4.803960967473841e-17,
+      "normal_viscous": 7.979820675080949e-19,
+      "toSolid": 8.52594980003459e-16,
+      "toSU2": 7.294320703010726e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 3.0788522153042244e-10,
+      "force": 1.0360503420763375e-14,
+      "moment": 4.859537025803242e-12
+    },
+    "fluid": {
+      "tetra": 105102,
+      "wedge": 66944
+    },
+    "solidNodes": 2589,
+    "surfaceTriangles": 4184
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 2090,
+    "triangles": 4184,
+    "bytes": 108728,
+    "sha256": "09b28ec745d917a88f1690d978d7aa3603c644c31550bb98cdc4cf8d7c39ccf5"
+  }
+}

@@ -45,13 +45,14 @@ CHOICES = {
     "mode": ("solid", "flow", "coupled", "heat"),
     "source": ("all", "body", "wing", "motor"),
     "heatApply": ("stress", "temperature"),
+    "thermalLoad": ("off", "uniform", "station"),
     "law": ("neo", "linear", "j2", "finiteJ2"),
     "cycle": ("hold", "unload"),
     "load": ("upper", "wing"),
     "support": ("clamp", "inertia"),
     "payloadLayout": ("single", "pair"),
     "pressureGrid": ("hex8", "tet4"),
-    "wallLoad": ("total", "pressure"),
+    "wallLoad": ("total", "pressure", "shear"),
     "blades": ("omit", "fixed"),
 }
 DEFAULTS = {k: v[0] for k, v in (FIELDS | CHOICES).items()}
@@ -194,6 +195,14 @@ ELASTIC_OPTIONS = (
     "payloadYPct",
     "payloadZPct",
     "payloadRadiusPct",
+)
+THERMAL_OPTIONS = (
+    "thermalLoad",
+    "heatKw",
+    "ambientC",
+    "film",
+    "conductivity",
+    "alphaMicro",
 )
 
 

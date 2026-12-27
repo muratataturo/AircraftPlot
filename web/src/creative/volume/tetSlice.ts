@@ -3,121 +3,10 @@ import { planes, type Camera, type Picker } from './paint'
 import { clip, palette, type Point } from './surface'
 import type { Demo } from './stl'
 
-export type FlowReference = (typeof refs)[keyof typeof refs] & {
-  cellType?: string
-  halfDomain?: boolean
-  meshUrl?: string
-  meshBytes?: number
-  velocityMS?: number
-}
+import type { Flow, FlowReference, SliceSpec } from './flowIO'
+export { fetchFlow, readFlow, type Flow, type FlowReference } from './flowIO'
 export const flowReference = (demo?: Demo): FlowReference | undefined =>
   demo && demo !== 'stl' ? (refs as Record<string, FlowReference>)[demo] : undefined
-type SliceSpec = Pick<
-  FlowReference,
-  | 'cpMin'
-  | 'cpMax'
-  | 'mach'
-  | 'maxMach'
-  | 'lower'
-  | 'upper'
-  | 'cellType'
-  | 'halfDomain'
-  | 'velocityMS'
->
-export type Flow = {
-  spec: SliceSpec
-  points: Float32Array
-  cells: Uint32Array
-  cp: Float32Array
-  mach: Float32Array
-  velocity: Float32Array
-  vtk?: ArrayBuffer
-}
-
-/** Crossflow cases share a lossless VTK mesh. Stage the two streams directly
- * into their final offsets and verify the reassembled VTK before decoding.
- * Some hosts set Content-Encoding: gzip on .gz files and some do not. */
-export async function fetchFlow(spec: FlowReference, signal: AbortSignal) {
-  const get = async (url: string) => {
-    const response = await fetch(url, { signal })
-    if (!response.ok) throw new Error('VTK')
-    return response
-  }
-  if (!spec.meshUrl) return readFlow(spec, await (await get(spec.url)).arrayBuffer())
-  const prefix = spec.meshBytes!
-  if (!(prefix > 0 && prefix < spec.bytes)) throw new Error('VTK split')
-  const bytes = new Uint8Array(spec.bytes)
-  const fill = async (url: string, start: number, end: number) => {
-    const part = new Uint8Array(await (await get(url)).arrayBuffer())
-    if (part[0] === 31 && part[1] === 139) {
-      const reader = new Blob([part])
-        .stream()
-        .pipeThrough(new DecompressionStream('gzip'))
-        .getReader()
-      let cursor = start
-      try {
-        for (;;) {
-          signal.throwIfAborted()
-          const { done, value } = await reader.read()
-          if (done) break
-          if (cursor + value.length > end) throw new Error('VTK length')
-          bytes.set(value, cursor)
-          cursor += value.length
-        }
-        if (cursor !== end) throw new Error('Incomplete VTK')
-      } finally {
-        await reader.cancel().catch(() => {})
-      }
-    } else {
-      if (part.length !== end - start) throw new Error('VTK part')
-      bytes.set(part, start)
-    }
-  }
-  await Promise.all([fill(spec.meshUrl, 0, prefix), fill(spec.url, prefix, spec.bytes)])
-  signal.throwIfAborted()
-  return readFlow(spec, bytes.buffer)
-}
-
-/** Read just the arrays in the published big-endian legacy VTK. Byte offsets
- * belong to this exact file, so check the full digest before using them. */
-export async function readFlow(spec: FlowReference, data: ArrayBuffer): Promise<Flow> {
-  if (data.byteLength !== spec.bytes) throw new Error('VTK size')
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
-  if (spec.sha256 !== Array.from(digest, (v) => v.toString(16).padStart(2, '0')).join(''))
-    throw new Error('VTK SHA-256')
-  const view = new DataView(data)
-  const floats = (offset: number, width = 1) => {
-    const array = new Float32Array(spec.nodes * width)
-    for (let i = 0; i < array.length; i++) array[i] = view.getFloat32(offset + i * 4)
-    return array
-  }
-  const { offsets } = spec
-  const width = spec.cellType === 'HEX8' ? 8 : 4
-  const cells = new Uint32Array(width * spec.cells)
-  for (let i = 0; i < spec.cells; i++) {
-    const base = offsets.cells + i * (width + 1) * 4
-    if (
-      view.getUint32(base) !== width ||
-      view.getUint32(offsets.types + i * 4) !== (width === 8 ? 12 : 10)
-    )
-      throw new Error('VTK cell type')
-    for (let j = 0; j < width; j++) {
-      const index = view.getUint32(base + 4 * (1 + j))
-      if (index >= spec.nodes) throw new Error('VTK index')
-      cells[width * i + j] = index
-    }
-  }
-  return {
-    spec,
-    ...(spec.meshUrl ? { vtk: data } : {}),
-    cells,
-    points: floats(offsets.points, 3),
-    velocity: floats(offsets.Velocity, 3),
-    cp: floats(offsets.Pressure_Coefficient),
-    mach: floats(offsets.Mach),
-  }
-}
-
 export function tetRange(spec: SliceSpec, speed: boolean, contrast = false) {
   if (contrast) return speed ? [spec.mach * 0.82, spec.mach * 1.18] : [-0.35, 0.35]
   const bound = Math.max(Math.abs(spec.cpMin), Math.abs(spec.cpMax))
@@ -143,6 +32,17 @@ const edges = [
   [2, 3],
 ]
 
+const wedgeEdges = [
+  [0, 1],
+  [1, 2],
+  [2, 0],
+  [3, 4],
+  [4, 5],
+  [5, 3],
+  [0, 3],
+  [1, 4],
+  [2, 5],
+]
 const hexEdges = [
   [0, 1],
   [1, 2],
@@ -158,7 +58,7 @@ const hexEdges = [
   [3, 7],
 ]
 
-/** Linear interpolation in each tetrahedron. For HEX8, intersect the 12 actual
+/** Linear interpolation in each tetrahedron. For HEX8 and PRISM6, intersect the actual
  * edges and interpolate over the triangulated section polygon for display.
  * The scalar at a probe and the color at that pixel use the same interpolant. */
 export function paintTetSlice(
@@ -245,7 +145,11 @@ export function paintTetSlice(
   }
 
   const polygon: Vertex[] = Array.from({ length: 12 }, () => ({ x: 0, y: 0, value: 0, u: 0, v: 0 }))
-  if (spec.cellType === 'HEX8') {
+  const hex = spec.cellType === 'HEX8'
+  const start = hex ? 0 : spec.cellType === 'TET4+PRISM6' ? spec.tetrahedra! * 4 : cells.length
+  if (start < cells.length) {
+    const width = hex ? 8 : 6
+    const links = hex ? hexEdges : wedgeEdges
     // Reflect coordinates and vector components only for the symmetry-plane run.
     const level = spec.halfDomain && k === 1 ? Math.abs(cut) : cut
     const onPlane: Vertex[] = []
@@ -258,15 +162,15 @@ export function paintTetSlice(
         mesh.closePath()
       }
     }
-    for (let e = 0; e < cells.length; e += 8) {
+    for (let e = start; e < cells.length; e += width) {
       const side = points[cells[e] * 3 + k] <= level
       let m = 1
-      while (m < 8 && points[cells[e + m] * 3 + k] <= level === side) m++
-      if (m === 8) continue
+      while (m < width && points[cells[e + m] * 3 + k] <= level === side) m++
+      if (m === width) continue
       let cx = 0,
         cy = 0
       onPlane.length = 0
-      for (const [one, two] of hexEdges) {
+      for (const [one, two] of links) {
         const a = cells[e + one],
           b = cells[e + two],
           ca = points[3 * a + k],
@@ -302,43 +206,43 @@ export function paintTetSlice(
         draw()
       }
     }
-  } else
-    for (let e = 0; e < cells.length; e += 4) {
-      const sign = points[3 * cells[e] + k] >= cut
-      if (
-        sign === points[3 * cells[e + 1] + k] >= cut &&
-        sign === points[3 * cells[e + 2] + k] >= cut &&
-        sign === points[3 * cells[e + 3] + k] >= cut
-      )
-        continue
-      let count = 0
-      for (const [one, two] of edges) {
-        const a = cells[e + one],
-          b = cells[e + two],
-          ca = points[3 * a + k],
-          cb = points[3 * b + k]
-        if (ca >= cut === cb >= cut) continue
-        const t = (cut - ca) / (cb - ca),
-          s = 1 - t
-        const z = polygon[count++]
-        z.x = ox + scale * (s * points[3 * a + i] + t * points[3 * b + i])
-        z.y = oy - scale * (s * points[3 * a + j] + t * points[3 * b + j])
-        z.value = s * scalar[a] + t * scalar[b]
-        z.u = s * velocity[3 * a + i] + t * velocity[3 * b + i]
-        z.v = -(s * velocity[3 * a + j] + t * velocity[3 * b + j])
-      }
-      // In lexicographic edge order, 1 and 2 are opposite on a four-edge cut.
-      const [a, b, c, d] = polygon
-      triangle(a, b, c)
-      if (count === 4) triangle(b, c, d)
-      if (mesh) {
-        mesh.moveTo(a.x, a.y)
-        mesh.lineTo(b.x, b.y)
-        if (count === 4) mesh.lineTo(d.x, d.y)
-        mesh.lineTo(c.x, c.y)
-        mesh.closePath()
-      }
+  }
+  for (let e = 0; e < start; e += 4) {
+    const sign = points[3 * cells[e] + k] <= cut
+    if (
+      sign === points[3 * cells[e + 1] + k] <= cut &&
+      sign === points[3 * cells[e + 2] + k] <= cut &&
+      sign === points[3 * cells[e + 3] + k] <= cut
+    )
+      continue
+    let count = 0
+    for (const [one, two] of edges) {
+      const a = cells[e + one],
+        b = cells[e + two],
+        ca = points[3 * a + k],
+        cb = points[3 * b + k]
+      if (ca <= cut === cb <= cut) continue
+      const t = (cut - ca) / (cb - ca),
+        s = 1 - t
+      const z = polygon[count++]
+      z.x = ox + scale * (s * points[3 * a + i] + t * points[3 * b + i])
+      z.y = oy - scale * (s * points[3 * a + j] + t * points[3 * b + j])
+      z.value = s * scalar[a] + t * scalar[b]
+      z.u = s * velocity[3 * a + i] + t * velocity[3 * b + i]
+      z.v = -(s * velocity[3 * a + j] + t * velocity[3 * b + j])
     }
+    // In lexicographic edge order, 1 and 2 are opposite on a four-edge cut.
+    const [a, b, c, d] = polygon
+    triangle(a, b, c)
+    if (count === 4) triangle(b, c, d)
+    if (mesh) {
+      mesh.moveTo(a.x, a.y)
+      mesh.lineTo(b.x, b.y)
+      if (count === 4) mesh.lineTo(d.x, d.y)
+      mesh.lineTo(c.x, c.y)
+      mesh.closePath()
+    }
+  }
   ctx.putImageData(image, 0, 0)
   ctx.save()
   if (mesh) {

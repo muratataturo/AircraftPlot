@@ -3,6 +3,7 @@
 // face sees a half-cell conduction resistance in series with a film resistance.
 static double *temperature, *power_cell, *cooling, *thermal_strain;
 static int heat_ready;
+static double *node_temperature, thermal_alpha, thermal_ambient;
 static int heated(int tag, int source) {
   switch (source) {
   case 0:

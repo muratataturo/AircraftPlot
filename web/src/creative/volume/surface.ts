@@ -80,7 +80,12 @@ function fittedSurface(
     return {
       p: [(p[3 * i] - a.x0) / a.h, (p[3 * i + 1] - a.y0) / a.h, (p[3 * i + 2] - a.z0) / a.h],
       u: [u[3 * i] / a.h, u[3 * i + 1] / a.h, u[3 * i + 2] / a.h],
-      v: plot === 'movement' ? Math.hypot(u[3 * i], u[3 * i + 1], u[3 * i + 2]) * 1000 : v,
+      v:
+        plot === 'temperature'
+          ? f.NodeTemp![i]
+          : plot === 'movement'
+            ? Math.hypot(u[3 * i], u[3 * i + 1], u[3 * i + 2]) * 1000
+            : v,
       clamp: !!f.Held![i],
     }
   }

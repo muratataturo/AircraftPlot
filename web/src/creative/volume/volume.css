@@ -1133,6 +1133,14 @@
 .vl-study-files a {
   min-height: 30px;
 }
+.vl-input.vl-wide-menu {
+  grid-template-columns: minmax(0, 1fr);
+}
+.vl-input.vl-wide-menu select {
+  min-width: 0;
+  width: 100%;
+  padding: 4px 7px;
+}
 .vl-stl select[data-crm-config] {
   max-width: 100%;
 }

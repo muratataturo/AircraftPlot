@@ -1,0 +1,92 @@
+.ex-expansion .ex-chart-head select {
+  min-width: 0;
+  flex: 1 1 190px;
+}
+.ex-path-plot {
+  display: block;
+  margin: 22px 0 10px;
+  width: 100%;
+  cursor: crosshair;
+  user-select: none;
+}
+.ex-path-plot text {
+  fill: #d5e7f1;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ex-path-at,
+.ex-path-key {
+  color: #d5e7f1;
+  font-size: 12px;
+}
+.ex-path-at {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.ex-path-key {
+  font-size: 11px;
+  color: #a8c3d5;
+  text-align: center;
+}
+.ex-expansion .ex-study-chart input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  height: 28px;
+  accent-color: #77e3d4;
+  background: linear-gradient(#7fa8bd, #7fa8bd) center/100% 3px no-repeat;
+  cursor: pointer;
+}
+.ex-expansion .ex-sa-table button {
+  color: var(--accent);
+  font-weight: 650;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 0;
+}
+.ex-expansion .ex-sa-table button:disabled {
+  cursor: default;
+  text-decoration: none;
+  color: var(--ink);
+}
+.ex-expansion .ex-sa-table tr[data-chosen='true'] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.ex-expansion .ex-sa-table {
+  margin: 12px 0;
+}
+.ex-expansion .ex-research-files a {
+  color: var(--accent);
+}
+.ex-expansion .ex-research-files {
+  margin: 14px 0 9px;
+}
+.ex-expansion .ex-sa-table td,
+.ex-expansion .ex-sa-table th {
+  padding-inline: 6px;
+}
+.ex-path-wait {
+  display: grid;
+  place-content: center;
+  aspect-ratio: 1/1;
+  color: #a7c7de;
+  font-size: 14px;
+}
+.ex-path-wait button {
+  color: inherit;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .ex-path-plot text {
+    font-size: 13px;
+  }
+  .ex-expansion .ex-sa-table :is(td, th, button) {
+    padding-inline: 2px;
+    font-size: 11.5px;
+  }
+}

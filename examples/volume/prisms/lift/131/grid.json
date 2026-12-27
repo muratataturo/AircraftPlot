@@ -1,0 +1,21 @@
+{
+  "source": "https://dpw.larc.nasa.gov/DPW5/unstructured_grids.REV01/L1.T.rev01.p3d.hex.r8.ugrid",
+  "sourceSHA256": "89d3c18f9cff94161b755651d6abeccd1a0384e5454dcccfffcf166a808d4214",
+  "meshSHA256": "ff35ece6e24502ba88dd4741a72d0039a645a8a74586cc170b1528da4d8b600d",
+  "level": "full-131",
+  "nodes": 452642,
+  "cells": 425984,
+  "boundaryQuads": 53248,
+  "wallQuads": 26624,
+  "areaM2": 383.6895552,
+  "halfAreaM2": 191.8447776,
+  "referenceLengthM": 7.00532,
+  "minVolumeM3": 5.141547648634727e-10,
+  "minGaussRatio": 0.10251539889977147,
+  "lowOrNegativeCornerCells": 236,
+  "cornerThresholdRelative": 1e-10,
+  "symmetric": false,
+  "halfDomain": false,
+  "centrePlaneNodes": 5440,
+  "units": "m"
+}

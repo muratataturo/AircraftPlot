@@ -1,0 +1,6 @@
+# Keep byte-for-byte data inputs and audits intact even in a CRLF checkout.
+examples/volume/prisms/**/*.csv -text
+examples/volume/prisms/**/*.json -text
+examples/volume/prisms/**/*.cfg -text
+# SU2 pads its header columns, including the last one. The files are hashed.
+examples/volume/prisms/sa-*/*history.csv -text whitespace=-blank-at-eol

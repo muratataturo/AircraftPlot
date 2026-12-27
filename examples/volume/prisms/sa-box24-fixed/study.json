@@ -1,0 +1,71 @@
+{
+  "id": "sa-box24-fixed",
+  "ja": "箱翼 · 24 · 固定",
+  "en": "Box wing · 24 · fixed",
+  "geometry": "",
+  "design": "box",
+  "coupled": false,
+  "solidCells": 7674,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.1536810189188997,
+      "meanDrag": 0.4949109219373962,
+      "meanSide": -2.690850435645955e-09,
+      "maxDispMm": 1.4481515012522232,
+      "maxMisesMPa": 0.4230634987826988,
+      "minJ": 0.9999517845988243,
+      "relative": 1.3784283251727973e-09,
+      "transferN": 1.1412754152181856e-10,
+      "transferNm": 4.4253386346274426e-10
+    },
+    "shear": {
+      "meanLift": 0.15345626729403597,
+      "meanDrag": 0.5130724322467475,
+      "meanSide": -2.6965418206965706e-09,
+      "maxDispMm": 1.4722417521475433,
+      "maxMisesMPa": 0.4293816307941236,
+      "minJ": 0.9999515106512222,
+      "relative": 1.4652712988029438e-09,
+      "transferN": 1.9336629884356532e-10,
+      "transferNm": 2.3170789006862916e-10
+    },
+    "total": {
+      "meanLift": 0.15338512537345447,
+      "meanDrag": 0.5128326669725229,
+      "meanSide": -2.6643030926019085e-09,
+      "maxDispMm": 1.4716658606089206,
+      "maxMisesMPa": 0.42921087873689884,
+      "minJ": 0.9999515287728598,
+      "relative": 1.46332866616614e-09,
+      "transferN": 1.1948627172822465e-10,
+      "transferNm": 3.0126848740632285e-10
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 9.43689570931383e-16,
+      "skin_friction": 3.8163916471489756e-17,
+      "normal_viscous": 4.689954323919868e-19,
+      "toSolid": 1.4817710284085349e-15,
+      "toSU2": 4.157418853623085e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 3.0766479256671273e-10,
+      "force": 8.887349412467235e-15,
+      "moment": 4.853296407615528e-12
+    },
+    "fluid": {
+      "tetra": 105102,
+      "wedge": 66944
+    },
+    "solidNodes": 2589,
+    "surfaceTriangles": 4184
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 2090,
+    "triangles": 4184,
+    "bytes": 108728,
+    "sha256": "3cb0c0b4af8a67a5e965f63782f4b62b7f8d2ad5ea3ad2db8eed6c5c677c4526"
+  }
+}

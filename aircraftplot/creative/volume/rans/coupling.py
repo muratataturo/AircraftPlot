@@ -7,7 +7,7 @@ import numpy as np
 
 from ..settings import SCHEMA
 from ..su2 import dump
-from ..surface import MODEL_SCHEMA, TRACTION_SCHEMA, Surface
+from ..surface import MODEL_SCHEMA, TRACTION_SCHEMA, VISCOUS_SCHEMA, Surface
 from . import grid
 from .projection import nodal, project
 from .restart import earlier
@@ -53,7 +53,7 @@ def transfer(solution, triangles, angle, audit, sideslip=None):
     if sideslip is None:
         x, tri, p, t, scalars = reflect(*solution)
     else:
-        x, quad, p, t, scalars = solution
+        x, quad, p, t, scalars = solution[:5]
         tri = split(x, quad)
     vertices, first, faces = np.unique(
         triangles.reshape(-1, 3), axis=0, return_index=True, return_inverse=True
@@ -71,7 +71,10 @@ def transfer(solution, triangles, angle, audit, sideslip=None):
         "solidVertices": len(vertices),
     }
     mapped = []
-    for field, forces in (("pressure", p), ("shear", t)):
+    parts = [("pressure", p), ("shear", t)]
+    if len(solution) == 6:
+        parts.append(("normalViscous", solution[5]))
+    for field, forces in parts:
         f, correction = nodal(x, forces, vertices, faces, rows, weights)
         before = components(x, forces, angle, sideslip=sideslip)
         after = components(vertices, f, angle, sideslip=sideslip)
@@ -85,12 +88,13 @@ def transfer(solution, triangles, angle, audit, sideslip=None):
         mapped.append(f)
     order = first.argsort()
     # Exactly one record per unique vertex. Do not count the same force per incident face.
-    vectors = np.column_stack((first, *mapped, display[:, 1:].round(10)))[order]
+    vectors = np.column_stack((first, *mapped[:2], display[:, 1:].round(10)))[order]
     cp = display[:, 0].round(10)[faces].ravel()
-    return cp.tolist(), vectors.ravel().tolist()
+    result = cp.tolist(), vectors.ravel().tolist()
+    return (*result, mapped[2][order].ravel().tolist()) if len(mapped) == 3 else result
 
 
-def inspect_wall(source, directory):
+def inspect_wall(source, directory, *, normal_stress=False):
     """Reconcile a converged CFD solution with SU2 before any structural projection."""
     d = Path(directory)
     cfg = options(d)
@@ -104,7 +108,7 @@ def inspect_wall(source, directory):
     g = grid.read(source, level=cfg["level"])
     angle, mach = cfg["angle"], cfg["mach"]
     beta = cfg.get("sideslip")
-    solution = wall(g, d, mach, angle, audit, beta)
+    solution = wall(g, d, mach, angle, audit, beta, normal_stress=normal_stress)
     scales = grid.scales(mach, cfg["temperature"], cfg["reynolds"])
     q = scales["dynamicPa"]
     if not 0.01 <= q <= 100000:
@@ -118,7 +122,11 @@ def inspect_wall(source, directory):
         refLengthM=grid.CHORD,
         momentCenterM=list(grid.ORIGIN),
         halfDomain=not g.full,
-        wallLoad="pressure + tangential shear only",
+        wallLoad=(
+            "pressure + tangential shear + normal viscous stress"
+            if normal_stress
+            else "pressure + tangential shear only"
+        ),
         sourceSHA256={
             f: sha256((d / f).read_bytes()).hexdigest()
             for f in (
@@ -127,6 +135,7 @@ def inspect_wall(source, directory):
                 "surface.csv",
                 "surface.vtu",
                 "forces_breakdown.dat",
+                *(("restart.dat",) if normal_stress else ()),
                 *names,
             )
         },
@@ -134,9 +143,9 @@ def inspect_wall(source, directory):
     return audit, solution, len(g.hexes)
 
 
-def collect(source, directory, structure, destination):
+def collect(source, directory, structure, destination, *, normal_stress=False):
     """Check one converged result. Require the adjacent STL and TET to match."""
-    audit, solution, cells = inspect_wall(source, directory)
+    audit, solution, cells = inspect_wall(source, directory, normal_stress=normal_stress)
     cfg = audit["configuration"]
     q = audit["scales"]["dynamicPa"]
     angle, mach, beta = cfg["angle"], cfg["mach"], cfg.get("sideslip")
@@ -146,9 +155,10 @@ def collect(source, directory, structure, destination):
     tet = (structure / "loads.tet").read_bytes()
     skin = Surface.load(stl, area_m2=grid.AREA)
     triangles = np.asarray(skin.triangles).reshape(-1, 10)[:, :9].reshape(-1, 3, 3)
-    cp, vectors = transfer(solution, triangles, angle, audit, beta)
+    cp, vectors, *normal = transfer(solution, triangles, angle, audit, beta)
     profile = {
-        "schema": TRACTION_SCHEMA,
+        "schema": VISCOUS_SCHEMA if normal_stress else TRACTION_SCHEMA,
+        **({"normalViscous": normal[0]} if normal_stress else {}),
         "solver": "SU2 RANS",
         "method": "jst-sa",
         "cells": cells,

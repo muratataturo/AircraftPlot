@@ -1,0 +1,71 @@
+{
+  "id": "sa-box32",
+  "ja": "箱翼 · 32",
+  "en": "Box wing · 32",
+  "geometry": "",
+  "design": "box",
+  "coupled": false,
+  "solidCells": 12506,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.28718832755005785,
+      "meanDrag": 0.3891262467499565,
+      "meanSide": -3.76717707861986e-09,
+      "maxDispMm": 2.484928183521849,
+      "maxMisesMPa": 0.5127707857525305,
+      "minJ": 0.999938632292515,
+      "relative": 8.669434417378554e-09,
+      "transferN": 1.457422339681215e-10,
+      "transferNm": 1.5122813143394628e-10
+    },
+    "shear": {
+      "meanLift": 0.2871200887682245,
+      "meanDrag": 0.4070924672321521,
+      "meanSide": -3.6875521359538024e-09,
+      "maxDispMm": 2.489984115389128,
+      "maxMisesMPa": 0.5160167941780424,
+      "minJ": 0.999938132101234,
+      "relative": 8.791064300676908e-09,
+      "transferN": 1.8656807062650269e-10,
+      "transferNm": 3.230956132779538e-10
+    },
+    "total": {
+      "meanLift": 0.287048448032991,
+      "meanDrag": 0.4068825776846076,
+      "meanSide": -3.6570374120028535e-09,
+      "maxDispMm": 2.488980459818618,
+      "maxMisesMPa": 0.5158037598988003,
+      "minJ": 0.9999381577039566,
+      "relative": 8.777436066379305e-09,
+      "transferN": 2.1888424525414585e-10,
+      "transferNm": 1.0462642919721592e-09
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 9.43689570931383e-16,
+      "skin_friction": 2.42861286636753e-17,
+      "normal_viscous": 3.2526065174565133e-19,
+      "toSolid": 1.6653345369377348e-15,
+      "toSU2": 5.7570670453088724e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 7.517220250816916e-10,
+      "force": 1.715530211884812e-13,
+      "moment": 3.183779856582031e-11
+    },
+    "fluid": {
+      "tetra": 136996,
+      "wedge": 104384
+    },
+    "solidNodes": 4114,
+    "surfaceTriangles": 6524
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 3260,
+    "triangles": 6524,
+    "bytes": 169568,
+    "sha256": "17bab989267ac14dcad2591583e1c0bf1fb6e3c2d7110872386f9acf23a1beae"
+  }
+}

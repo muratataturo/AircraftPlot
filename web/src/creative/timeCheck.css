@@ -1,0 +1,78 @@
+.ex-crm .ex-input-review {
+  margin: 12px 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: #fff3de;
+  color: #723706;
+  border-left: 3px solid #c0651a;
+  border-radius: 3px 10px 10px 3px;
+}
+.ex-time-check {
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.ex-time-check summary {
+  font-weight: 650;
+  color: var(--accent);
+  cursor: pointer;
+}
+.ex-crm .ex-time-check p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.ex-reference-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ex-reference-values b {
+  display: block;
+  font-size: 14px;
+}
+.ex-startup {
+  background: #f2f8fa;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+.ex-startup svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.ex-startup text {
+  font-size: 13px;
+  fill: #344c59;
+}
+.ex-startup div {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+.ex-startup div span:first-child {
+  color: #006258;
+}
+.ex-startup div span:last-child {
+  color: #9c390c;
+}
+@media (max-width: 440px) {
+  .ex-reference-values span:first-child {
+    width: 100%;
+  }
+  .ex-time-check {
+    padding: 10px;
+  }
+  .ex-reference-values b {
+    font-size: 13px;
+  }
+  .ex-startup text {
+    font-size: 14px;
+  }
+}

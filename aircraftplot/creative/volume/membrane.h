@@ -165,7 +165,7 @@ int membrane_init(double thickness, double young, double nu, double density) {
   return OK;
 }
 
-static int membrane_assemble(const double *u, int tangent) {
+static int membrane_assemble(const double *u, int tangent, double scale) {
   double energy = 0, peak = 0, min_stretch = 1e30;
   for (int f = 0; f < triangle_count; f++) {
     const int *ids = boundary + 3 * f;
@@ -191,6 +191,25 @@ static int membrane_assemble(const double *u, int tangent) {
         for (int j = 1; j < 3; j++)
           h[a][r] +=
               g[j][a] * (u[3 * ids[j] + r] - u[3 * ids[0] + r]) / spacing;
+    // A fully bonded skin follows the core surface temperature and shares
+    // its expansion coefficient. Scale the reference gradients for both
+    // the internal force and the consistent condensed tangent.
+    double stretch = 1;
+    if (thermo && node_temperature) {
+      double t = 0;
+      for (int i = 0; i < 3; i++)
+        t += (node_temperature[ids[i]] - thermal_ambient) / 3;
+      double strain = scale * thermal_alpha * t;
+      if (nonlinear)
+        stretch += strain;
+      if (!(stretch > .1))
+        return INVERTED;
+      for (int a = 0; a < 2; a++)
+        for (int r = 0; r < 3; r++) {
+          h[a][r] = (h[a][r] - base[a][r] * strain) / stretch;
+          g[r][a] /= stretch;
+        }
+    }
     MembraneState s;
     int code = membrane_state(base, h, membrane_nu, nonlinear, &s);
     if (code)
@@ -198,13 +217,13 @@ static int membrane_assemble(const double *u, int tangent) {
     double weight = skin_area[f] * membrane_depth * membrane_ratio /
                     (sqr(spacing) * spacing);
     energy += s.energy * weight;
-    skin_stretch[f] = s.thickness;
-    min_stretch = dmin(min_stretch, s.thickness);
+    skin_stretch[f] = s.thickness * stretch;
+    min_stretch = dmin(min_stretch, skin_stretch[f]);
     double *sig = skin_stress + 6 * f;
     for (int k = 0; k < 6; k++) {
       int r = k % 3, c = k < 3 ? r : (r + 1) % 3;
       double sigma = s.p[0][r] * s.a[0][c] + s.p[1][r] * s.a[1][c];
-      sig[k] = sigma * modulus * membrane_ratio / (1e6 * s.jac);
+      sig[k] = sigma * modulus * membrane_ratio / (1e6 * s.jac * stretch * stretch * stretch);
     }
     double vm2 = .5 * (sqr(sig[0] - sig[1]) + sqr(sig[1] - sig[2]) +
                        sqr(sig[2] - sig[0])) +

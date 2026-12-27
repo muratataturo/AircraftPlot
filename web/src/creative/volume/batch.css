@@ -492,3 +492,71 @@
   text-decoration: underline;
   white-space: nowrap;
 }
+
+.vb-survey {
+  border-top: var(--outline);
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 12px;
+}
+.vb-survey strong {
+  color: var(--accent);
+}
+.vb-detail p.vb-survey-note {
+  font-size: 11px;
+  line-height: 1.55;
+}
+.vb-survey .vb-rerun {
+  margin-top: 7px;
+}
+.vb-survey .vb-rerun a:only-child {
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.vb-survey .vb-sized {
+  margin: 10px 0;
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--tint);
+}
+.vb-survey .vb-sized > p {
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.vb-survey .vb-sized .vb-rerun a {
+  background: var(--surface, white);
+  color: var(--accent);
+  border: var(--outline);
+}
+
+.vb-fleet {
+  margin: 8px 0;
+  font-size: 12px;
+}
+.vb-fleet summary {
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+.vb-fleet[open] > div {
+  padding: 10px 12px;
+  background: var(--tint);
+  border-radius: 8px;
+  margin-top: 7px;
+}
+.vb-fleet p {
+  margin: 0 0 7px;
+  line-height: 1.6;
+}
+.vb-fleet code {
+  display: block;
+  margin-top: 8px;
+  word-break: break-word;
+  color: var(--ink);
+  user-select: all;
+}
+.vb-fleet button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

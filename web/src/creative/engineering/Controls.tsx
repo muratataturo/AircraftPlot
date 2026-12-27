@@ -142,11 +142,11 @@ function Custom({ t, input, update }: ViewProps) {
       <button
         type="button"
         className="en-add"
-        disabled={legs.length >= 12}
+        disabled={legs.length >= 32}
         onClick={() => edit([...legs, { minutes: 10, powerKw: 1, ambientC: 25 }])}
       >
         <Plus />
-        {t('区間を追加', 'Add stage')} ({legs.length}/12)
+        {t('区間を追加', 'Add stage')} ({legs.length}/32)
       </button>
     </div>
   )
@@ -200,6 +200,8 @@ export function Controls(
             ? legs
             : [{ minutes: 20, powerKw: 10, ambientC: 25 }],
         )
+      } else if (k === 'profile' && v === 'drag') {
+        update({ profile: 'drag', coupling: 'off' })
       } else update({ [k]: v })
     }
     return (
@@ -273,7 +275,20 @@ export function Controls(
         </p>
       )}
       {(mission || pack) && select('profile')}
-      {(mission || pack) && s.profile === 'electric' && number('electricEta')}
+      {(mission || pack) &&
+        (s.profile === 'electric' || s.profile === 'drag') &&
+        number('electricEta')}
+      {(mission || pack) && s.profile === 'drag' && (
+        <>
+          {number('cruiseCd')}
+          <p className="en-note" data-cd-notice>
+            {t(
+              '同じ形状、動圧、揚力での全CDを入力します。形状や飛行条件を変えても入力CDは一定です。変更後は再計算してください。総質量は固定します。',
+              'Enter total CD for the same shape, dynamic pressure and lift. This value stays fixed when you edit the design. Recompute CD after changes. Gross mass stays fixed.',
+            )}
+          </p>
+        </>
+      )}
       {mission && manual && <Custom {...props} />}
       {mission && !manual && (
         <Group open title={t('機体と区間', 'Aircraft and mission')}>
@@ -375,13 +390,18 @@ export function Controls(
             )}
           </Group>
           <Group open title={t('機体と電池の連成', 'Coupled sizing')}>
-            {select('coupling')}
+            {s.profile !== 'drag' && select('coupling')}
             {s.coupling === 'on' && number('fixedKg')}
             <p className="en-note">
-              {t(
-                '反復時の電池除く質量は、初期値で機体総質量の70%と仮定。乗員・搭載物を含めて入力してください。',
-                'Non-pack mass defaults to 70% of gross mass. Include payload and crew in this assumption.',
-              )}
+              {s.profile === 'drag'
+                ? t(
+                    '巡航CD指定時の質量反復は無効です。電池以外に残せる質量を確認してください。',
+                    'Fixed CD disables mass iteration. Check the mass left for the airframe and payload.',
+                  )
+                : t(
+                    '反復時の電池除く質量は、初期値で機体総質量の70%と仮定。乗員・搭載物を含めて入力してください。',
+                    'Non-pack mass defaults to 70% of gross mass. Include payload and crew in this assumption.',
+                  )}
             </p>
           </Group>
         </>

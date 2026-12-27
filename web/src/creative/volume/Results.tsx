@@ -1,3 +1,4 @@
+import { isViscous } from './viscous'
 import { InertiaPanel } from './InertiaPanel'
 import { hasPlastic, largeStrain } from './inputs'
 import { useState, type CSSProperties } from 'react'
@@ -230,7 +231,7 @@ export function Compare({
 }) {
   if (rows.length < 2) return null
   const pressure = rows.some((r) => r.settings.mode === 'coupled')
-  const thermal = rows.some((r) => r.settings.mode === 'heat')
+  const thermal = rows.some((r) => r.heatState === 'converged')
   const skin = rows.some((r) => r.settings.skinThicknessMm > 0)
   const inertia = rows.some((r) => hasSolid(r.settings) && r.settings.support === 'inertia')
   const titles = [
@@ -290,9 +291,11 @@ export function Compare({
                     >
                       {i + 1} ·{' '}
                       {a.solverRe
-                        ? s.wallLoad === 'total'
-                          ? 'P + τ'
-                          : 'P'
+                        ? s.wallLoad === 'shear'
+                          ? 'P + τₜ'
+                          : s.wallLoad === 'total'
+                            ? 'P + τ'
+                            : 'P'
                         : external
                           ? a.solverLocal
                             ? 'Euler'
@@ -343,7 +346,9 @@ export function Compare({
                   {pressure && <td>{s.mode === 'coupled' ? fmt(s.pressurePa, 1) : '—'}</td>}
                   <td>{external || fluid ? fmt(a.meanLift, 5) : '—'}</td>
                   <td>{external || fluid ? fmt(a.meanDrag, 5) : '—'}</td>
-                  {thermal && <td>{s.mode === 'heat' ? fmt(a.maxC) : '—'}</td>}
+                  {thermal && (
+                    <td>{s.mode === 'heat' || s.thermalLoad !== 'off' ? fmt(a.maxC) : '—'}</td>
+                  )}
                   <td>{solid ? fmt(a.maxDispMm, 4) : '—'}</td>
                   <td>{solid ? fmt(a.maxMisesMPa, 4) : '—'}</td>
                   {skin && (
@@ -506,7 +511,7 @@ export function Details({
   const { stats: a, settings: s, history } = r
   const solid = hasSolid(s),
     flow = !!r.fields.Flow,
-    heat = s.mode === 'heat',
+    heat = !!r.fields.Temperature,
     external = !!r.fields.SurfaceCp,
     viscous = !!r.fields.Tractions
   const tips = fullSpan && external && viscous ? tipMotion(r) : undefined
@@ -547,7 +552,7 @@ export function Details({
             FEM · VTK
           </button>
         )}
-        {heat && (
+        {heat && !r.fields.NodeTemp && (
           <button data-vtk="heat" onClick={() => saveVTK(id, r, 'heat')}>
             <Download />
             {t('温度', 'Heat')} · VTK
@@ -628,15 +633,25 @@ export function Details({
                       )}
               </b>{' '}
               {viscous
-                ? fullSpan
-                  ? t(
-                      '主翼と胴体の全幅をSA乱流モデルで解析しました。構造には圧力と接線方向の摩擦を渡し、粘性応力の法線成分を省いています。表面の係数とy⁺は補間値です。',
-                      'Full-span Spalart–Allmaras wing–body solution. Only pressure and tangential shear are transferred. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated.',
-                    )
-                  : t(
-                      '主翼と胴体の半分を乱流モデルSAで解析し、鏡映しています。法線方向の粘性応力は転送されません。表示用の係数とy⁺は構造表面への補間値です。',
-                      'Spalart–Allmaras wing–body half-grid mirrored across the center plane. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated for display.',
-                    )
+                ? r.fields.NormalViscous
+                  ? r.fields.CFDMotion
+                    ? t(
+                        '変形後の全幅格子で圧力、接線摩擦、粘性法線応力を計算済みです。ここで材料や動圧を変更しても流れ場は固定されます。',
+                        'The full-span flow was solved on the displaced wall. Replaying pressure, tangential shear and normal stress keeps that flow fixed when you change the material or dynamic pressure.',
+                      )
+                    : t(
+                        '全幅格子で圧力、接線摩擦、粘性法線応力を計算しました。動圧を変更すると荷重だけが変わります。',
+                        'Full-span pressure, tangential shear and normal viscous stress. Changing dynamic pressure scales the loads only.',
+                      )
+                  : fullSpan
+                    ? t(
+                        '主翼と胴体の全幅をSA乱流モデルで解析しました。構造には圧力と接線方向の摩擦を渡し、粘性応力の法線成分を省いています。表面の係数とy⁺は補間値です。',
+                        'Full-span Spalart–Allmaras wing–body solution. Only pressure and tangential shear are transferred. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated.',
+                      )
+                    : t(
+                        '主翼と胴体の半分を乱流モデルSAで解析し、鏡映しています。法線方向の粘性応力は転送されません。表示用の係数とy⁺は構造表面への補間値です。',
+                        'Spalart–Allmaras wing–body half-grid mirrored across the center plane. Normal viscous stress is omitted. Surface coefficients and y⁺ are interpolated for display.',
+                      )
                 : t(
                     '読み込んだ非粘性流の圧力を使い、構造を再計算します。格子と数値粘性は抗力や変形に影響します。',
                     'The structure is recomputed under the imported inviscid pressure. Grid and numerical dissipation affect drag and deformation.',
@@ -646,7 +661,9 @@ export function Details({
           <section className="vl-panel vl-transfer" data-pressure-transfer>
             <h4>
               {viscous
-                ? t('壁面荷重の片方向転送', 'One-way wall load transfer')
+                ? r.fields.CFDMotion
+                  ? t('変形後の壁面荷重で構造を再計算', 'Replay on the deformed CFD wall')
+                  : t('壁面荷重の片方向転送', 'One-way wall load transfer')
                 : r.fields.CFDMotion
                   ? t('変形後の圧力で構造を再計算', 'Frozen deformed pressure replay')
                   : t('圧力から構造への片方向転送', 'One-way pressure transfer')}{' '}
@@ -654,9 +671,11 @@ export function Details({
             </h4>
             <p>
               {viscous
-                ? s.wallLoad === 'total'
-                  ? t('圧力と接線摩擦 · 動圧', 'Pressure and tangential shear · q')
-                  : t('圧力のみ · 動圧', 'Pressure only · q')
+                ? s.wallLoad === 'total' && r.fields.NormalViscous
+                  ? t('圧力＋接線摩擦＋粘性法線応力 · 動圧', 'Pressure + shear + normal stress · q')
+                  : s.wallLoad !== 'pressure'
+                    ? t('圧力と接線摩擦 · 動圧', 'Pressure and tangential shear · q')
+                    : t('圧力のみ · 動圧', 'Pressure only · q')
                 : r.fields.CFDMotion
                   ? t('変形後の面積と法線 · 圧力係数 × 動圧', 'Updated area and normal · Cp × q')
                   : t('各三角形の圧力係数 × 動圧', 'Triangle Cp × dynamic pressure')}{' '}
@@ -699,7 +718,9 @@ export function Details({
                         vector(a.meanCpLift, a.meanCpDrag),
                       ],
                       [
-                        t('転送した摩擦成分 CL / CD', 'Applied shear CL / CD'),
+                        r.fields.NormalViscous
+                          ? t('転送した粘性成分 CL / CD', 'Applied viscous CL / CD')
+                          : t('転送した摩擦成分 CL / CD', 'Applied shear CL / CD'),
                         vector(a.meanLift - a.meanCpLift, a.meanDrag - a.meanCpDrag),
                       ],
                     ]
@@ -838,6 +859,19 @@ export function Details({
           />
         </section>
       )}
+      {r.fields.NodeTemp && a.minC < s.ambientC - 1e-6 && (
+        <p className="vl-message" data-thermal-undershoot>
+          {t(
+            '格子による温度の振れがあります。最低温度は周囲より ',
+            'Mesh-related undershoot. The minimum is ',
+          )}
+          {fmt(s.ambientC - a.minC, 6)} K{' '}
+          {t(
+            '低くなりました。分割数を変えて比較してください。',
+            'below ambient. Compare another grid.',
+          )}
+        </p>
+      )}
       {heat && a.maxC > 200 && (
         <p className="vl-message is-alert">
           {t(
@@ -855,12 +889,17 @@ export function Details({
               <small>PCG · {a.conductionIterations}</small>
             </div>
             <p>
-              {solid
+              {r.fields.NodeTemp
                 ? t(
-                    '発熱時の定常温度を使って熱膨張と応力を計算します。',
-                    'The steady temperature rise drives thermal expansion and stress.',
+                    '中実体の四面体格子で定常熱伝導を解き、温度上昇と空気力を同時に増加させます。放熱は指定した一様な熱伝達率によります。',
+                    'Steady conduction uses the solid tetrahedra. Temperature rise and aerodynamic loads ramp together. Heat loss uses the prescribed uniform film coefficient.',
                   )
-                : t('温度のみの計算です。', 'Temperature only.')}
+                : solid
+                  ? t(
+                      '発熱時の定常温度を使って熱膨張と応力を計算します。',
+                      'The steady temperature rise drives thermal expansion and stress.',
+                    )
+                  : t('温度のみの計算です。', 'Temperature only.')}
               {r.fields.Plastic &&
                 s.cycle === 'unload' &&
                 t(
@@ -1044,7 +1083,7 @@ export function ExternalHistory({ demo, t }: { demo: string; t: T }) {
   const [error, setError] = useState(false)
   const [key, choose] = useState('rho')
   const [recent, zoom] = useState(false)
-  const rans = demo === 'rans'
+  const rans = demo === 'rans' || isViscous(demo)
   const labels: Record<string, string> = {
     rho: t('密度残差 · log₁₀ RMS', 'Density · log₁₀ RMS'),
     ...(rans ? { nu: t('SA 乱流残差 · log₁₀ RMS', 'SA variable · log₁₀ RMS') } : {}),

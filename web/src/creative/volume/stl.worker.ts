@@ -92,7 +92,26 @@ const scope = self as unknown as {
 scope.onmessage = async ({ data }) => {
   try {
     const study = await readSurface(data, parse)
-    scope.postMessage({ study }, [study.triangles.buffer, ...(study.tetra ? [study.tetra] : [])])
+    const buffers: Transferable[] = [study.triangles.buffer, ...(study.tetra ? [study.tetra] : [])]
+    let flow
+    if (data.fieldIndex || data.field) {
+      if (!data.fieldIndex || !data.field || !data.recipe) throw 28
+      try {
+        const { importField } = await import('./fieldImport')
+        flow = await importField(data.fieldIndex, data.field, data.recipe, study)
+        buffers.push(
+          flow.vtk,
+          flow.points.buffer,
+          flow.cells.buffer,
+          flow.cp.buffer,
+          flow.velocity.buffer,
+          flow.mach.buffer,
+        )
+      } catch {
+        throw 28
+      }
+    }
+    scope.postMessage({ study: { ...study, flow } }, buffers)
   } catch (e) {
     scope.postMessage({ code: typeof e === 'number' ? e : e instanceof TypeError ? 18 : 20 })
   }

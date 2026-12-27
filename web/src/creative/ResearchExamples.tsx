@@ -4,6 +4,17 @@ import { Tunnel } from './Tunnel'
 import { ReliefExample } from './ReliefExample'
 import { EquilibriumExample } from './EquilibriumExample'
 import { CycleExample } from './CycleExample'
+import { VibrationTest } from './VibrationTest'
+import { PlacementExample } from './PlacementExample'
+import { CruiseExample } from './CruiseExample'
+import { MatchedLiftExample } from './MatchedLiftExample'
+import { LevelExamples } from './LevelExamples'
+import { PrismExamples } from './PrismExamples'
+import { SizingExample } from './SizingExample'
+import { ExpansionExample } from './ExpansionExample'
+import { X57Example } from './X57Example'
+import { FlightHeatExample } from './FlightHeatExample'
+import { WallHeatExamples } from './WallHeatExamples'
 import { PairedExamples } from './PairedExamples'
 import { EulerExamples } from './EulerExamples'
 import { MaterialCycles } from './MaterialCycles'
@@ -459,6 +470,17 @@ export function ResearchExamples(props: Props) {
   return (
     <>
       <EulerExamples {...props} />
+      <PrismExamples {...props} />
+      <LevelExamples {...props} />
+      <MatchedLiftExample {...props} />
+      <CruiseExample {...props} />
+      <PlacementExample {...props} />
+      <VibrationTest {...props} />
+      <WallHeatExamples {...props} />
+      <FlightHeatExample {...props} />
+      <SizingExample {...props} />
+      <ExpansionExample {...props} />
+      <X57Example {...props} />
       <PairedExamples {...props} />
       <EquilibriumExample {...props} />
       <Elastic {...props} />

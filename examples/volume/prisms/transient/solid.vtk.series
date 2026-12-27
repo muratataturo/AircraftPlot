@@ -1,0 +1,25 @@
+{
+  "file-series-version": "1.0",
+  "files": [
+    {
+      "name": "solid-000.vtk",
+      "time": 0.0
+    },
+    {
+      "name": "solid-001.vtk",
+      "time": 30.0
+    },
+    {
+      "name": "solid-002.vtk",
+      "time": 1220.5714292517569
+    },
+    {
+      "name": "solid-003.vtk",
+      "time": 1250.5714292517569
+    },
+    {
+      "name": "solid-004.vtk",
+      "time": 1850.5714292517569
+    }
+  ]
+}

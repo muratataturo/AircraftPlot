@@ -1,0 +1,89 @@
+{
+  "id": "sa-evlift24",
+  "ja": "電動垂直離着陸機 · 24",
+  "en": "Electric VTOL · 24",
+  "geometry": "",
+  "design": "evlift",
+  "coupled": true,
+  "solidCells": 5376,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.27563105084297257,
+      "meanDrag": 0.4209203780997158,
+      "meanSide": -1.274056758974566e-08,
+      "maxDispMm": 0.19119436334702208,
+      "maxMisesMPa": 3.096647883469844,
+      "minJ": 0.9999999915757203,
+      "relative": 1.6766524862702376e-10,
+      "transferN": 1.819681480764368e-12,
+      "transferNm": 4.792663632494453e-11
+    },
+    "shear": {
+      "meanLift": 0.2754663545861855,
+      "meanDrag": 0.43487598115206183,
+      "meanSide": -1.3970788365962926e-08,
+      "maxDispMm": 0.19115849113829755,
+      "maxMisesMPa": 3.096306750975586,
+      "minJ": 0.9999999916613412,
+      "relative": 1.6816492751747274e-10,
+      "transferN": 2.058058332565254e-11,
+      "transferNm": 3.587805327814014e-11
+    },
+    "total": {
+      "meanLift": 0.27541549474430627,
+      "meanDrag": 0.4347353531524133,
+      "meanSide": -1.3998686114904866e-08,
+      "maxDispMm": 0.1911584149091452,
+      "maxMisesMPa": 3.096317077252057,
+      "minJ": 0.999999991680044,
+      "relative": 1.6851404051179115e-10,
+      "transferN": 1.6389721735122026e-11,
+      "transferNm": 5.008517362117145e-11
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 1.1932779932352297e-15,
+      "skin_friction": 2.2551405187698492e-17,
+      "normal_viscous": 1.667591979003841e-19,
+      "toSolid": 1.424806515050757e-15,
+      "toSU2": 4.758671234839085e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 1.4989205359565925e-10,
+      "force": 5.121684284218425e-15,
+      "moment": 1.4199851095163487e-15
+    },
+    "fluid": {
+      "tetra": 96660,
+      "wedge": 50304
+    },
+    "solidNodes": 1880,
+    "surfaceTriangles": 3144
+  },
+  "thermal": {
+    "directSolveK": 2.4677658527760826e-10,
+    "residual": 9.421467013181875e-11,
+    "heatBalance": 4.1359902555319305e-12,
+    "energyIdentity": 1.0954004727840585e-15,
+    "maxFluxWm2": 339.229198045966,
+    "cauchyMPa": 5.470295874263065e-11,
+    "nodalForceL2": 1.4989205359565925e-10,
+    "force": 5.121684284218425e-15,
+    "moment": 1.4199851095163487e-15,
+    "inputW": 2293.532903469484,
+    "rejectedW": 2293.532903478973,
+    "minC": 3.116973712876406,
+    "meanC": 4.686843461580747,
+    "maxC": 7.357523781264487,
+    "heatResidual": 9.421401204181179e-11
+  },
+  "leg": 1,
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 1574,
+    "triangles": 3144,
+    "bytes": 81800,
+    "sha256": "927fdf8d3fd8053786bb6f25aa9241c2818933eb9c10cea972d92ea1ca21b6c5"
+  }
+}

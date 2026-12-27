@@ -455,3 +455,26 @@ test('public engineering package supplies editable designs, numeric histories, g
   expect(rows[0]).toContain('structure_peakMpa')
   expect(rows[0]).toContain('thermal_peakC')
 })
+
+test('total CD sets electric cruise power once, with no extra induced drag', async ({ page }) => {
+  await open(page, 'evlift', 'mission', 'en')
+  await select(page, 'profile', 'drag')
+  await expect(page.locator('[data-cd-notice]')).toContainText('Gross mass stays fixed')
+  await setNumber(page, 'cruiseCd', 0.06125)
+  await setNumber(page, 'electricEta', 82)
+  await setNumber(page, 'accessoryKw', 0.7)
+  await switchTo(page, 'battery')
+  await expect(field(page, 'cruiseCd')).toHaveValue('0.06125')
+  await expect(page.locator('[data-setting=coupling]')).toHaveCount(0)
+  const data = JSON.parse(await exportFile(page, 'json'))
+  const d = data.design
+  const duty = data.analysis.mission
+  const { rho } = evaluate(d)
+  const drag = 0.5 * rho * d.speed ** 2 * d.area * 0.06125
+  expect(duty.profile).toBe('drag')
+  expect(duty.legs[1].powerKw).toBeCloseTo((drag * d.speed) / 820 + 0.7, 9)
+  expect(duty.legs[1].kind).toBe('cruise')
+  expect(data.analysis.resize).toBeUndefined()
+  await select(page, 'profile', 'aircraft')
+  await expect(field(page, 'cruiseCd')).toHaveCount(0)
+})

@@ -1,0 +1,52 @@
+{
+  "schema": "aero-design/1",
+  "id": "new-bwb",
+  "name": "Electric BWB · 850 kg",
+  "paint": "teal",
+  "design": {
+    "engines": 2,
+    "drive": "prop",
+    "sweep": 30,
+    "dihedral": 3,
+    "taper": 0.22,
+    "cd0": 0.024,
+    "e": 0.86,
+    "layout": "bwb",
+    "span": 10.668,
+    "length": 5.7531,
+    "area": 23.3622,
+    "width": 1.4095,
+    "energy": "battery",
+    "diameter": 5.0052,
+    "rotors": 1,
+    "volume": 75.4645,
+    "twist": -1.5,
+    "attach": 0.54,
+    "gap": 0.265,
+    "mass": 850.0,
+    "alt": 500.0,
+    "speed": 53.0,
+    "eta": 0.8,
+    "fm": 0.72,
+    "minutes": 5,
+    "km": 25.0,
+    "pack": 280,
+    "sun": 5,
+    "solarEff": 0.23,
+    "coverage": 0.75,
+    "load": 5,
+    "solver": "polar"
+  },
+  "engineering": {
+    "schema": "aero-study/1",
+    "settings": {
+      "profile": "drag",
+      "electricEta": 80,
+      "coupling": "off",
+      "budgetKg": 450,
+      "objective": "mass",
+      "cruiseCd": 0.119897495
+    },
+    "segments": []
+  }
+}

@@ -591,7 +591,7 @@ test('NASA CRM pressure, Mach cuts, integrity check, two load cases and equal q'
   await expect(card).toContainText('DPW6')
   await expect(card.locator('img')).toHaveAttribute('src', '../crm.jpg')
   let intercepted = 0
-  await page.route('**/crm/flow85.vtk', async (route) => {
+  await page.route('**/crm/flow85.fields.gz', async (route) => {
     if (intercepted++ === 0) {
       const reply = await route.fetch()
       const data = Buffer.from(await reply.body())

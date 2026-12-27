@@ -1,0 +1,223 @@
+.mv-module {
+  min-width: 0;
+  border: var(--outline);
+  border-radius: 13px;
+  background: var(--paper);
+}
+.mv-module .mv-open {
+  font: inherit;
+  font-weight: 650;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  text-align: left;
+  padding: 14px var(--en-panel);
+  color: var(--ink);
+  border-radius: 12px;
+}
+.mv-open svg {
+  color: var(--accent);
+}
+.mv-open span {
+  margin-left: auto;
+  font-size: 18px;
+}
+.mv-open:hover {
+  background: var(--page);
+}
+.mv-body {
+  padding: 0 var(--en-panel) var(--en-panel);
+}
+.mv-body,
+.mv-result,
+.mv-solve {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mv-body p,
+.mv-solve p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+.mv-body p[role='alert'],
+.mv-solve p[role='alert'] {
+  color: var(--en-alert, #bc4934);
+}
+.mv-actions,
+.mv-exports,
+.mv-directions,
+.mv-pair {
+  display: flex;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12px;
+}
+.mv-actions button,
+.mv-exports button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 35px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  border: var(--outline);
+  background: var(--paper);
+  border-radius: 8px;
+}
+.mv-actions .mv-primary,
+.mv-actions button:hover,
+.mv-exports button:hover {
+  background: #00736b;
+  border-color: #00736b;
+  color: #fff;
+}
+.mv-actions .mv-primary:hover {
+  background: #045851;
+}
+.mv-rows,
+.mv-options {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr));
+}
+.mv-rows label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mv-rows select,
+.mv-rows input {
+  width: 100%;
+  min-width: 0;
+  border: var(--outline);
+  font-size: 13px;
+  height: 37px;
+  padding: 5px 8px;
+  background-color: var(--paper);
+  color: var(--ink);
+  border-radius: 7px;
+}
+.mv-options {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  container-type: inline-size;
+}
+.mv-options button {
+  min-width: 0;
+  padding: 10px 6px;
+  color: var(--ink);
+  background: var(--page);
+  border: var(--outline);
+  border-radius: 9px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  font-size: 11px;
+}
+.mv-options button b {
+  font-size: clamp(12px, 2.5cqi, 15px);
+}
+.mv-options button[aria-pressed='true'] {
+  color: white;
+  background: #00736b;
+  border-color: #00736b;
+}
+.mv-options button:hover {
+  border-color: var(--accent);
+}
+.mv-stage {
+  color: #ebf8ff;
+  background: radial-gradient(ellipse at center, #223e57, #112334 85%);
+  border-radius: 12px;
+  padding: 9px 13px 12px;
+  min-width: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mv-stage canvas {
+  display: block;
+  width: 100%;
+  height: clamp(215px, 28vw, 330px);
+  touch-action: none;
+  cursor: grab;
+}
+.mv-stage canvas:active {
+  cursor: grabbing;
+}
+.mv-stage :focus-visible {
+  outline: 2px solid #8ee8df;
+  outline-offset: 1px;
+}
+.mv-hud,
+.mv-hud label,
+.mv-legend,
+.mv-time,
+.mv-stage button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mv-hud label {
+  margin-left: auto;
+}
+.mv-stage button {
+  justify-content: center;
+  min-height: 32px;
+  min-width: 32px;
+  border-radius: 8px;
+  color: #edfaff;
+}
+.mv-stage button:hover {
+  background: #315068;
+}
+.mv-hud input,
+.mv-pair input {
+  accent-color: #078d83;
+}
+.mv-legend {
+  margin: 6px 0 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.mv-legend i {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+}
+.mv-legend b,
+.mv-time span {
+  min-width: 50px;
+  text-align: right;
+}
+.mv-time button {
+  padding: 6px 10px;
+  background: #75e4d5;
+  color: #102735;
+  font-weight: 650;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mv-time button:hover {
+  background: #adf8ee;
+}
+.mv-time input[type='range'] {
+  --accent: #77e8d8;
+  --track: #577690;
+  flex: 1;
+  min-width: 40px;
+}
+@container (max-width: 448px) {
+  .mv-options button {
+    grid-column: span 2;
+  }
+}

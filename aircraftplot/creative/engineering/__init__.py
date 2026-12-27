@@ -31,8 +31,8 @@ def study(settings=None, segments=None):
             _number(x, FIELDS[key][4], FIELDS[key][5], key)
         elif key not in CHOICES or not isinstance(x, str) or x not in CHOICES[key][3]:
             raise ValueError(f"Unknown engineering option {key}={x}")
-    if not isinstance(segments, list) or len(segments) > 12:
-        raise ValueError("Provide up to twelve duty segments")
+    if not isinstance(segments, list) or len(segments) > 32:
+        raise ValueError("Provide up to 32 duty segments")
     for seg in segments:
         if not isinstance(seg, dict) or set(seg) != set(LEG_BOUNDS):
             raise ValueError("Each segment requires minutes, powerKw and ambientC")

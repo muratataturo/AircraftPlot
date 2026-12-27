@@ -1,0 +1,122 @@
+{
+  "id": "sa-electric32",
+  "ja": "電動の翼胴一体型 · 850 kg",
+  "en": "Electric blended wing · 850 kg",
+  "geometry": "",
+  "design": "new-bwb",
+  "coupled": false,
+  "solidCells": 9290,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.2180557011691588,
+      "meanDrag": 0.11287589962668684,
+      "meanSide": -1.5301027603931617e-08,
+      "maxDispMm": 0.007707884006352075,
+      "maxMisesMPa": 0.03438696163730583,
+      "minJ": 0.9999997246134343,
+      "relative": 7.039439368973744e-11,
+      "transferN": 1.3523689791337212e-11,
+      "transferNm": 3.2691363869243875e-11
+    },
+    "shear": {
+      "meanLift": 0.21788314562268465,
+      "meanDrag": 0.11993831264381105,
+      "meanSide": -3.2500397089887094e-08,
+      "maxDispMm": 0.007765065572271926,
+      "maxMisesMPa": 0.03467228207775429,
+      "minJ": 0.9999997224851169,
+      "relative": 7.130810603566744e-11,
+      "transferN": 2.2129487123270246e-12,
+      "transferNm": 2.0451359227901552e-11
+    },
+    "total": {
+      "meanLift": 0.2178711841524236,
+      "meanDrag": 0.11989749496720721,
+      "meanSide": -3.2527102276813137e-08,
+      "maxDispMm": 0.007764318766273501,
+      "maxMisesMPa": 0.03466651806435589,
+      "minJ": 0.9999997225274764,
+      "relative": 7.131415624823328e-11,
+      "transferN": 5.57854674565848e-12,
+      "transferNm": 2.740364435796736e-11
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 3.0288517463935307e-16,
+      "skin_friction": 2.6020852139652106e-18,
+      "normal_viscous": 1.0164395367051604e-19,
+      "toSolid": 2.3143680733792996e-16,
+      "toSU2": 4.7576248496383755e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 6.537004528145033e-11,
+      "force": 2.923868384982682e-15,
+      "moment": 2.3979680735623737e-15
+    },
+    "fluid": {
+      "tetra": 111436,
+      "wedge": 73152
+    },
+    "solidNodes": 2944,
+    "surfaceTriangles": 4572
+  },
+  "draft": {
+    "id": "new-bwb",
+    "name": "Electric BWB · 850 kg",
+    "paint": "teal",
+    "d": {
+      "engines": 2,
+      "drive": "prop",
+      "sweep": 30,
+      "dihedral": 3,
+      "taper": 0.22,
+      "cd0": 0.024,
+      "e": 0.86,
+      "layout": "bwb",
+      "span": 10.668,
+      "length": 5.7531,
+      "area": 23.3622,
+      "width": 1.4095,
+      "energy": "battery",
+      "diameter": 5.0052,
+      "rotors": 1,
+      "volume": 75.4645,
+      "twist": -1.5,
+      "attach": 0.54,
+      "gap": 0.265,
+      "mass": 850.0,
+      "alt": 500.0,
+      "speed": 53.0,
+      "eta": 0.8,
+      "fm": 0.72,
+      "minutes": 5,
+      "km": 25.0,
+      "pack": 280,
+      "sun": 5,
+      "solarEff": 0.23,
+      "coverage": 0.75,
+      "load": 5,
+      "solver": "polar"
+    },
+    "engineering": {
+      "schema": "aero-study/1",
+      "settings": {
+        "profile": "drag",
+        "electricEta": 80,
+        "coupling": "off",
+        "budgetKg": 450,
+        "objective": "mass",
+        "cruiseCd": 0.119897495
+      },
+      "segments": []
+    }
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 2288,
+    "triangles": 4572,
+    "bytes": 118928,
+    "sha256": "1f4cd2d4e603bf9346f548bce4ab5b865adbbb8363bc93e6b93ec4a922f8e1a1"
+  }
+}

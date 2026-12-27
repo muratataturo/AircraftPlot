@@ -98,6 +98,18 @@ static int symbolic(void) {
   index_l = NEW(int, nz_l);
   return oom ? MEMORY : OK;
 }
+static inline void substitute(double *rhs) {
+  for (int j = 0; j < nd; ++j) {
+    for (int p = col[j]; p < col[j + 1]; ++p)
+      rhs[index_l[p]] -= L[p] * rhs[j];
+  }
+  for (int j = 0; j < nd; ++j)
+    rhs[j] /= diag[j];
+  for (int j = nd - 1; j >= 0; --j) {
+    for (int p = col[j]; p < col[j + 1]; ++p)
+      rhs[j] -= L[p] * rhs[index_l[p]];
+  }
+}
 static int factor_solve(double *rhs) {
   memset(mark, 0, sizeof(int) * nd);
   memset(counts, 0, sizeof(int) * nd);
@@ -138,15 +150,6 @@ static int factor_solve(double *rhs) {
       return TANGENT;
     diag[k] = pivot;
   }
-  for (int j = 0; j < nd; ++j) {
-    for (int p = col[j]; p < col[j + 1]; ++p)
-      rhs[index_l[p]] -= L[p] * rhs[j];
-  }
-  for (int j = 0; j < nd; ++j)
-    rhs[j] /= diag[j];
-  for (int j = nd - 1; j >= 0; --j) {
-    for (int p = col[j]; p < col[j + 1]; ++p)
-      rhs[j] -= L[p] * rhs[index_l[p]];
-  }
+  substitute(rhs);
   return OK;
 }

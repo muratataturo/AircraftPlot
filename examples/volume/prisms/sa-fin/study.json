@@ -1,0 +1,71 @@
+{
+  "id": "sa-fin",
+  "ja": "CRM · 尾翼付き全機",
+  "en": "CRM · WBNPTV",
+  "geometry": "vertical",
+  "design": "bwb",
+  "coupled": false,
+  "solidCells": 98065,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.5520426420042975,
+      "meanDrag": 0.03592149212363144,
+      "meanSide": -6.552247618059917e-05,
+      "maxDispMm": 17.418330952414514,
+      "maxMisesMPa": 4.019530346903247,
+      "minJ": 0.9999302525014184,
+      "relative": 4.875564889263558e-10,
+      "transferN": 1.2237504514068028e-09,
+      "transferNm": 1.867506259657562e-09
+    },
+    "shear": {
+      "meanLift": 0.5514455051329764,
+      "meanDrag": 0.05352321583754778,
+      "meanSide": -7.33076493454105e-05,
+      "maxDispMm": 17.42789227398321,
+      "maxMisesMPa": 4.022282856759718,
+      "minJ": 0.9999301464878374,
+      "relative": 4.51627768681976e-10,
+      "transferN": 5.254461008254392e-10,
+      "transferNm": 1.9718691371365304e-08
+    },
+    "total": {
+      "meanLift": 0.551444840805296,
+      "meanDrag": 0.05351518918044036,
+      "meanSide": -7.323417400920959e-05,
+      "maxDispMm": 17.4279302973069,
+      "maxMisesMPa": 4.022293374591972,
+      "minJ": 0.9999301463619927,
+      "relative": 4.687207136549765e-10,
+      "transferN": 7.567841952139225e-10,
+      "transferNm": 2.1080342581067352e-08
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 6.106226635438361e-15,
+      "skin_friction": 6.5052130349130266e-18,
+      "normal_viscous": 1.9693516023662483e-20,
+      "toSolid": 4.2116917592371905e-15,
+      "toSU2": 2.6186608437228642e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 5.873382166623663e-12,
+      "force": 1.839397875105737e-15,
+      "moment": 1.1338099770859043e-16
+    },
+    "fluid": {
+      "tetra": 343828,
+      "wedge": 876128
+    },
+    "solidNodes": 32104,
+    "surfaceTriangles": 54758
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 27377,
+    "triangles": 54758,
+    "bytes": 1423652,
+    "sha256": "dc2e41067df2ac86dc23d94c9ee1b51718bbf5efdd044d764adf68444b1adb56"
+  }
+}

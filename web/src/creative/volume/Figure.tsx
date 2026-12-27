@@ -1,3 +1,4 @@
+import { isViscous, viscousCases } from './viscous'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Minus, Plus, RotateCcw, ScanLine, Camera as CameraIcon } from 'lucide-react'
 import type { Design, T } from '../types'
@@ -60,12 +61,14 @@ export function Figure({
   id,
   triangles,
   demo,
+  localFlow,
   onPlot,
   maxMovement,
 }: {
   maxMovement?: number
   onPlot?: (plot: Plot) => void
   demo?: Demo
+  localFlow?: import('./fieldImport').LocalField
   triangles?: Float64Array
   scene: Scene
   d: Design
@@ -74,7 +77,7 @@ export function Figure({
   id: string
 }) {
   const { stats, fields } = scene
-  const external = fields.SurfaceCp ? flowReference(demo) : undefined
+  const external = fields.SurfaceCp ? (localFlow?.spec ?? flowReference(demo)) : undefined
   const [volume, setVolume] = useState<Flow>()
   const [error, setError] = useState(false)
   const [attempt, retry] = useState(0)
@@ -99,7 +102,10 @@ export function Figure({
     const requested = query === 'mach' && external ? 'speed' : (query as Plot)
     if (fields.SurfaceCp && !fields.Disp && !available.includes(requested)) {
       // The incoming FEM fields are selectable after the pressure preview.
-      return requested === 'movement' || requested === 'plastic' || requested === 'membrane'
+      return requested === 'movement' ||
+        requested === 'plastic' ||
+        requested === 'membrane' ||
+        requested === 'temperature'
         ? requested
         : 'stress'
     }
@@ -124,7 +130,7 @@ export function Figure({
   const section = plot === 'speed' || plot === 'section'
   const wall = !!fields.SurfaceCp && ['friction', 'yplus', 'pressure'].includes(plot)
   const source = section ? external : undefined
-  const flow = volume?.spec === source ? volume : undefined
+  const flow = source && localFlow ? localFlow : volume?.spec === source ? volume : undefined
   useEffect(() => {
     if (!source || flow) return
     const controller = new AbortController()
@@ -141,6 +147,7 @@ export function Figure({
   }, [source, flow, attempt])
   const [camera, move] = useState(initial)
   const [grid, showGrid] = useState(false)
+  const [sliceGrid, showSliceGrid] = useState(false)
   const [left, half] = useState(false)
   const [hold, showHold] = useState(false)
   const [streams, trace] = useState(true)
@@ -149,12 +156,25 @@ export function Figure({
     [scene, streams, plot],
   )
   const [exaggerated, magnify] = useState(true)
-  const transport = isCRM(demo)
+  const transport = isCRM(demo) || isViscous(demo)
   const [contrast, setContrast] = useState(false)
   const [percentile, setPercentile] = useState(false)
+  const [frictionScale, setFrictionScale] = useState(true)
+  const cf99 = useMemo(() => {
+    const a = fields.Tractions
+    if (!a || !a.length) return 0
+    const vals = Float64Array.from({ length: a.length / 9 }, (_, i) => a[i * 9 + 7]).sort()
+    return vals[Math.ceil(vals.length * 0.99) - 1]
+  }, [fields.Tractions])
   const p99Limit =
-    plot === 'membrane' ? stats.skinP99MPa : plot === 'stress' ? stats.misesP99MPa : 0
-  const p99 = p99Limit > 0 && percentile
+    plot === 'friction'
+      ? cf99
+      : plot === 'membrane'
+        ? stats.skinP99MPa
+        : plot === 'stress'
+          ? stats.misesP99MPa
+          : 0
+  const p99 = p99Limit > 0 && (plot === 'friction' ? frictionScale : percentile)
   const [sonic, setSonic] = useState(true)
   const [plane, orient] = useState(0),
     [percent, position] = useState(transport && external ? 67 : 50),
@@ -245,7 +265,7 @@ export function Figure({
               camera,
               arrows,
               r,
-              grid,
+              sliceGrid,
               contrast,
               sonic,
             )
@@ -272,7 +292,7 @@ export function Figure({
     lines,
     source,
     flow,
-    grid,
+    sliceGrid,
     contrast,
     sonic,
     lo,
@@ -302,7 +322,7 @@ export function Figure({
         (external
           ? '   ·   M ' +
             external.mach +
-            (external.cellType === 'HEX8'
+            (external.cellType === 'HEX8' || external.cellType === 'TET4+PRISM6'
               ? ' RANS · SA' + (external.halfDomain ? '' : ' · β ' + settings.sideslip + '°')
               : demo === 'bwb35' || (isCRM(demo) && crmCases[demo].muscl)
                 ? ' MUSCL'
@@ -585,13 +605,15 @@ export function Figure({
               </option>
               <option value={20}>{t('左外翼', 'Left outer wing')}</option>
               <option value={33}>
-                {source.cellType === 'HEX8'
+                {source.cellType === 'HEX8' ||
+                (isViscous(demo) && viscousCases[demo].geometry !== 'vertical')
                   ? t('左内翼', 'Left inner wing')
                   : t('左ナセル', 'Left nacelle')}
               </option>
               <option value={50}>{t('胴体中心', 'Centerline')}</option>
               <option value={67}>
-                {source.cellType === 'HEX8'
+                {source.cellType === 'HEX8' ||
+                (isViscous(demo) && viscousCases[demo].geometry !== 'vertical')
                   ? t('右内翼', 'Right inner wing')
                   : t('右ナセル', 'Right nacelle')}
               </option>
@@ -618,7 +640,11 @@ export function Figure({
             </button>
           )}
           {source && (
-            <button aria-pressed={grid} data-slice-grid onClick={() => showGrid(!grid)}>
+            <button
+              aria-pressed={sliceGrid}
+              data-slice-grid
+              onClick={() => showSliceGrid(!sliceGrid)}
+            >
               <ScanLine />
               {t('要素', 'Elements')}
             </button>
@@ -626,7 +652,7 @@ export function Figure({
           <button aria-pressed={arrows} onClick={() => showArrows(!arrows)}>
             {t('速度ベクトル', 'Vectors')}
           </button>
-          {source?.meshUrl ? (
+          {source?.meshUrl || source?.compressed ? (
             <button
               data-external-flow
               disabled={!flow?.vtk}
@@ -634,7 +660,7 @@ export function Figure({
                 flow?.vtk &&
                 download(
                   new Blob([flow.vtk], { type: 'application/octet-stream' }),
-                  demo + '-flow.vtk',
+                  (demo ?? 'local') + '-flow.vtk',
                 )
               }
             >
@@ -674,9 +700,10 @@ export function Figure({
           )}
           {p99Limit > 0 && (
             <button
-              data-stress-scale
-              aria-pressed={percentile}
-              onClick={() => setPercentile(!percentile)}
+              data-stress-scale={plot === 'friction' ? undefined : ''}
+              data-friction-scale={plot === 'friction' ? '' : undefined}
+              aria-pressed={p99}
+              onClick={() => (plot === 'friction' ? setFrictionScale(!p99) : setPercentile(!p99))}
             >
               {t('色上限をP99に', 'P99 color limit')}
             </button>

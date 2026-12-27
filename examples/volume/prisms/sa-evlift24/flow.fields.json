@@ -1,0 +1,44 @@
+{
+  "sha256": "216899676411cce8d44e360788303cc4719f0a4029fecf2f7f97b427832ac869",
+  "recipeSHA256": "b4da9c38b09b413c639f3a23bbb53f796f90232e667e6b116a480140225c087c",
+  "source": "fe268438360b8f24338c95e9fb5aaf32698a833d08f0e96ffb35348738fb3301",
+  "bytes": 7421174,
+  "offsets": {
+    "points": 141,
+    "cells": 1047450,
+    "types": 4389181,
+    "Mach": 4977097,
+    "Pressure_Coefficient": 5151704,
+    "Pressure": 5326299,
+    "Density": 5500893,
+    "Temperature": 5675491,
+    "Energy": 5850084,
+    "Velocity": 6024656,
+    "Momentum": 6548324,
+    "Laminar_Viscosity": 7072024,
+    "Eddy_Viscosity": 7246625
+  },
+  "nodes": 43637,
+  "cells": 146964,
+  "lower": [
+    0.16177130002957318,
+    -7.378080358931374,
+    -0.7701389711042839
+  ],
+  "upper": [
+    10.443550233944952,
+    7.378080358931024,
+    1.617141101592106
+  ],
+  "mach": 0.17506690609212677,
+  "maxMach": 0.20626619458198547,
+  "cpMin": -6.205841064453125,
+  "cpMax": 8.112105369567871,
+  "surface": "7a087422cd2a66c581a33195172bacd9859e3bc38b65f75d7c0b819822b95f42",
+  "halfDomain": false,
+  "velocityMS": 58.33333330000001,
+  "cellType": "TET4+PRISM6",
+  "tetrahedra": 96660,
+  "prisms": 50304,
+  "pointType": "double"
+}

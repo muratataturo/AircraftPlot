@@ -37,6 +37,11 @@ def main():
     run.add_argument("directory", type=Path)
     run.add_argument("structure", type=Path, help="Directory containing loads.stl and loads.tet")
     run.add_argument("destination", type=Path)
+    run.add_argument(
+        "--normal-stress",
+        action="store_true",
+        help="Recover the full viscous force from a full-span restart.dat",
+    )
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -70,7 +75,13 @@ def main():
         else:
             from .coupling import collect
 
-            result = collect(args.ugrid, args.directory, args.structure, args.destination)
+            result = collect(
+                args.ugrid,
+                args.directory,
+                args.structure,
+                args.destination,
+                normal_stress=args.normal_stress,
+            )
         print(json.dumps(result, indent=2, allow_nan=False))
     except (ValueError, KeyError, ImportError, OSError) as exc:
         parser.error(str(exc))

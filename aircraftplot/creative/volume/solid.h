@@ -8,7 +8,7 @@ static int *hex;
 static unsigned char *held;
 static double *points, *disp, *load, *internal, *delta, *trial_u, *stress, *mises, *min_det;
 static double grad[8][8][3], mu, lam, modulus, force_unit, load_norm;
-static int thermo, nonlinear, increments, phase, attempt, slots[8][8];
+static int thermo, no_traction, nonlinear, increments, phase, attempt, slots[8][8];
 static double target_tol;
 #include "plastic.h"
 #include "tetra.h"
@@ -284,7 +284,7 @@ static int assemble(const double *u, int tangent, double scale) {
   info.maxMisesMPa = peak;
   info.strainEnergyJ = energy * force_unit * spacing;
   if (info.ptrSkinMises) {
-    int code = membrane_assemble(u, tangent);
+    int code = membrane_assemble(u, tangent, scale);
     if (code)
       return code;
   }
@@ -478,11 +478,11 @@ int fem_init(double young, double nu, double position, double band, double magni
       !(young > 0 && young <= 2e12 && nu >= 0 && nu <= 0.48 && position >= 0 && position <= 1 &&
         band >= 0 && band <= 1 && fabs(magnitude) <= 1e10 && fabs(asymmetry) <= 0.95 &&
         tolerance >= 1e-10 && tolerance <= 1e-2) ||
-      steps < 1 || steps > 100 || kind < 0 || kind > 5)
+      steps < 1 || steps > 100 || kind < 0 || kind > 6)
     return BAD_INPUT;
   if (kind == 4 && !heat_ready)
     return BAD_INPUT;
-  if (tetra && kind != 5)
+  if ((tetra && kind < 5) || (kind == 6 && (!tetra || magnitude != 0)))
     return BAD_INPUT;
   if (!tetra && info.components != 1)
     return SEPARATE;
@@ -498,6 +498,7 @@ int fem_init(double young, double nu, double position, double band, double magni
   mu = 0.5 / (1 + nu);
   lam = nu / ((1 + nu) * (1 - 2 * nu));
   thermo = kind == 4;
+  no_traction = kind == 6;
   j2 = 0;
   unload = 0;
   nonlinear = large;
@@ -532,6 +533,9 @@ int fem_init(double young, double nu, double position, double band, double magni
     load_norm = force_unit * info.relative;
     if (!(load_norm > 1e-16))
       return NO_LOAD;
+  } else if (kind == 6) {
+    // No applied traction. A temperature frame must follow before Newton.
+    load_norm = 0;
   } else {
     code = kind == 5 ? transfer_pressure(magnitude) : distribute(magnitude, asymmetry, kind);
     if (code)
@@ -546,6 +550,34 @@ EXPORT(fem_next) int fem_next(void) {
     return OK;
   if (phase < 1 || !diag)
     return BAD_INPUT;
+  if (no_traction && load_norm == 0) {
+    if (!tetra || !thermo || !heat_ready)
+      return BAD_INPUT;
+    // Scale the residual by the force needed to prevent thermal expansion
+    // at every node. An unchanged temperature field is a valid zero state.
+    load_norm = force_unit;
+    int initial = assemble(disp, 0, 1);
+    if (initial)
+      return initial;
+    load_norm = force_unit * info.relative;
+    if (load_norm == 0)
+      load_norm = 1;
+  }
+  if (no_traction && relief && attempt == 0) {
+    // A zero-displacement predictor can put a slender, freely expanding
+    // structure into compression and make the initial tangent indefinite.
+    // Advance the stress-free uniform dilation exactly. For nonuniform
+    // fields start on the tensile side of the thermal strain increment.
+    double sign = phase <= increments ? 1 : -1;
+    double step = sign * thermal_strain[0];
+    for (int e = 1; e < ne; ++e)
+      step = dmax(step, sign * thermal_strain[e]);
+    for (int k = 0; k < nd; ++k)
+      disp[k] += step / increments * (points[k] - base_cg[k % 3]);
+  }
+  // Combined TET4 studies already have a nonzero aerodynamic load. Preserve
+  // that scale regardless of the size of the initial thermal imbalance so
+  // a stiff, freely expanding body cannot hide a mechanical force residual.
   double scale = (double)(phase <= increments ? phase : 2 * increments - phase) / increments;
   info.loadFactor = scale;
   info.step = phase;

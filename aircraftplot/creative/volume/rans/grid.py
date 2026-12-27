@@ -318,11 +318,11 @@ def mesh(g, path):
         raise ValueError("Conversion does not match the reference grid")
 
 
-def scales(mach=REFERENCE_MACH, temperature=TEMP, reynolds=REYNOLDS):
+def scales(mach=REFERENCE_MACH, temperature=TEMP, reynolds=REYNOLDS, *, length=CHORD):
     """SU2 STANDARD_AIR with Sutherland viscosity, INIT_OPTION=REYNOLDS."""
     velocity = mach * math.sqrt(1.4 * 287.058 * temperature)
     mu = 1.716e-5 * (temperature / 273.15) ** 1.5 * (273.15 + 110.4) / (temperature + 110.4)
-    rho = reynolds * mu / (velocity * CHORD)
+    rho = reynolds * mu / (velocity * length)
     return {
         "velocityMS": velocity,
         "viscosityPas": mu,
@@ -343,9 +343,17 @@ def configuration(
     restart=False,
     full=False,
     sideslip=0.0,
+    *,
+    length=CHORD,
+    area=AREA,
+    origin=ORIGIN,
 ):
     if (
-        not 0.2 <= mach <= 0.9
+        not 0 < area <= 1e7
+        or not 0 < length <= 1e6
+        or len(origin) != 3
+        or any(not -1e6 <= v <= 1e6 for v in origin)
+        or not (0.15 if full else 0.2) <= mach <= 0.9
         or not -3 <= angle <= 6
         or not 200 <= temperature <= 350
         or not 1e6 <= reynolds <= 3e7
@@ -376,7 +384,7 @@ INIT_OPTION= REYNOLDS
 FREESTREAM_OPTION= TEMPERATURE_FS
 FREESTREAM_TEMPERATURE= {temperature:.16g}
 REYNOLDS_NUMBER= {reynolds:.16g}
-REYNOLDS_LENGTH= 7.00532
+REYNOLDS_LENGTH= {length}
 REF_DIMENSIONALIZATION= FREESTREAM_VEL_EQ_ONE
 FLUID_MODEL= STANDARD_AIR
 VISCOSITY_MODEL= SUTHERLAND
@@ -386,11 +394,11 @@ SUTHERLAND_CONSTANT= 110.4
 CONDUCTIVITY_MODEL= CONSTANT_PRANDTL
 PRANDTL_LAM= 0.72
 PRANDTL_TURB= 0.90
-REF_ORIGIN_MOMENT_X= 33.67786
-REF_ORIGIN_MOMENT_Y= 0.0
-REF_ORIGIN_MOMENT_Z= 4.51993
-REF_LENGTH= 7.00532
-REF_AREA= {AREA if full else AREA / 2}
+REF_ORIGIN_MOMENT_X= {origin[0]}
+REF_ORIGIN_MOMENT_Y= {origin[1]}
+REF_ORIGIN_MOMENT_Z= {origin[2]}
+REF_LENGTH= {length}
+REF_AREA= {area if full else area / 2}
 MARKER_HEATFLUX= ( body, 0.0 )
 MARKER_FAR= ( farfield )
 {symmetry}MARKER_PLOTTING= ( body )

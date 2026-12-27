@@ -1,0 +1,71 @@
+{
+  "id": "sa-bwb24",
+  "ja": "翼胴一体型 · 24",
+  "en": "Blended wing · 24",
+  "geometry": "",
+  "design": "bwb",
+  "coupled": true,
+  "solidCells": 4950,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.21797809008631855,
+      "meanDrag": 0.09837030268490315,
+      "meanSide": -7.841583818271754e-11,
+      "maxDispMm": 3.8166148094171772,
+      "maxMisesMPa": 0.031355533391529966,
+      "minJ": 0.999979500719399,
+      "relative": 1.1431942770717975e-09,
+      "transferN": 2.345777548552635e-10,
+      "transferNm": 9.908557817832583e-10
+    },
+    "shear": {
+      "meanLift": 0.21775185175127143,
+      "meanDrag": 0.1055160315810622,
+      "meanSide": -8.119361798385601e-11,
+      "maxDispMm": 3.819702563025143,
+      "maxMisesMPa": 0.03145644858769592,
+      "minJ": 0.9999794253832127,
+      "relative": 1.146163326021529e-09,
+      "transferN": 9.766244170237213e-11,
+      "transferNm": 1.2512554176805787e-09
+    },
+    "total": {
+      "meanLift": 0.21773050035674116,
+      "meanDrag": 0.10547285530522893,
+      "meanSide": -8.098921262574092e-11,
+      "maxDispMm": 3.8190322831146783,
+      "maxMisesMPa": 0.03145052227091037,
+      "minJ": 0.9999794294264909,
+      "relative": 1.1457024098800864e-09,
+      "transferN": 4.8162009718809414e-11,
+      "transferNm": 9.377046336087923e-10
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 3.3306690738754696e-16,
+      "skin_friction": 5.204170427930421e-18,
+      "normal_viscous": 6.098637220230962e-20,
+      "toSolid": 8.326672684688674e-17,
+      "toSU2": 4.325892422052391e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 2.013152860203638e-10,
+      "force": 1.744422718349316e-14,
+      "moment": 4.681297740860017e-12
+    },
+    "fluid": {
+      "tetra": 84662,
+      "wedge": 42432
+    },
+    "solidNodes": 1636,
+    "surfaceTriangles": 2652
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 1328,
+    "triangles": 2652,
+    "bytes": 69008,
+    "sha256": "838e6fcc16b5a33ab43f4ac4d8943441dd33fd34ef5512bfb61e00d02f158024"
+  }
+}

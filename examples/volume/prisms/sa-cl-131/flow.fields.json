@@ -1,0 +1,35 @@
+{
+  "sha256": "fd10de64eeea0fde3a5664d78de0f28d0457fe47e05a0f0c3828b7d9737d075a",
+  "recipeSHA256": "06b00c6254a8aaa2bd966787d984c920aa129c962b59137a77a8300d8ec1b0d9",
+  "source": "48110fa0ff0f47e3a185b0ae6aeca7c14dcbf90146c7d1a386e298b7faeac7b2",
+  "bytes": 31524231,
+  "offsets": {
+    "points": 141,
+    "cells": 5431867,
+    "types": 20767310,
+    "Mach": 22471307,
+    "Pressure_Coefficient": 24281934,
+    "Velocity": 26092526
+  },
+  "nodes": 452642,
+  "cells": 425984,
+  "lower": [
+    2.3495,
+    -29.460135880270798,
+    2.310307676875278
+  ],
+  "upper": [
+    65.09722819999999,
+    29.460135880270798,
+    8.715973678
+  ],
+  "mach": 0.85,
+  "maxMach": 1.3230364322662354,
+  "cpMin": -0.9497188925743103,
+  "cpMax": 1.321968674659729,
+  "surface": "fcacf772417adfccbd10efbb307565b92fb0af38dce314b3583e89034dcbcd2a",
+  "halfDomain": false,
+  "velocityMS": 300.4675199737387,
+  "cellType": "HEX8",
+  "display": true
+}

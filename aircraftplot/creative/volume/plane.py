@@ -50,6 +50,9 @@ def intersect(result, axis, metre):
     i, j = (k + 1) % 3, (k + 2) % 3
     x = np.asarray(f["Points"]).reshape(-1, 3)
     u = np.asarray(f["Disp"]).reshape(-1, 3)
+    thermal = "NodeTemp" in f
+    if thermal:
+        u = np.column_stack((u, f["NodeTemp"]))
     tetra = "Tets" in f
     edges = TET if tetra else HEX
     ids = np.asarray(f["Tets" if tetra else "Hex"]).reshape(-1, 4 if tetra else 8)
@@ -76,7 +79,7 @@ def intersect(result, axis, metre):
         points.sort(key=lambda r: math.atan2(r[0][j] - centre[j], r[0][i] - centre[i]))
         corners = np.asarray([np.concatenate(pair) for pair in points])
         weight = 0.0
-        first = np.zeros(6)
+        first = np.zeros(7 if thermal else 6)
         p = corners[0]
         for h in range(1, len(corners) - 1):
             q, r = corners[h], corners[h + 1]
@@ -99,6 +102,12 @@ def intersect(result, axis, metre):
             **{f"u{a}_mm": float(1000 * centre[b + 3]) for b, a in enumerate("xyz")},
             "mises_MPa": float(f["Mises"][parent]),
         }
+        if thermal:
+            key = "steady_temperature_C" if "HeatSource" in f else "temperature_C"
+            item[key] = float(centre[6])
+            item.update(
+                {f"q{a}_W_m2": float(f["HeatFlux"][3 * parent + d]) for d, a in enumerate("xyz")}
+            )
         if "Plastic" in f:
             item["plastic_pct"] = float(f["Plastic"][parent])
         if "Stress" in f:
@@ -152,7 +161,11 @@ def vtk(rows):
     data([5 if len(points) == 3 else 9 for _, points in rows], ">i4")
     line(f"POINT_DATA {offset}")
     line("VECTORS displacement_m double")
-    data(vertex[:, 3:])
+    data(vertex[:, 3:6])
+    if vertex.shape[1] == 7:
+        line("SCALARS nodal_temperature_C double 1")
+        line("LOOKUP_TABLE default")
+        data(vertex[:, 6])
     line(f"CELL_DATA {n}")
     for key in rows[0][0]:
         integer = key in ("cell", "step")

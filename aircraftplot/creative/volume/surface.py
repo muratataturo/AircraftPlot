@@ -97,6 +97,8 @@ def read_facets(raw, scale):
 
 PRESSURE_SCHEMA = "aero-pressure/1"
 TRACTION_SCHEMA = "aero-traction/1"
+VISCOUS_SCHEMA = "aero-viscous/1"
+VISCOUS_FSI_SCHEMA = "aero-viscous-fsi/1"
 DISPLACED_SCHEMA = "aero-displaced/1"
 EULER_METHODS = ("roe-mirror", "roe-projected", "roe-limited")
 EULER_FIELDS = {
@@ -123,8 +125,14 @@ def check_pressure(profile, count):
         raise ValueError("Invalid external pressure field")
     fields = PRESSURE_FIELDS
     base = {"schema", "solver", "cp"}
-    if profile.get("schema") == TRACTION_SCHEMA:
+    if profile.get("schema") in (TRACTION_SCHEMA, VISCOUS_SCHEMA, VISCOUS_FSI_SCHEMA):
         fields = fields | TRACTION_FIELDS
+        if profile["schema"] != TRACTION_SCHEMA:
+            base.add("normalViscous")
+            if profile.get("domain") != "full":
+                raise ValueError("Full viscous data require a full-span grid")
+            if profile["schema"] == VISCOUS_FSI_SCHEMA:
+                base.add("motionM")
         if profile.get("domain") == "full":
             base.add("domain")
             fields["sideslip"] = (-10, 10)
@@ -138,6 +146,15 @@ def check_pressure(profile, count):
         values = profile["vectors"]
         if not isinstance(values, list) or not 0 < len(values) <= count * 9 or len(values) % 9:
             raise ValueError("Invalid traction data")
+        for key, bound in (("normalViscous", 1e6), ("motionM", 1e4)):
+            if key in base:
+                series = profile[key]
+                if (
+                    not isinstance(series, list)
+                    or len(series) * 3 != len(values)
+                    or any(type(v) not in (int, float) or not -bound <= v <= bound for v in series)
+                ):
+                    raise ValueError(f"Invalid wall data {key}")
         previous = -1
         for i in range(0, len(values), 9):
             j = values[i]
@@ -276,8 +293,8 @@ class Surface:
                 if "vectors" in pressure and list(unique.values()) != pressure["vectors"][::9]:
                     raise ValueError("Require one traction per distinct STL vertex")
         if tetra is not None:
-            if not pressure:
-                raise ValueError("Fitted meshes require the pressure JSON and matching STL")
+            if unit != "m" or (not pressure and not expected_tetra):
+                raise ValueError("Use metres and supply the TET digest for a thermal response")
             if not isinstance(tetra, bytes):
                 with Path(tetra).open("rb") as f:
                     tetra = f.read(10 * 1024**2 + 1)

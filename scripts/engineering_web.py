@@ -7,6 +7,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pscript
 
+from . import x57_web
+
 
 def _json(path, data):
     path.write_text(
@@ -41,13 +43,14 @@ def build_engineering(lib, root, dist, public):
         "// " + namespace + " · generated with PScript · licenses/pscript.txt\n"
         "import { evaluate } from './kernel.js'\n"
         + str(js)
-        + "\nexport { engineering_defaults, engineering_analysis, beam_grid, vtk_text }\n",
+        + "\nexport { engineering_defaults, engineering_analysis, beam_grid, vtk_text, pack_trial }\n",
         encoding="utf8",
     )
     (dist / "engineering.d.ts").write_text(
         """import type { Design, Results } from '../creative/types'
-import type { Config, Segment, Analysis, Module, Beam } from '../creative/engineering/types'
+import type { Config, Segment, Analysis, Module, Beam, Pack } from '../creative/engineering/types'
 export type Grid = {points:number[][];cells:number[][]}
+export function pack_trial(legs:Segment[], c:Config, series:number, parallel:number, detail:boolean): Pack | {state:'current'|'temperature'|'power'|'reserve'|'voltage'}
 export function beam_grid(d: Design, b: Beam, c: Config): Grid
 export function vtk_text(grid:Grid): string
 export function engineering_defaults(d: Design, o: Results, base: Config): Config
@@ -57,6 +60,9 @@ export function engineering_analysis(d: Design, o: Results, c: Config, legs: Seg
     )
     directory = root / "examples/engineering"
     exercises = json.loads((directory / "conditions.json").read_text(encoding="utf8"))
+    output = public / "examples/engineering"
+    output.mkdir(parents=True, exist_ok=True)
+    x57 = x57_web.publish(lib, directory / "x57", output, dist)
     _json(
         dist / "study.json",
         {
@@ -68,11 +74,10 @@ export function engineering_analysis(d: Design, o: Results, c: Config, legs: Seg
             "columns": {k: v.split() for k, v in batch.COLUMNS.items()},
             "limits": e.LEG_BOUNDS,
             "exercises": exercises,
+            "x57": x57,
             "schema": e.SCHEMA,
         },
     )
-    output = public / "examples/engineering"
-    output.mkdir(parents=True, exist_ok=True)
     checks = []
     with ZipFile(output / "engineering-examples.zip", "w", compression=ZIP_DEFLATED) as z:
         for name in ("conditions.json", "duty.json", "README.md"):

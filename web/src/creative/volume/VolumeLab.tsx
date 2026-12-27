@@ -1,3 +1,4 @@
+import { isViscous, viscousCases, studyName, publishedWall } from './viscous'
 import { hasPlastic } from './inputs'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -174,6 +175,10 @@ const reasons: Record<number, [string, string]> = {
     '質量を配分する領域に4節点以上必要です。中心を動かすか、範囲を広げてください。',
     'Each mass region needs at least four nodes. Move its centre or increase the radius.',
   ],
+  28: [
+    '流れ場と壁面が一致しません。hybridの同じresultにある3つのloadsファイルとflow.fields.json・flow.vtk.gzを選択してください。',
+    'The flow and wall do not match. Select all three loads files with flow.fields.json and flow.vtk.gz from one hybrid result.',
+  ],
   27: [
     '総質量は外板と搭載質量の合計より大きくしてください。',
     'Gross mass must exceed the combined skin and payload masses.',
@@ -246,7 +251,10 @@ export default function VolumeLab({
         if (replace && data.pressurePa == null) next.pressurePa = local.pressure.dynamicPa
         if (replace && data.pressureGrid == null && local.tetra) next.pressureGrid = 'tet4'
       }
-      if (next.mode !== 'coupled' || next.pressureGrid !== 'tet4') next.skinThicknessMm = 0
+      if (next.mode !== 'coupled' || next.pressureGrid !== 'tet4') {
+        next.skinThicknessMm = 0
+        next.thermalLoad = 'off'
+      }
       select({ ...local, settings: next })
     } else
       change(
@@ -331,29 +339,33 @@ export default function VolumeLab({
     }
     worker.onerror = () => failed(0)
     try {
+      let field: Blob | undefined, fieldIndex: Blob | undefined
       let stl: Blob,
         recipe: Blob | undefined,
         tetra: Blob | undefined,
         name = research
-          ? demo === 'bwb35'
-            ? 'BWB · FSI · M 0.35'
-            : demo === 'flex85'
-              ? 'CRM + VTP · FSI · M 0.85'
-              : demo === 'rans'
-                ? 'CRM · WB · RANS'
-                : (crmCases[demo].folder === 'vertical' ? 'CRM + VTP' : 'CRM') +
-                  ' · M ' +
-                  crmCases[demo].mach +
-                  (crmCases[demo].folder === 'vertical' || crmCases[demo].beta
-                    ? ' · β ' + (crmCases[demo].beta > 0 ? '+' : '') + crmCases[demo].beta + '°'
-                    : crmCases[demo].muscl
-                      ? ' · MUSCL'
-                      : ' · Roe 1')
+          ? isViscous(demo)
+            ? studyName(viscousCases[demo], t)
+            : demo === 'bwb35'
+              ? 'BWB · FSI · M 0.35'
+              : demo === 'flex85'
+                ? 'CRM + VTP · FSI · M 0.85'
+                : demo === 'rans'
+                  ? 'CRM · WB · RANS'
+                  : (crmCases[demo].folder === 'vertical' ? 'CRM + VTP' : 'CRM') +
+                    ' · M ' +
+                    crmCases[demo].mach +
+                    (crmCases[demo].folder === 'vertical' || crmCases[demo].beta
+                      ? ' · β ' + (crmCases[demo].beta > 0 ? '+' : '') + crmCases[demo].beta + '°'
+                      : crmCases[demo].muscl
+                        ? ' · MUSCL'
+                        : ' · Roe 1')
           : su2
             ? 'SU2 · ' + t('全翼機', 'Lifting body')
             : 'lifting-body.stl'
       if (!files) {
         const fetchInput = async (ext: string) => {
+          if (ext === 'json' && isViscous(demo)) return publishedWall(viscousCases[demo])
           const base = research ? transportInput(demo, ext) : su2 ? 'su2/loads' : 'lifting-body'
           const response = await fetch('./examples/volume/' + base + '.' + ext)
           if (!response.ok) throw Error('Demo unavailable')
@@ -366,9 +378,15 @@ export default function VolumeLab({
         ])
       } else {
         const model = files.find((f) => /\.stl$/i.test(f.name))
-        recipe = files.find((f) => /\.json$/i.test(f.name))
+        field = files.find((f) => /\.vtk(\.gz)?$/i.test(f.name))
+        fieldIndex = files.find((f) => /\.fields\.json$/i.test(f.name))
+        recipe = files.find((f) => f !== fieldIndex && /\.json$/i.test(f.name))
         tetra = files.find((f) => /\.tet$/i.test(f.name))
-        if (!model || files.length !== 1 + Number(!!recipe) + Number(!!tetra)) {
+        if (!!field !== !!fieldIndex || (field && (!recipe || !tetra))) {
+          failed(28)
+          return
+        }
+        if (!model || files.length !== 1 + Number(!!recipe) + Number(!!tetra) + (field ? 2 : 0)) {
           failed(20)
           return
         }
@@ -402,6 +420,8 @@ export default function VolumeLab({
         stl,
         recipe,
         recipeSHA256: files ? undefined : flowReference(demo)?.recipeSHA256,
+        field,
+        fieldIndex,
         fem: !files && research ? fem : undefined,
         tetra,
         unit: 'm',
@@ -859,6 +879,7 @@ export default function VolumeLab({
                         id={id}
                         triangles={local?.triangles}
                         demo={local?.demo}
+                        localFlow={local?.flow}
                         result={{ preview, settings: s }}
                         onPlot={displayPlot}
                         initialStep={increment}
@@ -872,6 +893,7 @@ export default function VolumeLab({
                         id={id}
                         triangles={local?.triangles}
                         demo={local?.demo}
+                        localFlow={local?.flow}
                         scene={preview}
                         d={draft.d}
                         settings={s}
@@ -890,6 +912,7 @@ export default function VolumeLab({
                     id={id}
                     triangles={local?.triangles}
                     demo={local?.demo}
+                    localFlow={local?.flow}
                     result={result}
                     onPlot={displayPlot}
                     initialStep={increment}
@@ -971,22 +994,26 @@ export default function VolumeLab({
                           : t('外板2 mmを追加', 'Add 2 mm skin')}
                       </button>
                     )}
-                    {!stale && local?.tetra && external && !s.skinThicknessMm && (
-                      <button
-                        data-switch-mesh
-                        onClick={() =>
-                          repeat({
-                            ...result.settings,
-                            pressureGrid: fitted ? 'hex8' : 'tet4',
-                          })
-                        }
-                      >
-                        <ArrowRightLeft />
-                        {fitted
-                          ? t('六面体と比較', 'Compare HEX8')
-                          : t('四面体と比較', 'Compare TET4')}
-                      </button>
-                    )}
+                    {!stale &&
+                      local?.tetra &&
+                      external &&
+                      !s.skinThicknessMm &&
+                      s.thermalLoad === 'off' && (
+                        <button
+                          data-switch-mesh
+                          onClick={() =>
+                            repeat({
+                              ...result.settings,
+                              pressureGrid: fitted ? 'hex8' : 'tet4',
+                            })
+                          }
+                        >
+                          <ArrowRightLeft />
+                          {fitted
+                            ? t('六面体と比較', 'Compare HEX8')
+                            : t('四面体と比較', 'Compare TET4')}
+                        </button>
+                      )}
                     {!stale &&
                       !result.fields.Tets &&
                       refine &&

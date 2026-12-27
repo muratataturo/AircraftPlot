@@ -39,16 +39,40 @@ function View({ id, scene, result, choose, t }: Props) {
     ...(f.Plastic
       ? [['plastic_pct', t('相当塑性ひずみ', 'Plastic strain')] as [string, string]]
       : []),
+    ...(f.NodeTemp
+      ? ([
+          f.HeatSource
+            ? ['steady_temperature_C', t('定常温度', 'Steady temperature')]
+            : ['temperature_C', t('時刻の温度', 'Temperature at snapshot')],
+          ...['x', 'y', 'z'].map((k) => ['q' + k + '_W_m2', t('熱流束 ', 'Heat flux ') + k]),
+        ] as [string, string][])
+      : []),
     ['uz_mm', t('上向き変位', 'Vertical motion')],
     ['ux_mm', t('前後変位', 'Axial motion')],
     ['uy_mm', t('左右変位', 'Lateral motion')],
     ...(f.Stress ? components.map((c) => ['s' + c + '_MPa', 'σ' + c] as [string, string]) : []),
   ]
   const key = names.some(([s]) => s === metric) ? metric : 'mises_MPa'
-  const kind = key === 'mises_MPa' ? 'stress' : key === 'plastic_pct' ? 'plastic' : 'section'
-  const unit = key.endsWith('_mm') ? 'mm' : key.endsWith('_pct') ? '%' : 'MPa'
+  const kind =
+    key === 'steady_temperature_C' || key === 'temperature_C'
+      ? 'temperature'
+      : key === 'mises_MPa'
+        ? 'stress'
+        : key === 'plastic_pct'
+          ? 'plastic'
+          : 'section'
+  const unit =
+    kind === 'temperature'
+      ? '°C'
+      : key.endsWith('_W_m2')
+        ? 'W/m²'
+        : key.endsWith('_mm')
+          ? 'mm'
+          : key.endsWith('_pct')
+            ? '%'
+            : 'MPa'
   const current = useMemo(() => {
-    const value = (r: Polygon) => Math.abs(r.values[key])
+    const value = (r: Polygon) => (kind === 'temperature' ? r.values[key] : Math.abs(r.values[key]))
     let peak = 0,
       area = 0,
       average = 0
@@ -59,12 +83,25 @@ function View({ id, scene, result, choose, t }: Props) {
     }
     const top = rows.length ? value(rows[peak]) : 0
     const max =
-      absolute && kind !== 'section' ? (kind === 'stress' ? a.maxMisesMPa : a.maxPlasticPct) : top
+      absolute && kind === 'temperature'
+        ? a.maxC
+        : absolute && kind !== 'section'
+          ? kind === 'stress'
+            ? a.maxMisesMPa
+            : a.maxPlasticPct
+          : top
     return {
       peak,
       area,
       average: area ? average / area : 0,
-      min: kind === 'section' ? -max : 0,
+      min:
+        kind === 'temperature'
+          ? absolute
+            ? a.minC
+            : rows.reduce((v, row) => Math.min(v, value(row)), top)
+          : kind === 'section'
+            ? -max
+            : 0,
       max,
       top,
     }
@@ -143,7 +180,8 @@ function View({ id, scene, result, choose, t }: Props) {
     }
   }
   function maximum() {
-    const data = kind === 'plastic' ? f.Plastic! : f.Mises!
+    const data =
+      kind === 'temperature' ? f.Temperature! : kind === 'plastic' ? f.Plastic! : f.Mises!
     let peak = 0
     for (let i = 1; i < data.length; i++) if (data[i] > data[peak]) peak = i
     const ids = (f.Tets || f.Hex)!,
@@ -256,7 +294,9 @@ function View({ id, scene, result, choose, t }: Props) {
         />
         {kind !== 'section' && (
           <button data-cut-hot onClick={maximum}>
-            {t('全機の最大値を通す', 'Through global peak')}
+            {kind === 'temperature'
+              ? t('最高温度の要素中心へ', 'Hottest cell center')
+              : t('全機の最大値を通す', 'Through global peak')}
           </button>
         )}
       </div>
@@ -319,7 +359,7 @@ function View({ id, scene, result, choose, t }: Props) {
               </b>
             </span>
             <span>
-              {t('最大絶対値', 'Max absolute')}{' '}
+              {kind === 'temperature' ? t('最高温度', 'Maximum') : t('最大絶対値', 'Max absolute')}{' '}
               <b>
                 {fmt(current.top)} {unit}
               </b>
@@ -375,6 +415,11 @@ function View({ id, scene, result, choose, t }: Props) {
                   '六面体内の8積分点でミーゼス応力・塑性ひずみは最大値、応力成分は平均値です。',
                   'Each hex reports peak von Mises stress and plastic strain and mean stress components over eight integration points.',
                 )}{' '}
+            {f.NodeTemp &&
+              t(
+                '温度は交差領域の面積平均です。定常温度と熱流束は最大熱負荷時の値です。',
+                'Cut temperatures are area means. Temperature and heat flux show the steady field at full power.',
+              )}
             {!f.Stress &&
               t(
                 '全応力成分は最終段階で表示できます。',

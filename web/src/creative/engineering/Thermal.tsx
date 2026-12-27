@@ -120,15 +120,20 @@ export function MissionPanel(p: ViewProps) {
               '指定した電力を端子での放電需要として扱います。負荷は区間内で一定です。',
               'Each custom load is constant electrical demand at the bus.',
             )
-          : s.profile === 'electric'
+          : s.profile === 'drag'
             ? t(
-                '仮想の電動化です。巡航の推進仕事率とホバーの軸動力を指定効率で入力電力へ換算します。',
-                'Hypothetical conversion. Cruise propulsive power and hover shaft power are divided by the chosen electric efficiency.',
+                '巡航の電力は動圧 × 翼面積 × 指定した全CD × 速度 ÷ 駆動効率です。機器負荷は別に加算します。',
+                'Cruise demand is dynamic pressure × wing area × total CD × airspeed ÷ drive efficiency, plus auxiliary loads.',
               )
-            : t(
-                '設計の巡航・ホバー動力を使用します。燃料・水素機は燃料のエネルギー投入率、電池機は電気入力です。',
-                'The power model provides fuel energy input for combustion and hydrogen designs, and electrical input for battery designs.',
-              )}
+            : s.profile === 'electric'
+              ? t(
+                  '仮想の電動化です。巡航の推進仕事率とホバーの軸動力を指定効率で入力電力へ換算します。',
+                  'Hypothetical conversion. Cruise propulsive power and hover shaft power are divided by the chosen electric efficiency.',
+                )
+              : t(
+                  '設計の巡航・ホバー動力を使用します。燃料・水素機は燃料のエネルギー投入率、電池機は電気入力です。',
+                  'The power model provides fuel energy input for combustion and hydrogen designs, and electrical input for battery designs.',
+                )}
         {draft.d.layout === 'solar' &&
           s.profile !== 'manual' &&
           t(

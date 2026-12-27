@@ -1,0 +1,25 @@
+{
+  "matched": {
+    "maxStepS": 5,
+    "steps": 215,
+    "cellErrorK": 2.6545207987282993e-05,
+    "solidErrorK": 6.129772770435693e-05,
+    "imbalanceJ": 5.719158798456192e-05,
+    "response": {
+      "nodeErrorK": 0.0,
+      "fluxErrorWm2": 2.2680524125462398e-11,
+      "wallForceN": 1.4210854715202004e-14,
+      "cauchyMPa": 4.282796339794004e-11,
+      "nodalForceL2": 8.439789002219538e-10,
+      "force": 6.484769895170857e-14,
+      "moment": 6.122107223216512e-15
+    }
+  },
+  "warmest": {
+    "maxStepS": 5,
+    "steps": 215,
+    "cellErrorK": 1.3403780585008462e-05,
+    "solidErrorK": 5.18787283851907e-05,
+    "imbalanceJ": 1.5321653336286545e-05
+  }
+}

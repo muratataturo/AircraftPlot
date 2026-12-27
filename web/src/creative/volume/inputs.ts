@@ -9,12 +9,13 @@ export type Inputs = Record<Field, number> & {
   cycle: 'hold' | 'unload'
   source: 'all' | 'body' | 'wing' | 'motor'
   heatApply: 'stress' | 'temperature'
+  thermalLoad: 'off' | 'uniform' | 'station'
   load: 'upper' | 'wing'
   support: 'clamp' | 'inertia'
   payloadLayout: 'single' | 'pair'
   blades: 'omit' | 'fixed'
   pressureGrid: 'hex8' | 'tet4'
-  wallLoad: 'total' | 'pressure'
+  wallLoad: 'total' | 'pressure' | 'shear'
 }
 export const hasPlastic = (s: Inputs) => s.law === 'j2' || s.law === 'finiteJ2'
 export const largeStrain = (s: Inputs) => s.law === 'neo' || s.law === 'finiteJ2'
@@ -114,6 +115,7 @@ export type Mesh = {
   SurfaceCp?: Float64Array
   CFDMotion?: Float64Array
   Tractions?: Float64Array
+  NormalViscous?: Float64Array
   Owners?: Uint32Array
   Triangles?: Float64Array
   Tets?: Int32Array
@@ -123,6 +125,9 @@ export type Mesh = {
   FaceCp?: Float64Array
   PressureLoad?: Float64Array
   Temperature?: Float64Array
+  NodeTemp?: Float64Array
+  FaceHeat?: Float64Array
+  HeatFlux?: Float64Array
   HeatSource?: Float64Array
   Cooling?: Float64Array
   Hex?: Int32Array
@@ -146,9 +151,15 @@ export type Mesh = {
 export type Summary = {
   settings: Inputs
   stats: Stats
-  heatState: 'off' | 'converged'
+  heatState: 'off' | 'converged' | 'prescribed'
   solidState: 'off' | 'converged'
   flowState: 'off' | 'snapshot' | 'settled' | 'external'
+}
+export type TemperatureFrame = {
+  tetraSHA256: string
+  referenceC: number
+  seconds: number
+  field: Float64Array
 }
 export type SolidStep = {
   stats: Stats

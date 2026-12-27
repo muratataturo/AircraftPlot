@@ -2,6 +2,10 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
+[**全幅の粘性流れと非線形FEMを重ねる**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=prisms&run=sa-bwb24) · [風洞と等揚力で比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=lift) · [電池と機体の過渡熱](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=flightheat) · [12条件で電池を再選定](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=sizing&design=quad&sample=10) · [NASA X-57の飛行負荷](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=x57&run=soc20)
+
+[**揚力を重量に合わせ、抗力から電池を選ぶ**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=power) · [セルの発熱と機体応力](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=expansion&design=quad&step=141) · [巡航中の熱変形](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=expansion&design=evlift&step=225)
+
 [**ブラウザで全機CFDと非線形FEMを連成する**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=euler&body=fin) · [小さな格子で試す](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=euler&body=body) · [7条件と3解法の比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=euler)
 
 [**全機3D解析を開く**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2の圧力で四面体FEMを解く](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [12,288案の結果](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume-data) · [NASA CRM 4例](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=crm85m&plot=mach) · [10件の実験](examples/volume/) · [数値解法と検証](VOLUME.md)
@@ -21,6 +25,14 @@
 [Creative Mode in English](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en) supports parametric concept studies, comparison, and links between the two apps. See the [guide](CREATIVE.md#english-guide) and [data credits](aircraftplot/creative/data/SOURCES.md) for the scope of the models and the licenses of the individual tables.
 
 ## 全機3D解析
+
+[電池配置と振動・熱応力を比較](https://muratataturo.github.io/AircraftPlot/examples/?study=modes&site=pair&modeN=48&mode=2&lang=ja) · [自分の機体で固有振動を計算](https://muratataturo.github.io/AircraftPlot/?creative=bwb&show=engineering&module=structure&vibration=1&lang=ja) · [自由振動の仮定と検証](examples/volume/prisms/#modes) · [NASA X-57 の地上振動試験](https://muratataturo.github.io/AircraftPlot/examples/?study=gvt&gvt=pairs&test=11&lang=ja)
+
+[全幅RANSと非線形FEMの手順](examples/volume/prisms/)では、公開された主翼・胴体の格子、尾翼・ナセル付き機体、翼胴一体型、箱翼などを扱います。[格子を変えた比較](https://muratataturo.github.io/AircraftPlot/examples/?study=levels&design=box&lang=ja)で形状の影響を、[発熱と除荷](https://muratataturo.github.io/AircraftPlot/examples/?study=wallheat&run=unload&lang=ja)で残留変位を確認できます。ブラウザで Euler 流れや構造、熱を計算し、粘性流れの新規計算は PC の SU2 8.6 で実行します。
+
+[カタログの3D解析](https://muratataturo.github.io/AircraftPlot/?creative=evlift&lang=ja&show=volume-data&survey=ready)で、12,288 件の格子と 4,726 件の境界層格子の準備状況を確認し、対象を絞ってバッチ計算を開始できます。[粘性流れを解いたケース](examples/volume/prisms/comparison.csv)と[電池・構造の過渡熱計算77件](examples/volume/prisms/survey/time-checks.csv)は別に掲載しています。
+
+[Full-span RANS, FEM and battery experiments](examples/volume/prisms/#english) · [NASA X-57 schedule](examples/engineering/x57/#english) · [Solver data and wheels](https://github.com/muratataturo/AircraftPlot/releases/tag/v1.8.0)
 
 [**全機の双方向連成を15条件で比較**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=equilibrium&run=fin85p-pair) · [箱翼機で再計算](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=equilibrium&run=auto-box) · [手順と検算](examples/volume/equilibrium/) · [流体・構造の格子と連成結果](https://github.com/muratataturo/AircraftPlot/releases/download/v1.7.0/equilibrium.zip)
 
@@ -120,8 +132,11 @@ Creative Mode also exports the current design as JSON, scenario comparisons as C
 ## Python 3.11+
 
 ```sh
-python -m pip install "aircraftplot[volume] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.7.0/aircraftplot-1.7.0-py3-none-any.whl"
+python -m pip install "aircraftplot[rans] @ https://github.com/muratataturo/AircraftPlot/releases/download/v1.8.0/aircraftplot-1.8.0-py3-none-any.whl"
 python -m aircraftplot.creative.volume bwb --mode coupled --grid 24 --vtk airframe
+python -m aircraftplot.creative.volume.hybrid cruise --id evlift evlift.zip > power.json
+python -m aircraftplot.creative.volume.hybrid transient evlift.zip flight --power power.json
+python -m aircraftplot.creative.volume.hybrid.sizing battery-search --id w57163251 --sweep --limit 20
 python -m aircraftplot.creative.engineering evlift --fixed-kg 2700 --save engineering.json --csv histories.csv
 python -m aircraftplot.creative --find "Airbus A320"
 python -m aircraftplot.creative bwb --glb wing.glb --save wing.json

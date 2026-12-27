@@ -67,6 +67,7 @@ export function intersect(f: Mesh, a: Stats, k: number, position: number): Polyg
         v[d] = x[p + d] + t * (x[q + d] - x[p + d])
         v[d + 3] = u[p + d] + t * (u[q + d] - u[p + d])
       }
+      if (f.NodeTemp) v[6] = f.NodeTemp[p / 3] + t * (f.NodeTemp[q / 3] - f.NodeTemp[p / 3])
       v[k] = position
       if (!corners.some((w) => v[i] === w[i] && v[j] === w[j])) corners.push(v)
     }
@@ -77,14 +78,14 @@ export function intersect(f: Mesh, a: Stats, k: number, position: number): Polyg
     const theta = (v: number[]) => Math.atan2(v[j] - mean[j], v[i] - mean[i])
     corners.sort((p, q) => theta(p) - theta(q))
     let area = 0
-    const sum = [0, 0, 0, 0, 0, 0]
+    const sum: number[] = Array(f.NodeTemp ? 7 : 6).fill(0)
     for (let l = 1; l < n - 1; l++) {
       const p = corners[0],
         q = corners[l],
         r = corners[l + 1]
       const w = 0.5 * Math.abs((q[i] - p[i]) * (r[j] - p[j]) - (q[j] - p[j]) * (r[i] - p[i]))
       area += w
-      for (let d = 0; d < 6; d++) sum[d] += (w * (p[d] + q[d] + r[d])) / 3
+      for (let d = 0; d < sum.length; d++) sum[d] += (w * (p[d] + q[d] + r[d])) / 3
     }
     if (!(area > 0)) continue
     const centre = f.Tets ? sum.map((v) => v / area) : mean
@@ -101,6 +102,10 @@ export function intersect(f: Mesh, a: Stats, k: number, position: number): Polyg
       uy_mm: centre[4] * 1000,
       uz_mm: centre[5] * 1000,
       mises_MPa: f.Mises![cell],
+    }
+    if (f.NodeTemp && f.HeatFlux) {
+      values[f.HeatSource ? 'steady_temperature_C' : 'temperature_C'] = centre[6]
+      for (let a = 0; a < 3; a++) values['q' + 'xyz'[a] + '_W_m2'] = f.HeatFlux[3 * cell + a]
     }
     if (f.Plastic) values.plastic_pct = f.Plastic[cell]
     if (f.Stress)
@@ -137,6 +142,8 @@ export function planeVtk(rows: Polygon[]) {
   line('POINT_DATA ' + points.length)
   line('VECTORS displacement_m double')
   numbers(3 * points.length, 'd', (i) => points[Math.floor(i / 3)][3 + (i % 3)])
+  if (points[0]?.length === 7)
+    scalar('nodal_temperature_C', points.length, 'd', (i) => points[i][6])
   line('CELL_DATA ' + rows.length)
   for (const key of Object.keys(rows[0].values)) {
     scalar(

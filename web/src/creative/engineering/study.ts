@@ -14,6 +14,10 @@ export const exercises = meta.exercises as Record<
   string,
   { module: Module; settings: Partial<Config> }
 >
+export function missionPreset(name: string | null): Study | undefined {
+  if (name && Object.hasOwn(meta.x57, name))
+    return checkedStudy(meta.x57[name as keyof typeof meta.x57])
+}
 export const emptyStudy = (): Study => ({ schema: 'aero-study/1', settings: {}, segments: [] })
 export const preset = (id: string): Study | undefined =>
   Object.hasOwn(exercises, id)
@@ -49,7 +53,7 @@ export function checkedStudy(data: unknown): Study {
     Object.keys(data).length !== 3 ||
     !isObject(data.settings) ||
     !Array.isArray(data.segments) ||
-    data.segments.length > 12 ||
+    data.segments.length > 32 ||
     !data.segments.every(validSegment) ||
     !Object.entries(data.settings).every(([k, x]) => validSetting(k, x))
   )

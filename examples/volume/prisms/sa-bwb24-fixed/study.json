@@ -1,0 +1,71 @@
+{
+  "id": "sa-bwb24-fixed",
+  "ja": "翼胴一体型 · 24 · 固定",
+  "en": "Blended wing · 24 · fixed",
+  "geometry": "",
+  "design": "bwb",
+  "coupled": false,
+  "solidCells": 4950,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.21799339582802577,
+      "meanDrag": 0.09837186576499984,
+      "meanSide": -7.841302691402647e-11,
+      "maxDispMm": 3.8169984879657033,
+      "maxMisesMPa": 0.031358128747207045,
+      "minJ": 0.9999794990619032,
+      "relative": 1.14340669422464e-09,
+      "transferN": 9.789177390064563e-11,
+      "transferNm": 1.8715771278348263e-09
+    },
+    "shear": {
+      "meanLift": 0.21776711654765132,
+      "meanDrag": 0.10551750035609468,
+      "meanSide": -8.092701395858567e-11,
+      "maxDispMm": 3.820084620724513,
+      "maxMisesMPa": 0.03145902670931241,
+      "minJ": 0.9999794237354405,
+      "relative": 1.1466025765172688e-09,
+      "transferN": 1.8935906001351368e-11,
+      "transferNm": 1.4614176104089252e-09
+    },
+    "total": {
+      "meanLift": 0.21774576284630967,
+      "meanDrag": 0.10547432425761556,
+      "meanSide": -8.07112901160586e-11,
+      "maxDispMm": 3.819414271519961,
+      "maxMisesMPa": 0.03145309998846315,
+      "minJ": 0.9999794277790002,
+      "relative": 1.1459889543723933e-09,
+      "transferN": 1.237842996358102e-10,
+      "transferNm": 1.3196108711818592e-09
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 2.220446049250313e-16,
+      "skin_friction": 6.071532165918825e-18,
+      "normal_viscous": 2.783290781990535e-20,
+      "toSolid": 3.464817588221823e-16,
+      "toSU2": 4.9083764830371024e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 2.0134985866348996e-10,
+      "force": 1.562734996286868e-14,
+      "moment": 4.682808486494372e-12
+    },
+    "fluid": {
+      "tetra": 84662,
+      "wedge": 42432
+    },
+    "solidNodes": 1636,
+    "surfaceTriangles": 2652
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 1328,
+    "triangles": 2652,
+    "bytes": 69008,
+    "sha256": "fb62d836af782cd169412a21c8aa147a3cc4ebef55b7c0680729d8b0144e4607"
+  }
+}

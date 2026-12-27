@@ -1,0 +1,146 @@
+.ex-placement {
+  --paper: #fff;
+  --outline: 1px solid var(--border);
+}
+.ex-placement .mv-solve p {
+  font-size: 12px;
+}
+.ex-placement-viz,
+.ex-placement-text {
+  min-width: 0;
+}
+.ex-placement-viz {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ex-placement-viz > strong {
+  display: block;
+  color: var(--accent);
+  font-size: 15px;
+}
+.ex-placement-table {
+  font-size: clamp(11px, 1.05vw, 13px);
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+  margin: 15px 0 10px;
+}
+.ex-placement-table caption {
+  font-weight: 650;
+  line-height: 1.55;
+  text-align: left;
+  margin-bottom: 6px;
+}
+.ex-placement-table td,
+.ex-placement-table th {
+  text-align: right;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.ex-placement-table th:first-child {
+  text-align: left;
+}
+.ex-placement-table thead th {
+  font-weight: 500;
+  color: var(--muted);
+}
+.ex-placement-table[data-modes-grid] td {
+  padding: 3px;
+  width: 24%;
+}
+.ex-placement-table button {
+  color: var(--accent);
+  background: var(--tint);
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-weight: 600;
+  border-radius: 6px;
+  min-height: 33px;
+  border: 1px solid transparent;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.ex-placement-table button:hover {
+  border-color: var(--accent);
+}
+.ex-placement-table button[aria-pressed='true'] {
+  color: #fff;
+  background: #00736b;
+}
+.ex-placement-table tr[data-current='true'] {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 650;
+}
+.ex-placement .mv-actions {
+  min-height: 19px;
+}
+@media (min-width: 831px) {
+  .ex-placement .ex-placement-viz {
+    min-height: 610px;
+    align-content: center;
+  }
+}
+@media (max-width: 830px) {
+  .ex-placement-table {
+    font-size: 13px;
+  }
+  .ex-placement .mv-stage canvas {
+    height: 260px;
+  }
+}
+@media (max-width: 440px) {
+  .ex-placement-table {
+    font-size: 11px;
+  }
+  .ex-placement-table td,
+  .ex-placement-table th {
+    padding-inline: 2px;
+  }
+  .ex-placement-table button {
+    padding-inline: 2px;
+  }
+  .ex-placement .mv-stage canvas {
+    height: 210px;
+  }
+}
+
+.ex-placement-mac {
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+  padding-top: 13px;
+}
+.ex-placement-mac > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
+.ex-placement-mac button {
+  display: grid;
+  position: relative;
+  gap: 5px;
+  color: var(--ink);
+  padding: 7px 4px 11px;
+  border-radius: 7px;
+  border: var(--outline);
+  background: white;
+  cursor: pointer;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.ex-placement-mac button[data-best='true'],
+.ex-placement-mac button:hover {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ex-placement-mac button i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  background: var(--accent);
+}

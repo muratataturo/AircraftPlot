@@ -1,0 +1,70 @@
+{
+  "id": "sa-yaw",
+  "ja": "CRM · 主翼・胴体",
+  "en": "CRM · wing–body",
+  "geometry": "rans",
+  "design": "bwb",
+  "coupled": false,
+  "solidCells": 67971,
+  "parts": {
+    "pressure": {
+      "meanLift": 0.563510408824804,
+      "meanDrag": 0.02692848495286005,
+      "meanSide": 0.00864181585669022,
+      "maxDispMm": 19.730436552568385,
+      "maxMisesMPa": 3.924611643259952,
+      "minJ": 0.9999295507881321,
+      "relative": 4.027771747841029e-10,
+      "transferN": 1.165587325953425e-09,
+      "transferNm": 1.8870776442766312e-08
+    },
+    "shear": {
+      "meanLift": 0.5631792771916628,
+      "meanDrag": 0.03938961313454219,
+      "meanSide": 0.008582182171128699,
+      "maxDispMm": 19.742989221340665,
+      "maxMisesMPa": 3.9259576711026067,
+      "minJ": 0.9999294662327688,
+      "relative": 4.0345777114817944e-10,
+      "transferN": 2.330219142481227e-09,
+      "transferNm": 1.9774184194040582e-08
+    },
+    "total": {
+      "meanLift": 0.5631798352637593,
+      "meanDrag": 0.0393913788765633,
+      "meanSide": 0.008582649029339938,
+      "maxDispMm": 19.743070941347668,
+      "maxMisesMPa": 3.9259753421804104,
+      "minJ": 0.9999294659001966,
+      "relative": 3.824189558516899e-10,
+      "transferN": 7.056225419817729e-10,
+      "transferNm": 1.716405649369122e-08
+    }
+  },
+  "verification": {
+    "errors": {
+      "pressure": 3.885780586188048e-15,
+      "skin_friction": 1.214306433183765e-17,
+      "normal_viscous": 4.319868030996932e-20,
+      "toSolid": 1.5959455978986625e-15,
+      "toSU2": 3.623989996981436e-11
+    },
+    "equilibrium": {
+      "nodalForceL2": 5.230867277961853e-12,
+      "force": 1.7752024166433141e-15,
+      "moment": 4.164611497600589e-17
+    },
+    "fluid": {
+      "hexahedron": 425984
+    },
+    "solidNodes": 21687,
+    "surfaceTriangles": 35848
+  },
+  "preview": {
+    "schema": "aero-wall-preview/1",
+    "points": 17926,
+    "triangles": 35848,
+    "bytes": 932104,
+    "sha256": "10adea2109bbea8e6f4db4431fbeaf0f95e3c5cd8371688c9938a64dab8db3ac"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "schema": "aero-cruise-loads/1",
+  "design": "evlift",
+  "job": {
+    "schema": "aero-prism/1",
+    "conditions": {
+      "mach": 0.17506690609212677,
+      "angle": 5.0,
+      "sideslip": 0.0,
+      "temperature": 276.26621888609725,
+      "reynolds": 4356170.219412363,
+      "chord": 1.2626666666666668,
+      "layers": 16,
+      "growth": 1.48,
+      "firstM": 6.376855188733636e-06
+    },
+    "gridSHA256": "09ffc9b272e7ba9ad20205756164097fbdcee5833f7ba17d6468fdf6d032d43f",
+    "stlSHA256": "7a087422cd2a66c581a33195172bacd9859e3bc38b65f75d7c0b819822b95f42",
+    "tetraSHA256": "b8cd49d7e5d7d93440266c6ceeb2a0dcea279446d5438af639acbb5ace5406f0"
+  },
+  "state": {
+    "velocityMS": 58.33333330000001,
+    "viscosityPas": 1.7313820368929505e-05,
+    "densityKgM3": 1.023981804897205,
+    "dynamicPa": 1742.1912632854192,
+    "staticPa": 81206.29158704511
+  },
+  "battery": {
+    "state": "ok",
+    "grossKg": 3843,
+    "objective": "mass",
+    "feasible": 3498,
+    "thermal": {
+      "initialC": 25,
+      "cellGrams": 70,
+      "cellCp": 1000,
+      "cellUA": 0.08,
+      "specificHeat": 900,
+      "maxCellC": 50
+    },
+    "space": 117000,
+    "pack": {
+      "state": "ok",
+      "series": 141,
+      "parallel": 81,
+      "cells": 11421,
+      "kg": 999.3375,
+      "liters": 356.90625,
+      "nominalKwh": 185.02020000000002,
+      "lossKwh": 2.1853537574217716,
+      "minBusV": 465.31148806288076,
+      "fullBusV": 592.2,
+      "peakA": 24.993210364727666,
+      "peakRate": 5.554046747717259,
+      "endSoc": 60.67901467198049,
+      "peakC": 27.420507458527617,
+      "endC": 14.54741942382084
+    },
+    "legs": [
+      {
+        "kind": "hoverOut",
+        "minutes": 0.5,
+        "powerKw": 941.9998604086837,
+        "ambientC": 3.116218886097288,
+        "index": 0,
+        "lossKw": 85.61097966331312,
+        "cellEndC": 27.420507458527617,
+        "eligible": true
+      },
+      {
+        "kind": "cruise",
+        "minutes": 19.84285715419592,
+        "powerKw": 165.90276442131403,
+        "ambientC": 3.116218886097288,
+        "index": 1,
+        "lossKw": 2.293532903469484,
+        "cellEndC": 11.216465637539915,
+        "eligible": true
+      },
+      {
+        "kind": "hoverIn",
+        "minutes": 0.5,
+        "powerKw": 941.9998604086837,
+        "ambientC": 3.116218886097288,
+        "index": 2,
+        "lossKw": 85.61097966331312,
+        "cellEndC": 14.101541873003544,
+        "eligible": true
+      },
+      {
+        "kind": "cooldown",
+        "minutes": 10,
+        "powerKw": 0,
+        "ambientC": 15,
+        "index": 3,
+        "lossKw": 0.0,
+        "cellEndC": 14.54741942382084,
+        "eligible": false
+      }
+    ]
+  }
+}

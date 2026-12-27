@@ -25,7 +25,7 @@ import {
   X,
 } from 'lucide-react'
 import { Dialog, IconButton, Tools, query, useLanguage } from '../common'
-import { preset as engineeringPreset } from './engineering/study'
+import { preset as engineeringPreset, missionPreset } from './engineering/study'
 import { fromLink } from './volume/inputs'
 import { ExampleLink } from './ExampleLink'
 import { app, destination, meshActions, Stage, start } from '../creativeHost'
@@ -155,6 +155,8 @@ function initial(atlas: Atlas, id: string) {
     }
     const draft = query.has('draft') ? asKnown(decode(query.get('draft')!), atlas) : fallback
     if (query.get('show') === 'volume' && !draft.volume) draft.volume = fromLink(draft.id, query)
+    if (draft.id === 'x57' && !draft.engineering && query.get('profile') === 'x57')
+      draft.engineering = missionPreset(query.get('run') ?? 'soc20')
     if (query.get('preset') === draft.id && !draft.engineering)
       draft.engineering = engineeringPreset(draft.id)
     const pins = query

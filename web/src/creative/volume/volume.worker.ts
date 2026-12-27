@@ -20,6 +20,7 @@ import {
   type Trace,
   type SolidStep,
   type Mesh,
+  type TemperatureFrame,
   type EventData,
 } from './inputs'
 
@@ -34,6 +35,7 @@ const worker = self as unknown as {
       s: Inputs
       surface?: Surface
       increment?: number
+      frame?: TemperatureFrame
     }>,
   ) => void
   postMessage: (m: EventData, t?: Transferable[]) => void
@@ -55,7 +57,7 @@ function settled(rows: Stats[]) {
 const pick = (obj: Stats, keys: string[]) => Object.fromEntries(keys.map((k) => [k, obj[k]]))
 const publicInfo = (v: Stats) =>
   Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('ptr')))
-worker.onmessage = async ({ data: { d, s, surface, increment } }) => {
+worker.onmessage = async ({ data: { d, s, surface, increment, frame } }) => {
   let current: Stats | undefined
   try {
     checkedVolume(volume(s))
@@ -84,12 +86,34 @@ worker.onmessage = async ({ data: { d, s, surface, increment } }) => {
     if (!addr) throw -2
     new Float64Array(wasm.memory.buffer, addr, tri.length).set(tri)
     const external = s.mode === 'coupled' ? surface?.pressure : undefined
-    const fitted = external && s.pressureGrid === 'tet4'
-    if (s.skinThicknessMm && !fitted) throw -24
+    const free = !!(
+      frame &&
+      surface?.tetra &&
+      !surface.pressure &&
+      s.mode === 'solid' &&
+      s.gLoad === 0 &&
+      !s.skinThicknessMm
+    )
+    const fitted = (external || free) && s.pressureGrid === 'tet4'
+    const heating = s.thermalLoad !== 'off'
+    if (
+      frame &&
+      (!fitted ||
+        heating ||
+        !surface?.tetra ||
+        !frame.tetraSHA256 ||
+        frame.tetraSHA256 !== surface.tetraSha256 ||
+        !(frame.field instanceof Float64Array) ||
+        frame.field.length !== meshCounts(surface.tetra).n ||
+        !Number.isFinite(frame.seconds) ||
+        frame.seconds < 0)
+    )
+      throw -24
+    if ((s.skinThicknessMm || heating) && !fitted) throw -24
     if (s.mode === 'coupled' && s.pressureGrid === 'tet4' && !(fitted && surface?.tetra)) throw -24
     const solid = hasSolid(s),
       fluid = hasFlow(s) && !external,
-      heat = s.mode === 'heat'
+      heat = s.mode === 'heat' || heating
     call('mesh', addr, tri.length / 10, s.resolution, fluid ? s.margin : 0)
     call('reference', s.mountPct / 100)
     let r = info()
@@ -101,7 +125,7 @@ worker.onmessage = async ({ data: { d, s, surface, increment } }) => {
     const history: Trace = { solid: [], flow: [], heat: [] }
     const path: SolidStep[] = []
     let areaM2 = 0
-    if (heat) {
+    if (s.mode === 'heat') {
       call(
         'conduction',
         s.heatKw * 1000,
@@ -190,21 +214,33 @@ worker.onmessage = async ({ data: { d, s, surface, increment } }) => {
       )
       if (external.motionM) {
         const v = wallMotion(tri, external.motionM)
-        const p = wasm.reserve(v.byteLength)
-        if (!p) throw -2
-        new Float64Array(wasm.memory.buffer, p, v.length).set(v)
-        call('skin_motion', p, v.length)
+        if (!external.vectors) {
+          const p = wasm.reserve(v.byteLength)
+          if (!p) throw -2
+          new Float64Array(wasm.memory.buffer, p, v.length).set(v)
+          call('skin_motion', p, v.length)
+        }
         fields.CFDMotion = v
       }
       if (external.vectors) {
         const v = Float64Array.from(external.vectors)
         const p = wasm.reserve(v.byteLength)
         if (!p) throw -2
-        new Float64Array(wasm.memory.buffer, p, v.length).set(v)
-        call('skin_traction', p, v.length / 9, Number(s.wallLoad === 'total'))
+        const applied = new Float64Array(wasm.memory.buffer, p, v.length)
+        applied.set(v)
+        if (external.normalViscous) {
+          fields.NormalViscous = Float64Array.from(external.normalViscous)
+          if (s.wallLoad === 'total') {
+            for (let i = 0; i < external.normalViscous.length; i++)
+              applied[Math.floor(i / 3) * 9 + 4 + (i % 3)] += external.normalViscous[i]
+          }
+        }
+        call('skin_traction', p, v.length / 9, Number(s.wallLoad !== 'pressure'))
         fields.Tractions = v
         fields.Owners = tractionOwners(tri, v)
       }
+    }
+    if (surface && (external || free)) {
       if (fitted) {
         const mesh = surface.tetra!
         const { n, e, f } = meshCounts(mesh)
@@ -245,11 +281,64 @@ worker.onmessage = async ({ data: { d, s, surface, increment } }) => {
         s.clampPct / 100,
         coupled ? s.pressurePa : 9.80665 * gross * s.gLoad,
         s.biasPct / 100,
-        heat ? 4 : external ? 5 : coupled ? 2 : Number(s.load === 'wing'),
+        s.mode === 'heat' ? 4 : free ? 6 : external ? 5 : coupled ? 2 : Number(s.load === 'wing'),
         Number(largeStrain(s)),
         s.steps,
         s.tolerance,
       )
+      if (heating) {
+        call(
+          'tet_heat',
+          s.heatKw * 1000,
+          s.ambientC,
+          s.conductivity,
+          s.film,
+          s.alphaMicro * 1e-6,
+          s.thermalLoad === 'uniform' ? 0 : 1 + Number(s.payloadLayout === 'pair'),
+          s.payloadXPct / 100,
+          s.payloadYPct / 100,
+          s.payloadZPct / 100,
+          s.payloadRadiusPct / 100,
+        )
+      }
+      if (frame) {
+        const ptr = wasm.reserve(frame.field.byteLength)
+        if (!ptr) throw -2
+        new Float64Array(wasm.memory.buffer, ptr, frame.field.length).set(frame.field)
+        call(
+          'tet_snapshot',
+          ptr,
+          frame.field.length,
+          frame.referenceC,
+          s.alphaMicro * 1e-6,
+          s.conductivity,
+        )
+      }
+      if (heating || frame) {
+        r = info()
+        if (heating) history.heat.push(pick(r, heatKeys))
+        fields.HeatFlux = new Float64Array(
+          wasm.memory.buffer,
+          r.ptrHeatFlux,
+          r.solidCells * 3,
+        ).slice()
+        fields.NodeTemp = new Float64Array(wasm.memory.buffer, r.ptrNodeTemp, r.nodes).slice()
+        if (heating)
+          fields.FaceHeat = new Float64Array(wasm.memory.buffer, r.ptrFaceHeat, r.skinFaces).slice()
+        fields.Temperature = new Float64Array(
+          wasm.memory.buffer,
+          r.ptrTemperature,
+          r.solidCells,
+        ).slice()
+      }
+      if (heating) {
+        fields.HeatSource = new Float64Array(
+          wasm.memory.buffer,
+          r.ptrHeatSource,
+          r.solidCells,
+        ).slice()
+        fields.Cooling = new Float64Array(wasm.memory.buffer, r.ptrCooling, r.solidCells).slice()
+      }
       if (s.skinThicknessMm)
         call(
           'membrane_init',
@@ -425,9 +514,14 @@ worker.onmessage = async ({ data: { d, s, surface, increment } }) => {
         kind: 'done',
         result: {
           settings: s,
-          stats: { ...publicInfo(r), areaM2, chordCells },
+          stats: {
+            ...publicInfo(r),
+            areaM2,
+            chordCells,
+            ...(frame ? { referenceC: frame.referenceC, thermalSeconds: frame.seconds } : {}),
+          },
           solidState: solid ? 'converged' : 'off',
-          heatState: heat ? 'converged' : 'off',
+          heatState: frame ? 'prescribed' : heat ? 'converged' : 'off',
           flowState: external
             ? 'external'
             : fluid

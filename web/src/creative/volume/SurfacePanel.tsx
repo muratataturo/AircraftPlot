@@ -1,3 +1,4 @@
+import { isViscous, viscousCases, viscousStudies, studyName } from './viscous'
 import { useState, useRef, useEffect } from 'react'
 import { FileUp, Box, ArrowLeft } from 'lucide-react'
 import type { T } from '../types'
@@ -10,6 +11,42 @@ import {
   type Unit,
   type SurfaceControls,
 } from './stl'
+
+function ViscousMenu({
+  t,
+  attach,
+  busy,
+  value,
+}: {
+  t: T
+  attach: SurfaceControls['attach']
+  busy: boolean
+  value?: string
+}) {
+  return (
+    <label className="vl-input vl-wide-menu">
+      {t('全幅 RANS の計算例', 'Full-span RANS cases')}
+      <select
+        data-viscous-demo
+        disabled={busy}
+        value={value ?? ''}
+        onChange={(e) => {
+          const key = e.target.value
+          if (isViscous(key)) attach(undefined, key)
+        }}
+      >
+        <option value="" disabled>
+          {t('機体を選択', 'Select airframe')}
+        </option>
+        {viscousStudies.map((s) => (
+          <option key={s.id} value={s.id}>
+            {studyName(s, t)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 
 function Value({
   name,
@@ -70,21 +107,26 @@ export function SurfacePanel({
       {local && (
         <fieldset data-stl-active disabled={busy}>
           <h4>
-            {local.demo === 'bwb35'
-              ? 'Creative Mode · BWB'
-              : crm
-                ? crm.folder === 'rans'
-                  ? 'NASA CRM · DPW5'
-                  : crm.folder === 'vertical' || crm.folder === 'elastic'
-                    ? 'CRM · ONERA VTP'
-                    : 'NASA CRM · DPW6'
-                : t('ローカル形状', 'Local geometry')}
+            {isViscous(local.demo)
+              ? 'RANS · ' + studyName(viscousCases[local.demo], t)
+              : local.demo === 'bwb35'
+                ? 'Creative Mode · BWB'
+                : crm
+                  ? crm.folder === 'rans'
+                    ? 'NASA CRM · DPW5'
+                    : crm.folder === 'vertical' || crm.folder === 'elastic'
+                      ? 'CRM · ONERA VTP'
+                      : 'NASA CRM · DPW6'
+                  : t('ローカル形状', 'Local geometry')}
             <span>STL</span>
           </h4>
           <div className="vl-stl-info">
             {(local.triangles.length / 10).toLocaleString('en-US')} {t('三角形', 'triangles')} ·
             SHA256 {local.geometry.sha256.slice(0, 8)}…
           </div>
+          {isViscous(local.demo) && (
+            <ViscousMenu t={t} attach={attach} busy={busy} value={local.demo} />
+          )}
           {crm && (
             <label className="vl-input">
               {t('研究機の構成', 'Configuration')}
@@ -365,8 +407,8 @@ export function SurfacePanel({
         </p>
         <p>
           {t(
-            'SU2の圧力連携では、STL・JSONと必要に応じてTETを同時に開きます。',
-            'For SU2 loads, select the STL and JSON together, plus the optional TET mesh.',
+            'SU2の荷重にはSTL・JSONと必要に応じてTETを選択します。プリズム格子の断面には同じ結果のflow.fields.jsonとflow.vtk.gzも追加します。',
+            'Select STL, JSON and optional TET together. For hybrid flow sections include flow.fields.json and flow.vtk.gz from that result.',
           )}
         </p>
         <input
@@ -375,7 +417,7 @@ export function SurfacePanel({
           ref={input}
           data-stl-file
           multiple
-          accept=".stl,.json,.tet"
+          accept=".stl,.json,.tet,.vtk,.gz"
           aria-label={t('STLと条件JSON', 'STL and JSON')}
           disabled={busy}
           onChange={(e) => {
@@ -465,6 +507,7 @@ export function SurfacePanel({
           <Box />
           {t('主翼・胴体の壁面摩擦 · RANS', 'Wing–body skin friction · RANS')}
         </button>
+        <ViscousMenu t={t} attach={attach} busy={busy} />
         <p>
           {t(
             '端末内で処理します。閉じると形状は破棄されます。',

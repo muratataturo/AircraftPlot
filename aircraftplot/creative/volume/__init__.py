@@ -8,7 +8,8 @@ loads its optional WebAssembly runtime only when a solve is requested.
 
 from array import array
 from dataclasses import dataclass
-from math import ceil, cos, radians, sin
+from hashlib import sha256
+from math import ceil, cos, isfinite, radians, sin
 
 from .. import analyze, validate
 from .engine import Kernel, SolverError, facets
@@ -32,11 +33,22 @@ __all__ = [
     "Result",
     "SolverError",
     "Surface",
+    "TemperatureFrame",
     "settings",
     "simulate",
     "solve",
     "validate_volume",
 ]
+
+
+@dataclass(frozen=True)
+class TemperatureFrame:
+    """Nodal temperatures in original .tet order for one static response."""
+
+    tetra_sha256: str
+    seconds: float
+    reference_c: float
+    values: array
 
 
 @dataclass
@@ -91,6 +103,14 @@ def solid_parameters(d, s, surface=None):
     kind = 4 if s["mode"] == "heat" else 2 if coupled else int(s["load"] == "wing")
     if surface is not None and coupled and surface.pressure is not None:
         kind = 5
+    if (
+        surface is not None
+        and surface.tetra
+        and not surface.pressure
+        and s["mode"] == "solid"
+        and s["pressureGrid"] == "tet4"
+    ):
+        kind = 6
     mass = surface.mass_kg if surface is not None else d["mass"]
     if s["support"] == "inertia" and s["inertiaKg"]:
         mass = s["inertiaKg"]
@@ -128,6 +148,10 @@ def capture(m, info, solid, fluid):
             spec.update(NodalMass=("d", n), Payload=("d", n), Inertia=("d", 3 * n))
         if info["ptrTetra"]:
             del spec["Hex"]
+            if info["ptrNodeTemp"]:
+                spec.update(NodeTemp=("d", n), HeatFlux=("d", 3 * e))
+                if info["ptrFaceHeat"]:
+                    spec.update(FaceHeat=("d", int(info["skinFaces"])))
             spec.update(
                 Tets=("i", 4 * e), Boundary=("i", int(info["skinFaces"]) * 3), Volumes=("d", e)
             )
@@ -142,7 +166,9 @@ def capture(m, info, solid, fluid):
         if info["ptrPlastic"]:
             spec["Plastic"] = ("d", e)
     if info["ptrTemperature"]:
-        spec.update(Temperature=("d", e), HeatSource=("d", e), Cooling=("d", e))
+        spec.update(Temperature=("d", e))
+        if info["ptrHeatSource"]:
+            spec.update(HeatSource=("d", e), Cooling=("d", e))
     if fluid:
         spec.update(Flow=("f", 4 * v), FaceCp=("d", 6 * e), PressureLoad=("d", 6 * e))
     return {
@@ -175,7 +201,15 @@ def stress_diagnostics(values, volumes, elements, held):
 
 
 def simulate(
-    d, values=None, *, engineering=None, budget=512, fields=True, progress=None, on_equilibrium=None
+    d,
+    values=None,
+    *,
+    engineering=None,
+    budget=512,
+    fields=True,
+    progress=None,
+    on_equilibrium=None,
+    temperature_frame=None,
 ):
     """Run a study. Progress includes trial updates. on_equilibrium receives
     a separate solid Result for each accepted quasi-static load increment only.
@@ -216,9 +250,33 @@ def simulate(
     trace = {"flow": [], "heat": [], "solid": []}
     if progress:
         progress("mesh", info.copy())
-    fitted = bool(external and s["pressureGrid"] == "tet4")
+    thermal_only = bool(
+        surface is not None
+        and surface.tetra
+        and not surface.pressure
+        and s["mode"] == "solid"
+        and s["pressureGrid"] == "tet4"
+    )
+    if surface is not None and surface.tetra and not surface.pressure and (
+        not thermal_only or temperature_frame is None or s["gLoad"] != 0 or s["skinThicknessMm"]
+    ):
+        raise ValueError("For a bare TET4 solid use a temperature frame and zero g-load")
+    fitted = thermal_only or bool(external and s["pressureGrid"] == "tet4")
     if s["mode"] == "coupled" and s["pressureGrid"] == "tet4" and not (fitted and surface.tetra):
         raise ValueError("Supply a matching .tet file and pressure field to use TET4")
+    combined = s["thermalLoad"] != "off"
+    if temperature_frame is not None and (
+        combined
+        or not fitted
+        or not isinstance(temperature_frame, TemperatureFrame)
+        or temperature_frame.tetra_sha256 != sha256(surface.tetra).hexdigest()
+        or not isfinite(temperature_frame.seconds)
+        or temperature_frame.seconds < 0
+        or len(temperature_frame.values) != int.from_bytes(surface.tetra[40:44], "little")
+    ):
+        raise ValueError("Use one temperature frame from the same TET4 grid without steady heating")
+    if combined and not fitted:
+        raise ValueError("Combined heating requires paired TET4 and external aerodynamic loads")
     if s["skinThicknessMm"] and not fitted:
         raise ValueError("A bonded skin requires an external load and fitted TET4 model")
     if solid and not fitted and info["components"] > 1:
@@ -259,12 +317,18 @@ def simulate(
         )
         if "motionM" in external:
             motion = wall_motion(surface.triangles, external["motionM"])
-            m.call("skin_motion", m.doubles(motion), len(motion))
+            # Viscous loads are already integrated on the moved wall.
+            if "vectors" not in external:
+                m.call("skin_motion", m.doubles(motion), len(motion))
         if "vectors" in external:
             z = external["vectors"]
-            m.call("skin_traction", m.doubles(z), len(z) // 9, int(s["wallLoad"] == "total"))
-        if fitted:
-            m.tetra_mesh(surface.tetra)
+            if "normalViscous" in external and s["wallLoad"] == "total":
+                z = z.copy()
+                for i, v in enumerate(external["normalViscous"]):
+                    z[9 * (i // 3) + 4 + i % 3] += v
+            m.call("skin_traction", m.doubles(z), len(z) // 9, int(s["wallLoad"] != "pressure"))
+    if fitted:
+        m.tetra_mesh(surface.tetra)
     if solid:
         if s["support"] == "inertia":
             m.call(
@@ -279,6 +343,34 @@ def simulate(
                 int(s["payloadLayout"] == "pair"),
             )
         m.call("fem_init", *solid_parameters(d, s, surface))
+        if temperature_frame is not None:
+            m.call(
+                "tet_snapshot",
+                m.doubles(temperature_frame.values),
+                len(temperature_frame.values),
+                temperature_frame.reference_c,
+                s["alphaMicro"] * 1e-6,
+                s["conductivity"],
+            )
+        if combined:
+            heat = True
+            m.call(
+                "tet_heat",
+                s["heatKw"] * 1000,
+                s["ambientC"],
+                s["conductivity"],
+                s["film"],
+                s["alphaMicro"] * 1e-6,
+                0 if s["thermalLoad"] == "uniform" else 1 + int(s["payloadLayout"] == "pair"),
+                s["payloadXPct"] / 100,
+                s["payloadYPct"] / 100,
+                s["payloadZPct"] / 100,
+                s["payloadRadiusPct"] / 100,
+            )
+            info = m.info()
+            trace["heat"].append(record(info, HEAT_COLUMNS))
+            if progress:
+                progress("heat", info.copy())
         if s["skinThicknessMm"]:
             m.call(
                 "membrane_init",
@@ -346,6 +438,8 @@ def simulate(
             data["CFDMotion"] = motion
         if "vectors" in external:
             data["Tractions"] = array("d", external["vectors"])
+            if "normalViscous" in external:
+                data["NormalViscous"] = array("d", external["normalViscous"])
     stats = {k: v for k, v in info.items() if not k.startswith("ptr")}
     if fitted:
         count = int(info["solidCells"])
@@ -381,6 +475,12 @@ def simulate(
         flowState=("settled" if settled(trace["flow"]) else "snapshot") if fluid else "off",
         solidState="converged" if solid else "off",
     )
+    if temperature_frame is not None:
+        stats.update(
+            heatState="prescribed",
+            thermalSeconds=temperature_frame.seconds,
+            referenceC=temperature_frame.reference_c,
+        )
     if external:
         stats.update(
             flowState="external",

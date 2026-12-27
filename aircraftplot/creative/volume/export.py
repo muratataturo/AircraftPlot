@@ -61,6 +61,12 @@ def skin(result):
 def vtk(result, kind):
     """Return bytes. Cell order is VTK_HEXAHEDRON; the fluid grid is x-fastest."""
     info, f = result.stats, result.fields
+    thermal_name = (
+        "temperature_C" if "NodeTemp" in f and "HeatSource" not in f else "steady_temperature_C"
+    )
+    if kind == "heat" and "NodeTemp" in f:
+        # Preserve the fitted grid and its nodal temperatures.
+        kind = "solid"
     if {
         "solid": "Tets" if "Tets" in f else "Hex",
         "flow": "Flow",
@@ -120,17 +126,39 @@ def vtk(result, kind):
                     for i, k in enumerate(owner)
                     for j in range(3)
                 )
+            normal = f.get("NormalViscous")
+            if normal is not None:
+                line("VECTORS reference_normal_viscous_N double")
+                data(
+                    q * normal[k // 3 + j] if i == rows[k] else 0
+                    for i, k in enumerate(owner)
+                    for j in range(3)
+                )
             line("VECTORS applied_N double")
-            total = result.inputs["wallLoad"] == "total"
+            shear = result.inputs["wallLoad"] != "pressure"
+            total = normal is not None and result.inputs["wallLoad"] == "total"
             data(
-                q * (rows[k + 1 + j] + (rows[k + 4 + j] if total else 0)) if i == rows[k] else 0
+                q
+                * (
+                    rows[k + 1 + j]
+                    + (rows[k + 4 + j] if shear else 0)
+                    + (normal[k // 3 + j] if total else 0)
+                )
+                if i == rows[k]
+                else 0
                 for i, k in enumerate(owner)
                 for j in range(3)
             )
+        if "NodeTemp" in f:
+            scalar(thermal_name, (f["NodeTemp"][i] for i in f["Boundary"]))
         if "SkinMises" in f:
             line("VECTORS bonded_displacement_m double")
             data(f["Disp"][3 * i + j] for i in f["Boundary"] for j in range(3))
+        if "SkinMises" in f or "FaceHeat" in f:
             line(f"CELL_DATA {e}")
+        if "FaceHeat" in f:
+            scalar("rejected_W", f["FaceHeat"])
+        if "SkinMises" in f:
             scalar("membrane_von_Mises_MPa", f["SkinMises"])
             scalar("membrane_area_m2", f["SkinArea"])
             scalar("membrane_thickness_stretch", f["SkinStretch"])
@@ -188,6 +216,8 @@ def vtk(result, kind):
             data(f["Inertia"])
             scalar("nodal_mass_kg", f["NodalMass"])
             scalar("payload_mass_kg", f["Payload"])
+        if "NodeTemp" in f:
+            scalar("nodal_temperature_C", f["NodeTemp"])
         scalar("clamped", f["Held"], "B")
         line(f"CELL_DATA {e}")
         scalar("peak_von_Mises_MPa", f["Mises"])
@@ -196,7 +226,13 @@ def vtk(result, kind):
         if "Plastic" in f:
             scalar("peak_equivalent_plastic_strain_pct", f["Plastic"])
         if "Temperature" in f:
-            scalar("steady_temperature_C", f["Temperature"])
+            scalar(thermal_name, f["Temperature"])
+        if "NodeTemp" in f:
+            line("VECTORS heat_flux_W_m2 double")
+            data(f["HeatFlux"])
+        if "HeatSource" in f:
+            scalar("source_W", f["HeatSource"])
+            scalar("rejected_W", f["Cooling"])
         if "Tets" in f:
             scalar("volume_m3", f["Volumes"])
         else:

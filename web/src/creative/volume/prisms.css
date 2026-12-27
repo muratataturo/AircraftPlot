@@ -1,0 +1,142 @@
+.sa-job {
+  border: var(--outline);
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 12px;
+  padding: 12px 15px;
+}
+.sa-job > summary {
+  cursor: pointer;
+  font-weight: 650;
+  line-height: 1.8;
+}
+.sa-job > summary svg {
+  vertical-align: middle;
+  margin: 0 5px;
+}
+.sa-job > summary small {
+  color: var(--muted);
+  margin-left: 7px;
+  font: 500 11px var(--mono);
+}
+.sa-job fieldset {
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.sa-job legend {
+  font: 550 12px var(--mono);
+  margin-bottom: 10px;
+}
+.sa-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 10px;
+}
+.sa-goal {
+  margin-top: 12px;
+}
+.sa-inputs label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  min-width: 0;
+}
+.sa-inputs select,
+.sa-inputs input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: var(--outline);
+  border-radius: 5px;
+  color: inherit;
+  background: var(--paper);
+  font: 500 13px var(--mono);
+}
+.sa-metrics,
+.sa-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+.sa-metrics span {
+  color: var(--muted);
+}
+.sa-metrics b {
+  font: 600 13px var(--mono);
+}
+.sa-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sa-tools code {
+  min-width: 0;
+  flex: 1 1 280px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  color: #c8f6ec;
+  background: #122e37;
+  border-radius: 7px;
+  font: 12px/1.6 var(--mono);
+  user-select: all;
+}
+.sa-job [role='alert'] {
+  color: #ad4526;
+}
+
+.sa-pack {
+  padding: 12px;
+  margin: 12px 0;
+  border: var(--outline);
+  border-radius: 8px;
+  background: var(--tint);
+}
+.sa-pack strong,
+.sa-flight {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sa-pack strong {
+  color: var(--accent);
+}
+.sa-pack label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  max-width: 100%;
+}
+.sa-pack select {
+  max-width: 100%;
+  min-width: 0;
+  border: var(--outline);
+  border-radius: 6px;
+  background: var(--paper);
+  padding: 6px;
+  color: inherit;
+  font: inherit;
+}
+.sa-flight {
+  margin-bottom: 10px;
+}
+.sa-inputs input[readonly] {
+  opacity: 0.78;
+}
+.sa-pack p:last-child {
+  margin-bottom: 0;
+}
+
+.sa-follow {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 14px;
+  overflow-wrap: anywhere;
+}
+.sa-follow > a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { IconButton, query, type Locale } from '../../common'
 import { app, destination } from '../../creativeHost'
+import { ModeStudy } from '../volume/ModeStudy'
 import { Mini } from '../Drawing'
 import { href } from '../catalog'
 import { saveCases } from '../metrics'
@@ -459,6 +460,7 @@ export default function Engineering({
                 </p>
               </section>
             )}
+            {active === 'structure' && <ModeStudy {...props} address={() => link()} />}
             <Panel {...props} />
             <div className="en-links">
               {concrete && (

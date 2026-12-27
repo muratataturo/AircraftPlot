@@ -28,7 +28,9 @@ const scalar = colorMap(spectrum),
 
 // Depth-tested rasterisation and element picking also work on devices without WebGL.
 export function drawWing(canvas: HTMLCanvasElement, m: Wing, view: View, selection: number) {
-  const g = canvas.getContext('2d')!
+  // Use one raster backend for the projected outline and the CPU depth buffer.
+  // A GPU to CPU switch on pixel reads otherwise perturbs repeat camera views.
+  const g = canvas.getContext('2d', { willReadFrequently: true })!
   const w = canvas.width,
     h = canvas.height
   const pixels = g.createImageData(w, h),

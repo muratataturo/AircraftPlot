@@ -1,0 +1,2 @@
+id,series,parallel,cells,kg,endSoc,lossKwh,evaluated,passes,resolution,film,maxStepS,contactScale,peakCellC,peakTimeS,targetC
+w55977291,85,6,510,44.625,20.779540943890375,0.027724516767678575,12,1,24,25,5,0.5,25.0,0.0,49.0

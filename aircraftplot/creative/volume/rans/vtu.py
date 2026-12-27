@@ -8,9 +8,9 @@ def fields(path, vtk_type=10):
     """Use the byte count prefix of each array. Raw streams can contain newlines."""
     import numpy as np
 
-    if vtk_type not in (9, 10, 12) or path.stat().st_size > 320 * 1024**2:
+    if vtk_type not in (5, 9, 10, 12, (10, 13)) or path.stat().st_size > 320 * 1024**2:
         raise ValueError("Unexpected SU2 cell type or VTU size")
-    width = {9: 4, 10: 4, 12: 8}[vtk_type]
+    widths = {5: 3, 9: 4, 10: 4, 12: 8, 13: 6}
     blob = path.read_bytes()
     opening = b'<AppendedData encoding="raw">'
     head, sep, payload = blob.partition(opening)
@@ -38,16 +38,28 @@ def fields(path, vtk_type=10):
         if offset + size > len(raw) or size % np.dtype(dtype).itemsize:
             raise ValueError("Truncated VTU array")
         data = np.frombuffer(raw[offset : offset + size], dtype=dtype)
-        result[item.get("Name") or "Points"] = data if dim == 1 else data.reshape(-1, dim)
+        key = item.get("Name") or "Points"
+        if key in result or dim not in (1, 3):
+            raise ValueError("Duplicate or unsupported field")
+        result[key] = data if dim == 1 else data.reshape(-1, dim)
+    types = result["types"]
+    if types.shape != (e,):
+        raise ValueError("Unexpected SU2 cell count")
+    if vtk_type == (10, 13):
+        if not np.array_equal(np.unique(types), [10, 13]):
+            raise ValueError("Expected a mixed tetrahedron/prism mesh")
+        offsets = np.cumsum(np.where(types == 10, 4, 6))
+    else:
+        if not np.all(types == vtk_type):
+            raise ValueError("Unexpected SU2 cell type")
+        offsets = widths[vtk_type] * np.arange(1, e + 1)
     if not (
         result["Points"].shape == (n, 3)
         and np.isfinite(result["Points"]).all()
-        and result["connectivity"].shape == (width * e,)
+        and result["connectivity"].shape == (offsets[-1],)
         and np.min(result["connectivity"]) >= 0
         and np.max(result["connectivity"]) < n
-        and np.array_equal(result["offsets"], width * np.arange(1, e + 1))
-        and result["types"].shape == (e,)
-        and np.all(result["types"] == vtk_type)
+        and np.array_equal(result["offsets"], offsets)
     ):
         raise ValueError("Unexpected SU2 connectivity or element type")
     for key in (

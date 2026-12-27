@@ -1,0 +1,99 @@
+{
+  "schema": "aero-study/1",
+  "settings": {
+    "profile": "manual",
+    "cooldownMin": 0,
+    "cellAh": 3,
+    "cellV": 3.6,
+    "cellCp": 1100,
+    "lowBusV": 320,
+    "highBusV": 538,
+    "fullV": 4.2,
+    "cellGrams": 46,
+    "cellMl": 16.6,
+    "overheadPct": 40,
+    "initialC": 25,
+    "cellMohm": 12,
+    "cellUA": 0.08,
+    "cellAmps": 15,
+    "maxCellC": 50,
+    "budgetKg": 415,
+    "budgetL": 230,
+    "maxParallel": 100,
+    "reservePct": 20,
+    "objective": "mass",
+    "coupling": "off"
+  },
+  "segments": [
+    {
+      "minutes": 10.0,
+      "powerKw": 11.008,
+      "ambientC": 25
+    },
+    {
+      "minutes": 2.0,
+      "powerKw": 0.0,
+      "ambientC": 25
+    },
+    {
+      "minutes": 0.5,
+      "powerKw": 131.8912,
+      "ambientC": 25
+    },
+    {
+      "minutes": 1.0,
+      "powerKw": 0.0,
+      "ambientC": 25
+    },
+    {
+      "minutes": 1.6666666666666667,
+      "powerKw": 131.8912,
+      "ambientC": 25
+    },
+    {
+      "minutes": 9.0,
+      "powerKw": 131.8912,
+      "ambientC": 25
+    },
+    {
+      "minutes": 5.0,
+      "powerKw": 98.91839999999999,
+      "ambientC": 25
+    },
+    {
+      "minutes": 7.5,
+      "powerKw": 65.9456,
+      "ambientC": 25
+    },
+    {
+      "minutes": 3.0,
+      "powerKw": 0.0,
+      "ambientC": 25
+    },
+    {
+      "minutes": 1.5,
+      "powerKw": 131.8912,
+      "ambientC": 25
+    },
+    {
+      "minutes": 1.5,
+      "powerKw": 98.91839999999999,
+      "ambientC": 25
+    },
+    {
+      "minutes": 3.0,
+      "powerKw": 0.0,
+      "ambientC": 25
+    },
+    {
+      "minutes": 1.0,
+      "powerKw": 16.4864,
+      "ambientC": 25
+    },
+    {
+      "minutes": 10.0,
+      "powerKw": 11.008,
+      "ambientC": 25
+    }
+  ]
+}

@@ -44,6 +44,7 @@ ERRORS = [
     "temperature outside model range, reduce heat or improve cooling",
     "added mass requires at least four nodes per region, move the centre or increase its radius",
     "total mass must be greater than the skin and payload masses together",
+    "modal subspace limit reached before all eigenpairs converged",
 ]
 
 
@@ -70,8 +71,10 @@ def facets(design, blades=False):
     return data
 
 
-@lru_cache(maxsize=1)
-def _binary():
+@lru_cache(maxsize=2)
+def _binary(name="kernel"):
+    if name not in ("kernel", "modes"):
+        raise ValueError("Unknown solid kernel")
     try:
         import wasmtime
     except ImportError as e:
@@ -79,7 +82,7 @@ def _binary():
             "Install wasmtime (or the project's volume extra) to run full airframe analyses."
         ) from e
     engine = wasmtime.Engine()
-    return wasmtime, engine, wasmtime.Module.from_file(engine, BASE / "kernel.wasm")
+    return wasmtime, engine, wasmtime.Module.from_file(engine, BASE / (name + ".wasm"))
 
 
 def little(a):
@@ -91,8 +94,8 @@ def little(a):
 class Kernel:
     """One instance owns the complete simulation and its memory."""
 
-    def __init__(self, budget=384):
-        wt, engine, module = _binary()
+    def __init__(self, budget=384, *, binary="kernel"):
+        wt, engine, module = _binary(binary)
         self.store = wt.Store(engine)
         self.store.set_limits(memory_size=budget * 1048576)
         self.exports = wt.Instance(self.store, module, []).exports(self.store)

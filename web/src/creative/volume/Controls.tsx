@@ -5,6 +5,7 @@ import { app } from '../../creativeHost'
 import type { Draft, T } from '../types'
 import type { SurfaceControls } from './stl'
 import { Coupling } from './Coupling'
+import { PackLoad } from './PackLoad'
 import { SurfacePanel } from './SurfacePanel'
 import {
   cases,
@@ -147,6 +148,35 @@ export function Controls({
     heat = s.mode === 'heat'
   const gross = local?.geometry.massKg ?? draft.d.mass
   const issue = webLimit(s)
+  const placement = (
+    <>
+      <label className="vl-input">
+        {t('搭載位置', 'Placement')}
+        <select
+          data-volume-choice="payloadLayout"
+          value={s.payloadLayout}
+          onChange={(e) =>
+            patch({
+              payloadLayout: e.target.value as Inputs['payloadLayout'],
+            })
+          }
+        >
+          <option value="single">{t('1か所', 'One region')}</option>
+          <option value="pair">{t('左右に等分', 'Split equally at ±y')}</option>
+        </select>
+      </label>
+      {num('payloadXPct')}
+      {num('payloadYPct')}
+      {num('payloadZPct')}
+      {num('payloadRadiusPct')}
+      <p>
+        {t(
+          '構造格子を囲む箱の最小から最大へ x, z は0〜100%、y は左端−100%、中央0%、右端100%です。球内の4節点以上に、中心ほど大きな重みを与えます。',
+          'Use the solid mesh bounds. x and z run from 0 to 100%, y from −100% at the left edge through 0 to +100% at the right. The spherical region needs at least four nodes. Weights taper to zero at the edge.',
+        )}
+      </p>
+    </>
+  )
   const available = Object.hasOwn(cases, draft.id)
   return (
     <form
@@ -251,7 +281,7 @@ export function Controls({
                   }
                 >
                   <option value="tet4">{t('四面体', 'TET4')}</option>
-                  <option disabled={s.skinThicknessMm > 0} value="hex8">
+                  <option disabled={s.skinThicknessMm > 0 || s.thermalLoad !== 'off'} value="hex8">
                     {t('六面体', 'HEX8')}
                   </option>
                 </select>
@@ -356,6 +386,55 @@ export function Controls({
               )}
             </div>
           )}
+          {fitted && (
+            <div className="vl-group" data-thermal-load>
+              <h4>
+                {t('空気力と発熱', 'Air loads and heat')}
+                <span>TET4</span>
+              </h4>
+              <label className="vl-input">
+                {t('内部発熱', 'Heat source')}
+                <select
+                  data-volume-choice="thermalLoad"
+                  value={s.thermalLoad}
+                  onChange={(e) => patch({ thermalLoad: e.target.value as Inputs['thermalLoad'] })}
+                >
+                  <option value="off">{t('なし', 'Off')}</option>
+                  <option value="uniform">{t('体積に比例', 'Uniform by volume')}</option>
+                  <option value="station">{t('搭載位置に集中', 'At payload station')}</option>
+                </select>
+              </label>
+              {draft.d.energy === 'battery' && (
+                <PackLoad t={t} draft={draft} apply={(p) => patch(p)} />
+              )}
+              {s.thermalLoad !== 'off' && (
+                <>
+                  {num('heatKw')}
+                  {num('ambientC')}
+                  {num('conductivity')}
+                  {num('film')}
+                  {num('alphaMicro')}
+                  {s.thermalLoad === 'station' &&
+                    (s.support === 'inertia' && s.payloadKg > 0 ? (
+                      <p>
+                        {t(
+                          '下の搭載物と同じ位置・範囲で発熱します。',
+                          'Heat uses the payload positions and radius below.',
+                        )}
+                      </p>
+                    ) : (
+                      placement
+                    ))}
+                  <p>
+                    {t(
+                      '四面体で熱伝導を解きます。熱伝達率は一様な指定値です。外板を使う場合は内部と同じ表面温度と線膨張係数を仮定します。',
+                      'Heat conducts through the solid with a prescribed uniform film coefficient. A bonded skin shares the core surface temperature and expansion coefficient.',
+                    )}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           {flow && (
             <div className="vl-group">
               <h4>
@@ -409,7 +488,14 @@ export function Controls({
                             })
                           }
                         >
-                          <option value="total">{t('圧力と摩擦', 'Pressure + shear')}</option>
+                          <option value="total">
+                            {local.pressure.normalViscous
+                              ? t('圧力＋摩擦＋粘性法線応力', 'Pressure + shear + normal stress')
+                              : t('圧力と摩擦', 'Pressure + shear')}
+                          </option>
+                          {local.pressure.normalViscous && (
+                            <option value="shear">{t('圧力＋摩擦', 'Pressure + shear')}</option>
+                          )}
                           <option value="pressure">{t('圧力のみ', 'Pressure only')}</option>
                         </select>
                       </label>
@@ -535,35 +621,7 @@ export function Controls({
                   </p>
                   {!s.inertiaKg && !gross && s.mode !== 'solid' && num('solidDensity')}
                   {num('payloadKg')}
-                  {s.payloadKg > 0 && (
-                    <>
-                      <label className="vl-input">
-                        {t('搭載位置', 'Placement')}
-                        <select
-                          data-volume-choice="payloadLayout"
-                          value={s.payloadLayout}
-                          onChange={(e) =>
-                            patch({
-                              payloadLayout: e.target.value as Inputs['payloadLayout'],
-                            })
-                          }
-                        >
-                          <option value="single">{t('1か所', 'One region')}</option>
-                          <option value="pair">{t('左右に等分', 'Split equally at ±y')}</option>
-                        </select>
-                      </label>
-                      {num('payloadXPct')}
-                      {num('payloadYPct')}
-                      {num('payloadZPct')}
-                      {num('payloadRadiusPct')}
-                      <p>
-                        {t(
-                          '構造格子を囲む箱の最小から最大へ x, z は0〜100%、y は左端−100%、中央0%、右端100%です。球内の4節点以上に、中心ほど大きく質量を配分します。',
-                          'Use the solid mesh bounds. x and z run from 0 to 100%, y from −100% at the left edge through 0 to +100% at the right. The spherical region needs at least four nodes. Weights taper to zero at the edge.',
-                        )}
-                      </p>
-                    </>
-                  )}
+                  {s.payloadKg > 0 && placement}
                 </>
               )}
             </div>

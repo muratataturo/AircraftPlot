@@ -1,3 +1,4 @@
+import { isViscous, viscousCases, type ViscousKey } from './viscous'
 import { checkedVolume, type Inputs } from './inputs'
 import meta from '../../generated/volume.json'
 
@@ -10,7 +11,13 @@ export type Geometry = {
   sha256: string
 }
 export type Pressure = {
-  schema: 'aero-pressure/1' | 'aero-traction/1' | 'aero-displaced/1'
+  schema:
+    | 'aero-pressure/1'
+    | 'aero-traction/1'
+    | 'aero-displaced/1'
+    | 'aero-viscous/1'
+    | 'aero-viscous-fsi/1'
+  normalViscous?: number[]
   motionM?: number[]
   solver: 'SU2 Euler' | 'SU2 RANS' | 'Euler 3D'
   method?: 'roe-muscl' | 'jst-sa' | 'roe-mirror' | 'roe-projected' | 'roe-limited'
@@ -61,9 +68,14 @@ export function transportCase(folder: string, mach: number, beta: number): CRM {
     return mach === 0.35 ? 'fin35' : beta < 0 ? 'fin85n' : beta > 0 ? 'fin85p' : 'fin85'
   return mach === 0.35 ? 'crm35m' : beta < 0 ? 'ref85n' : beta > 0 ? 'ref85p' : 'crm85m'
 }
-type Research = CRM | 'bwb35'
-export const isResearch = (key?: string | null): key is Research => key === 'bwb35' || isCRM(key)
+type Research = CRM | 'bwb35' | ViscousKey
+export const isResearch = (key?: string | null): key is Research =>
+  key === 'bwb35' || isCRM(key) || isViscous(key)
 export function transportInput(demo: Research, ext: string) {
+  if (isViscous(demo)) {
+    const geometry = viscousCases[demo].geometry
+    return (ext !== 'json' && geometry ? geometry : 'prisms/' + demo) + '/loads'
+  }
   if (demo === 'bwb35') return 'custom/' + (ext === 'json' ? demo : 'loads')
   const folder =
     ext === 'json' && (demo === 'ref85p' || demo === 'ref85n') ? 'lateral' : crmCases[demo].folder
@@ -72,6 +84,7 @@ export function transportInput(demo: Research, ext: string) {
 export const isCRM = (key?: string | null): key is CRM => !!key && Object.hasOwn(crmCases, key)
 export type Demo = 'stl' | 'su2' | Research
 export type LocalStudy = Surface & {
+  flow?: import('./fieldImport').LocalField
   name: string
   settings: Inputs
   demo?: Demo
@@ -105,6 +118,12 @@ const shared = [
   'pressurePa',
   'resolution',
   'wallLoad',
+  'thermalLoad',
+  'heatKw',
+  'conductivity',
+  'film',
+  'alphaMicro',
+  'ambientC',
   'law',
   'cycle',
   'steps',
@@ -144,7 +163,7 @@ export function researchLink(
     ? new URL('https://muratataturo.github.io/' + target + '/')
     : new URL(location.pathname, location.origin)
   url.search = new URLSearchParams({
-    creative: 'bwb',
+    creative: isViscous(demo) ? viscousCases[demo].design : 'bwb',
     lang,
     show: 'volume',
     case: demo,
@@ -156,6 +175,7 @@ export function researchLink(
     youngGpa: demo === 'bwb35' ? 0.7 : meta.defaults.youngGpa,
     pressureGrid: 'tet4',
     pressurePa: pressure.dynamicPa,
+    ...(isViscous(demo) ? viscousCases[demo].settings : {}),
   }
   const edited = shared.filter((k) => settings[k] !== initial[k])
   if (edited.length)
@@ -171,7 +191,10 @@ export type Request = {
   fem?: string
   recipe?: Blob
   recipeSHA256?: string
+  fieldIndex?: Blob
+  field?: Blob
   tetra?: Blob
+  thermalMesh?: string
   unit: Unit
   massKg: number
   areaM2: number
@@ -217,12 +240,19 @@ export function wallMotion(triangles: Float64Array, motion: number[]) {
 function checkedPressure(p: Pressure, triangles: Float64Array) {
   const n = (triangles.length / 10) * 3
   const valid = (x: number, lo: number, hi: number) => Number.isFinite(x) && x >= lo && x <= hi
-  if (p?.schema === 'aero-traction/1') {
+  if (
+    p?.schema === 'aero-traction/1' ||
+    p?.schema === 'aero-viscous/1' ||
+    p?.schema === 'aero-viscous-fsi/1'
+  ) {
     const full = p.domain === 'full'
+    const viscous = p.schema !== 'aero-traction/1'
+    const moved = p.schema === 'aero-viscous-fsi/1'
     if (
       p.solver !== 'SU2 RANS' ||
       p.method !== 'jst-sa' ||
-      Object.keys(p).length !== (full ? 15 : 14) ||
+      Object.keys(p).length !== (full ? 15 : 14) + Number(viscous) + Number(moved) ||
+      (viscous && !full) ||
       (full ? !valid(p.sideslip, -10, 10) : p.sideslip !== 0) ||
       !valid(p.reynolds!, 1e6, 3e7) ||
       !valid(p.logNu!, -50, 6) ||
@@ -232,6 +262,20 @@ function checkedPressure(p: Pressure, triangles: Float64Array) {
     )
       throw 25
     tractionOwners(triangles, p.vectors)
+    if (
+      viscous &&
+      (!Array.isArray(p.normalViscous) ||
+        p.normalViscous.length * 3 !== p.vectors.length ||
+        !p.normalViscous.every((v) => valid(v, -1e6, 1e6)))
+    )
+      throw 25
+    if (
+      moved &&
+      (!Array.isArray(p.motionM) ||
+        p.motionM.length * 3 !== p.vectors.length ||
+        !p.motionM.every((v) => valid(v, -1e4, 1e4)))
+    )
+      throw 25
   } else if (p?.solver === 'Euler 3D') {
     const moved = p.schema === 'aero-displaced/1'
     if (moved) {
@@ -381,7 +425,11 @@ export async function readSurface(
       }
   }
   if (request.tetra) {
-    if (!pressure || request.tetra.size < 56 || request.tetra.size > 10 * 1024 ** 2) throw 24
+    if (!pressure) {
+      if (recipe || !request.thermalMesh || unit !== 'm') throw 24
+      expectedMesh = request.thermalMesh
+    }
+    if (request.tetra.size < 56 || request.tetra.size > 10 * 1024 ** 2) throw 24
     tetra = await request.tetra.arrayBuffer()
     tetraSha256 = await digest(tetra)
     if (
@@ -393,7 +441,7 @@ export async function readSurface(
       throw 24
   } else if (settings.mode === 'coupled' && settings.pressureGrid === 'tet4') throw 24
   if (
-    settings.skinThicknessMm &&
+    (settings.skinThicknessMm || settings.thermalLoad !== 'off') &&
     (!tetra || settings.mode !== 'coupled' || settings.pressureGrid !== 'tet4')
   )
     throw 24

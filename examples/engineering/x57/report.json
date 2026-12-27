@@ -1,0 +1,883 @@
+{
+  "schema": "aero-x57-sfp/1",
+  "source": "https://ntrs.nasa.gov/citations/20260009425",
+  "article": "https://ntrs.nasa.gov/api/citations/20260009425/downloads/X57paper_final.pdf",
+  "supplement": "https://ntrs.nasa.gov/api/citations/20260009425/downloads/SI_final.pdf",
+  "reported": {
+    "energyKwh": 46.2,
+    "peakKw": 145
+  },
+  "fromSegments": {
+    "minutes": 56.666666666666664,
+    "energyKwh": 50.747164444444444,
+    "peakKw": 131.8912
+  },
+  "series": 128,
+  "parallel": 20,
+  "packs": 2,
+  "nodes": 1871,
+  "elements": 5526,
+  "volumeDifferencePct": 19.722677377516938,
+  "tetraSHA256": "0210bcb683b5824c3fd46eb3f3df45f60e5f20e514e06557835004388e90c78d",
+  "scenarios": [
+    {
+      "id": "reference",
+      "study": {
+        "schema": "aero-study/1",
+        "settings": {
+          "profile": "manual",
+          "cooldownMin": 0,
+          "cellAh": 3,
+          "cellV": 3.6,
+          "cellCp": 1100,
+          "lowBusV": 320,
+          "highBusV": 538,
+          "fullV": 4.2,
+          "cellGrams": 46,
+          "cellMl": 16.6,
+          "overheadPct": 40,
+          "initialC": 25,
+          "cellMohm": 12,
+          "cellUA": 0.08,
+          "cellAmps": 15,
+          "maxCellC": 50,
+          "budgetKg": 415,
+          "budgetL": 230,
+          "maxParallel": 100,
+          "reservePct": 0,
+          "objective": "mass",
+          "coupling": "off"
+        },
+        "segments": [
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          },
+          {
+            "minutes": 2.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 0.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.6666666666666667,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 9.0,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 5.0,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 7.5,
+            "powerKw": 65.9456,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 16.4864,
+            "ambientC": 25
+          },
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          }
+        ]
+      },
+      "pack": {
+        "state": "ok",
+        "series": 128,
+        "parallel": 40,
+        "cells": 5120,
+        "kg": 329.728,
+        "liters": 118.98879999999998,
+        "nominalKwh": 55.296,
+        "lossKwh": 1.0055947744959646,
+        "minBusV": 449.53360746357464,
+        "fullBusV": 537.6,
+        "peakA": 7.334890974235283,
+        "peakRate": 2.4449636580784277,
+        "endSoc": 6.407770509728728,
+        "peakC": 30.268458136225483,
+        "endC": 25.956940604853465
+      },
+      "result": {
+        "id": "reference",
+        "selection": "fixed",
+        "reservePct": 0,
+        "series": 128,
+        "parallel": 40,
+        "cells": 5120,
+        "nominalKwh": 55.296,
+        "kg": 329.728,
+        "lossKwh": 1.0055947744959646,
+        "peakC": 30.268458136225483,
+        "minBusV": 449.53360746357464,
+        "endSoc": 6.407770509728728,
+        "peakCellC": 31.004473722166267,
+        "peakTimeS": 1750.0,
+        "lastCellC": 28.123204595711133,
+        "feasible": 0,
+        "maxStepS": 5,
+        "steps": 680,
+        "cellErrorK": 5.099350012471859e-06,
+        "solidErrorK": 9.866328412044822e-06,
+        "imbalanceJ": 1.8449703929945827e-05
+      }
+    },
+    {
+      "id": "soc05",
+      "study": {
+        "schema": "aero-study/1",
+        "settings": {
+          "profile": "manual",
+          "cooldownMin": 0,
+          "cellAh": 3,
+          "cellV": 3.6,
+          "cellCp": 1100,
+          "lowBusV": 320,
+          "highBusV": 538,
+          "fullV": 4.2,
+          "cellGrams": 46,
+          "cellMl": 16.6,
+          "overheadPct": 40,
+          "initialC": 25,
+          "cellMohm": 12,
+          "cellUA": 0.08,
+          "cellAmps": 15,
+          "maxCellC": 50,
+          "budgetKg": 415,
+          "budgetL": 230,
+          "maxParallel": 100,
+          "reservePct": 5,
+          "objective": "mass",
+          "coupling": "off"
+        },
+        "segments": [
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          },
+          {
+            "minutes": 2.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 0.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.6666666666666667,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 9.0,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 5.0,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 7.5,
+            "powerKw": 65.9456,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 16.4864,
+            "ambientC": 25
+          },
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          }
+        ]
+      },
+      "pack": {
+        "state": "ok",
+        "series": 103,
+        "parallel": 49,
+        "cells": 5047,
+        "kg": 325.0268,
+        "liters": 117.29228000000002,
+        "nominalKwh": 54.5076,
+        "lossKwh": 1.020814203914922,
+        "minBusV": 361.59952261975224,
+        "fullBusV": 432.6,
+        "peakA": 7.4437519257668185,
+        "peakRate": 2.481250641922273,
+        "endSoc": 5.026127277004733,
+        "peakC": 30.425996442388424,
+        "endC": 25.98541300377955
+      },
+      "result": {
+        "id": "soc05",
+        "selection": "mass",
+        "reservePct": 5,
+        "series": 103,
+        "parallel": 49,
+        "cells": 5047,
+        "nominalKwh": 54.5076,
+        "kg": 325.0268,
+        "lossKwh": 1.020814203914922,
+        "peakC": 30.425996442388424,
+        "minBusV": 361.59952261975224,
+        "endSoc": 5.026127277004733,
+        "peakCellC": 31.17131155997608,
+        "peakTimeS": 1750.0,
+        "lastCellC": 28.189331855335155,
+        "feasible": 487,
+        "maxStepS": 5,
+        "steps": 680,
+        "cellErrorK": 5.279495834287218e-06,
+        "solidErrorK": 1.0051917261222343e-05,
+        "imbalanceJ": 1.842508208937943e-05
+      }
+    },
+    {
+      "id": "soc10",
+      "study": {
+        "schema": "aero-study/1",
+        "settings": {
+          "profile": "manual",
+          "cooldownMin": 0,
+          "cellAh": 3,
+          "cellV": 3.6,
+          "cellCp": 1100,
+          "lowBusV": 320,
+          "highBusV": 538,
+          "fullV": 4.2,
+          "cellGrams": 46,
+          "cellMl": 16.6,
+          "overheadPct": 40,
+          "initialC": 25,
+          "cellMohm": 12,
+          "cellUA": 0.08,
+          "cellAmps": 15,
+          "maxCellC": 50,
+          "budgetKg": 415,
+          "budgetL": 230,
+          "maxParallel": 100,
+          "reservePct": 10,
+          "objective": "mass",
+          "coupling": "off"
+        },
+        "segments": [
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          },
+          {
+            "minutes": 2.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 0.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.6666666666666667,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 9.0,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 5.0,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 7.5,
+            "powerKw": 65.9456,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 16.4864,
+            "ambientC": 25
+          },
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          }
+        ]
+      },
+      "pack": {
+        "state": "ok",
+        "series": 121,
+        "parallel": 44,
+        "cells": 5324,
+        "kg": 342.8656,
+        "liters": 123.72976000000001,
+        "nominalKwh": 57.4992,
+        "lossKwh": 0.9653749245717577,
+        "minBusV": 425.36789347102797,
+        "fullBusV": 508.20000000000005,
+        "peakA": 7.046905322983519,
+        "peakRate": 2.3489684409945064,
+        "endSoc": 10.063897638547658,
+        "peakC": 29.862889102101505,
+        "endC": 25.883611516871596
+      },
+      "result": {
+        "id": "soc10",
+        "selection": "mass",
+        "reservePct": 10,
+        "series": 121,
+        "parallel": 44,
+        "cells": 5324,
+        "nominalKwh": 57.4992,
+        "kg": 342.8656,
+        "lossKwh": 0.9653749245717577,
+        "peakC": 29.862889102101505,
+        "minBusV": 425.36789347102797,
+        "endSoc": 10.063897638547658,
+        "peakCellC": 30.57373089499451,
+        "peakTimeS": 1750.0,
+        "lastCellC": 27.950470899882866,
+        "feasible": 395,
+        "maxStepS": 5,
+        "steps": 680,
+        "cellErrorK": 4.637420865094555e-06,
+        "solidErrorK": 9.377363728191312e-06,
+        "imbalanceJ": 1.7396989278495312e-05
+      }
+    },
+    {
+      "id": "soc15",
+      "study": {
+        "schema": "aero-study/1",
+        "settings": {
+          "profile": "manual",
+          "cooldownMin": 0,
+          "cellAh": 3,
+          "cellV": 3.6,
+          "cellCp": 1100,
+          "lowBusV": 320,
+          "highBusV": 538,
+          "fullV": 4.2,
+          "cellGrams": 46,
+          "cellMl": 16.6,
+          "overheadPct": 40,
+          "initialC": 25,
+          "cellMohm": 12,
+          "cellUA": 0.08,
+          "cellAmps": 15,
+          "maxCellC": 50,
+          "budgetKg": 415,
+          "budgetL": 230,
+          "maxParallel": 100,
+          "reservePct": 15,
+          "objective": "mass",
+          "coupling": "off"
+        },
+        "segments": [
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          },
+          {
+            "minutes": 2.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 0.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.6666666666666667,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 9.0,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 5.0,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 7.5,
+            "powerKw": 65.9456,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 16.4864,
+            "ambientC": 25
+          },
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          }
+        ]
+      },
+      "pack": {
+        "state": "ok",
+        "series": 128,
+        "parallel": 44,
+        "cells": 5632,
+        "kg": 362.7008,
+        "liters": 130.88768000000002,
+        "nominalKwh": 60.8256,
+        "lossKwh": 0.9104021918180732,
+        "minBusV": 450.5816479843198,
+        "fullBusV": 537.6,
+        "peakA": 6.652572926875146,
+        "peakRate": 2.217524308958382,
+        "endSoc": 15.07265586157387,
+        "peakC": 29.333896550840734,
+        "endC": 25.78790109393492
+      },
+      "result": {
+        "id": "soc15",
+        "selection": "mass",
+        "reservePct": 15,
+        "series": 128,
+        "parallel": 44,
+        "cells": 5632,
+        "nominalKwh": 60.8256,
+        "kg": 362.7008,
+        "lossKwh": 0.9104021918180732,
+        "peakC": 29.333896550840734,
+        "minBusV": 450.5816479843198,
+        "endSoc": 15.07265586157387,
+        "peakCellC": 30.008952173043856,
+        "peakTimeS": 1750.0,
+        "lastCellC": 27.71916542440781,
+        "feasible": 287,
+        "maxStepS": 5,
+        "steps": 680,
+        "cellErrorK": 4.0414774922226115e-06,
+        "solidErrorK": 8.712013801925877e-06,
+        "imbalanceJ": 1.6055884771049023e-05
+      }
+    },
+    {
+      "id": "soc20",
+      "study": {
+        "schema": "aero-study/1",
+        "settings": {
+          "profile": "manual",
+          "cooldownMin": 0,
+          "cellAh": 3,
+          "cellV": 3.6,
+          "cellCp": 1100,
+          "lowBusV": 320,
+          "highBusV": 538,
+          "fullV": 4.2,
+          "cellGrams": 46,
+          "cellMl": 16.6,
+          "overheadPct": 40,
+          "initialC": 25,
+          "cellMohm": 12,
+          "cellUA": 0.08,
+          "cellAmps": 15,
+          "maxCellC": 50,
+          "budgetKg": 415,
+          "budgetL": 230,
+          "maxParallel": 100,
+          "reservePct": 20,
+          "objective": "mass",
+          "coupling": "off"
+        },
+        "segments": [
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          },
+          {
+            "minutes": 2.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 0.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.6666666666666667,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 9.0,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 5.0,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 7.5,
+            "powerKw": 65.9456,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 16.4864,
+            "ambientC": 25
+          },
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          }
+        ]
+      },
+      "pack": {
+        "state": "ok",
+        "series": 103,
+        "parallel": 58,
+        "cells": 5974,
+        "kg": 384.7256,
+        "liters": 138.83576000000002,
+        "nominalKwh": 64.5192,
+        "lossKwh": 0.856263440650713,
+        "minBusV": 363.05841676733434,
+        "fullBusV": 432.6,
+        "peakA": 6.263416854907495,
+        "peakRate": 2.0878056183024984,
+        "endSoc": 20.01849389779298,
+        "peakC": 28.841701562369618,
+        "endC": 25.69877825891415
+      },
+      "result": {
+        "id": "soc20",
+        "selection": "mass",
+        "reservePct": 20,
+        "series": 103,
+        "parallel": 58,
+        "cells": 5974,
+        "nominalKwh": 64.5192,
+        "kg": 384.7256,
+        "lossKwh": 0.856263440650713,
+        "peakC": 28.841701562369618,
+        "minBusV": 363.05841676733434,
+        "endSoc": 20.01849389779298,
+        "peakCellC": 29.480001327410033,
+        "peakTimeS": 1750.0,
+        "lastCellC": 27.496858112947315,
+        "feasible": 169,
+        "maxStepS": 5,
+        "steps": 680,
+        "cellErrorK": 3.4949088849600685e-06,
+        "solidErrorK": 8.060338576143522e-06,
+        "imbalanceJ": 1.375231659039855e-05
+      }
+    },
+    {
+      "id": "loss20",
+      "study": {
+        "schema": "aero-study/1",
+        "settings": {
+          "profile": "manual",
+          "cooldownMin": 0,
+          "cellAh": 3,
+          "cellV": 3.6,
+          "cellCp": 1100,
+          "lowBusV": 320,
+          "highBusV": 538,
+          "fullV": 4.2,
+          "cellGrams": 46,
+          "cellMl": 16.6,
+          "overheadPct": 40,
+          "initialC": 25,
+          "cellMohm": 12,
+          "cellUA": 0.08,
+          "cellAmps": 15,
+          "maxCellC": 50,
+          "budgetKg": 415,
+          "budgetL": 230,
+          "maxParallel": 100,
+          "reservePct": 20,
+          "objective": "loss",
+          "coupling": "off"
+        },
+        "segments": [
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          },
+          {
+            "minutes": 2.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 0.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.6666666666666667,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 9.0,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 5.0,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 7.5,
+            "powerKw": 65.9456,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 131.8912,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.5,
+            "powerKw": 98.91839999999999,
+            "ambientC": 25
+          },
+          {
+            "minutes": 3.0,
+            "powerKw": 0.0,
+            "ambientC": 25
+          },
+          {
+            "minutes": 1.0,
+            "powerKw": 16.4864,
+            "ambientC": 25
+          },
+          {
+            "minutes": 10.0,
+            "powerKw": 11.008,
+            "ambientC": 25
+          }
+        ]
+      },
+      "pack": {
+        "state": "ok",
+        "series": 113,
+        "parallel": 57,
+        "cells": 6441,
+        "kg": 414.80039999999997,
+        "liters": 149.68884,
+        "nominalKwh": 69.56280000000001,
+        "lossKwh": 0.7919588546077949,
+        "minBusV": 398.9350039466618,
+        "fullBusV": 474.6,
+        "peakA": 5.800144582107805,
+        "peakRate": 1.9333815273692683,
+        "endSoc": 25.90993562787546,
+        "peakC": 28.294433164526325,
+        "endC": 25.59959870507789
+      },
+      "result": {
+        "id": "loss20",
+        "selection": "loss",
+        "reservePct": 20,
+        "series": 113,
+        "parallel": 57,
+        "cells": 6441,
+        "nominalKwh": 69.56280000000001,
+        "kg": 414.80039999999997,
+        "lossKwh": 0.7919588546077949,
+        "peakC": 28.294433164526325,
+        "minBusV": 398.9350039466618,
+        "endSoc": 25.90993562787546,
+        "peakCellC": 28.887200711520293,
+        "peakTimeS": 1750.0,
+        "lastCellC": 27.24002679902577,
+        "feasible": 169,
+        "maxStepS": 5,
+        "steps": 680,
+        "cellErrorK": 2.896680317832079e-06,
+        "solidErrorK": 7.292089250654499e-06,
+        "imbalanceJ": 1.216307282447815e-05
+      }
+    }
+  ],
+  "files": {
+    "comparison.csv": "39226ba4ef21020e7803b4d100f020444fe13bec05a3004b7007cf2b357e78a2",
+    "history.csv": "95740144fe10f5894ed04c4c7d57d120e203454b188371f43020c11aa99cf454",
+    "losses.csv": "2dd74d004c898776be6c40445689d776d2458342787d3a58b4a0745f9c316017",
+    "segments.csv": "6ddf4559d2f72c0f66eaae3b95fc75229ecea2e274526d2f9f67b1437bc24a39",
+    "study.json": "49496540cc04684ca233cd8f4da3b580c8ac108b34e683a3d73d0a19833a6dfc"
+  }
+}

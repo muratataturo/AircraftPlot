@@ -1,0 +1,2 @@
+id,series,parallel,cells,kg,endSoc,lossKwh,evaluated,passes,resolution,film,maxStepS,contactScale,peakCellC,peakTimeS,targetC
+new-lift,138,73,10074,881.475,20.026829459163885,4.058032659359852,12,1,24,25,5,0.5,35.79101240740802,1912.9032258064497,49.0

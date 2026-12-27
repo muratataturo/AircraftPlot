@@ -1,0 +1,40 @@
+{
+  "schema": "aero-grid-survey/1",
+  "resolution": 24,
+  "scale": 8,
+  "saveHeat": true,
+  "count": 12288,
+  "source": "all",
+  "catalogSHA256": "1206a4624940cf0114daa8260eddff204820d7280d742803af4f9b8dc7695f36",
+  "sha256": {
+    "kernel": "e730c9c7ce2f23938af8ae4134c492e76eba3f8c31ef6e4eaffbe1eb18563bf7",
+    "paired": "d9b584a76fe98686281dda40419c702019b3084ddaeccf13c1ddc7c625be4fa6"
+  },
+  "states": {
+    "condition": {
+      "ok": 4726,
+      "reynolds": 398,
+      "noWing": 824,
+      "slow": 6316,
+      "fast": 24
+    },
+    "mesh": {
+      "ok": 12288
+    },
+    "prism": {
+      "ready": 4726,
+      "outside": 7562
+    },
+    "battery": {
+      "other": 12184,
+      "ok": 77,
+      "infeasible": 16,
+      "domain": 11
+    },
+    "transient": {
+      "noPack": 12211,
+      "solved": 77
+    }
+  },
+  "tableSHA256": "ea2da3ccb31558336007021ef72a7dd8bb1811f7ca10d7ecc95841d6bf2fc545"
+}

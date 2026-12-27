@@ -62,9 +62,11 @@ def mission(d, o, c, custom):
     else:
         if (o["wing"] and not o["fly"]) or (not o["wing"] and not o["hover"]):
             return {"state": "domain", "legs": []}
-        if d["energy"] == "glide" and mode != "electric":
+        conversion = mode == "electric" or mode == "drag"
+        if mode == "drag" and (not o["wing"] or not o["fly"]):
+            return {"state": "domain", "legs": []}
+        if d["energy"] == "glide" and not conversion:
             return {"state": "unpowered", "legs": []}
-        conversion = mode == "electric"
         aux = c["accessoryKw"]
         if d["layout"] == "solar":
             aux += d["load"] / 1000
@@ -73,7 +75,12 @@ def mission(d, o, c, custom):
             hover += aux
             legs.append(duty_leg("hoverOut", d["minutes"] / 2, hover, ambient))
         if o["fly"]:
-            cruise = o["usefulKw"] * 100 / c["electricEta"] if conversion else o["inputKw"]
+            if mode == "drag":
+                # Total CD at one operating point already includes induced drag.
+                drag_n = o["q"] * d["area"] * c["cruiseCd"]
+                cruise = drag_n * d["speed"] / (10 * c["electricEta"])
+            else:
+                cruise = o["usefulKw"] * 100 / c["electricEta"] if conversion else o["inputKw"]
             minutes = d["km"] * 1000 / (60 * d["speed"])
             legs.append(duty_leg("cruise", minutes, cruise + aux, ambient))
         if o["hover"]:

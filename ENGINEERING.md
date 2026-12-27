@@ -8,11 +8,23 @@
 
 - [太陽電池機の放熱比較](https://muratataturo.github.io/IAEA/?creative=solar&lang=ja&show=engineering&module=thermal&preset=solar) で、放熱係数と伝熱面積の積 UA を変更します。**熱応力** では、同じ温度履歴のもとで自由膨張と完全拘束を比較できます。
 - [4つの翼の比較](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=engineering&module=structure&compare=table6) で、応力とたわみを読み取ります。**弾塑性** では、初期降伏モーメントの105%まで負荷し、除荷後の曲率や断面内の残留応力を調べます。
+- [電池配置と振動・熱応力を比較](https://muratataturo.github.io/IAEA/examples/?study=modes&site=pair&modeN=48&mode=2&lang=ja) · [自分の機体で固有振動を計算](https://muratataturo.github.io/IAEA/?creative=bwb&show=engineering&module=structure&vibration=1&lang=ja)。**構造 → 全機の3D固有振動** で、電池を配置して次数や格子を選びます。表示するのは固定なし、初期応力なしの中実体近似です。[数値検査とCLI](examples/volume/prisms/#modes) を参照してください。 · [NASA X-57 の地上振動試験](https://muratataturo.github.io/IAEA/examples/?study=gvt&gvt=pairs&test=11&lang=ja)
 - [eVTOL の電池](https://muratataturo.github.io/IAEA/?creative=evlift&lang=ja&show=engineering&module=battery&preset=evlift) で、最小搭載質量と最小損失を切り替えます。質量を反復計算したいときは「搭載質量を最小化」を選び、乗員・搭載物を含む電池以外の質量を指定します。
 
 「基準に追加」で3案まで保持できます。比較時に「編集中の解析条件を全案に適用」を選ぶと、指定区間と明示的な設定値を一時的に共通化します。未指定の初期値は各機体から算出します。同じ桁板厚に揃える場合は、先に板厚を入力してください。変更は保存済みの機体に書き込みません。
 
 材料、電気、伝熱、飛行条件は変更可能な仮定を含みます。結果は概念設計の教育用です。実機の性能保証、部品の選定、製造、耐空証明、飛行計画、安全判断には使用できません。公表値の有無・出典・補完の手順は [Creative Mode](CREATIVE.md) と [資料別の注意点](https://github.com/muratataturo/IAEA/blob/master/iaea/creative/data/SOURCES.md) に記載しています。
+
+## 電池と機体を同時に調べる
+
+[電池の例題](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=sizing&design=quad&sample=10) では、電気的に成立する構成を質量順に調べ直します。[飛行中の熱](examples/volume/prisms/#mission) では、時間ごとの内部損失を一つのセル群の発熱とし、接触熱コンダクタンスで機体の四面体格子と熱を交換します。機体外面から外気に放熱します。簡易モデルと詳細計算では熱の経路が違うため、最高温度の判定が変わることがあります。
+
+- [実際に解いた全抗力から巡航電力を求める](examples/volume/prisms/#power) には、`profile=drag`、`cruiseCd` に全抗力係数、`electricEta` に駆動効率（%）を指定します。総質量、形状、飛行条件と参照面積が一致する点に限って有効です。質量反復と併用できません。
+- [熱変形の時間刻みを確認する](examples/volume/prisms/#expansion) では、全77案の温度履歴を最大応力時刻などで可変刻みBDFと照合しています。各区間の最初の刻みを細分化し、元の刻みに段階的に戻す設定をブラウザとPythonで使えます。
+- [12条件の探索](examples/volume/prisms/#sizing) では最大温度の余裕、格子、接触、熱伝達率、時間刻みの影響を調べます。探索中は機体総質量と所要電力を固定します。採用後は熱履歴と巡航中の構造応答を別々に確認してください。
+- [NASA X-57 の14区間](examples/engineering/x57/) では、論文の負荷を使って残量と目的関数を変えます。表の合計と本文のエネルギーに差があるため、計算に使った値と再計算の手順を記しています。
+- [時間ごとの熱変形](examples/volume/prisms/#expansion) では、電池の発熱で機体内に生じた温度差を用います。物体全体の剛体移動を除いて自由膨張を計算します。[4ローター案の705秒時点](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=expansion&design=quad&step=141)で「この時刻のFEMを開く」を選ぶと、その時刻の荷重と材料を確認できます。
+- [定常熱と弾塑性](examples/volume/prisms/#heat) では、同じ粘性流れの荷重を受けた機体で熱源の分布と除荷後の塑性変形を調べます。
 
 ## 計算のつながり
 
@@ -66,7 +78,7 @@ for row in batch_rows(cfg, ["thermal", "structure"], source="studies"):
 ### データのやり取り
 
 - 解析画面のJSONは `aero-design/1` に `engineering` と `analysis` を加えます。`engineering` は `{"schema":"aero-study/1","settings":{},"segments":[]}` の形式です。`settings` は明示した変更、`analysis.settings` は初期値を解決した結果です。解析JSONを読み込むときは保存された結果を破棄し、入力から再計算します。旧形式の設計も開けます。Webの上限は4 MiBです。
-- 入力に使う `segments` は最大12区間です。1区間は `{"minutes":5,"powerKw":12,"ambientC":25}` のように指定します。`--segments` は配列だけを読み込み、自動で `profile=manual` に切り替えます。既定の地上放冷を重ねたくない場合は `--set cooldownMin=0` とします。指定区間がなくても翼と材料試験は独立して実行できます。
+- 入力に使う `segments` は最大32区間です。1区間は `{"minutes":5,"powerKw":12,"ambientC":25}` のように指定します。`--segments` は配列だけを読み込み、自動で `profile=manual` に切り替えます。既定の地上放冷を重ねたくない場合は `--set cooldownMin=0` とします。指定区間がなくても翼と材料試験は独立して実行できます。
 - 単一案CSVは `table` と `index` で系列を分けます。`mission`、`thermal`、`cooling`、`restraint`、`structure`、`coupon`、`section`、`residual`、`candidates`、`pack`、`resize` を必要に応じて出力します。時刻は分、温度は°C、長さは列名のmまたはmm、応力はMPaです。区間の切り替え時には同じ時刻に前後の電力・周囲温度を記録します。
 - 比較CSVは1行が1案です。`design_*` はシナリオの機体条件、`assumed_*` は解決済みの仮定です。ブラウザの比較CSVでは既存の機体列 `scenario_*` を使います。各モジュールの `*_state` が `ok` か確認してください。空欄は未実施、対象外または解がない値です。`coverage` は出典の充足度を表します。
 - 共有URLには機体名、条件、指定区間、基準案が含まれます。機密情報を含む設計はリンクの公開を避けてください。ブラウザでは機体解析を端末内で実行します。
@@ -177,6 +189,8 @@ npm test -- engineering.spec.ts
 Pythonの計算コードをPScriptでブラウザ用に変換します。各アプリのWebビルドがPythonの期待値を生成し、ブラウザ用コードの全系列、単位付き数値、状態を照合します。資料由来のデータを再配布する際は、出典と個別のライセンスを維持してください。
 
 ## English guide
+
+[Reproduce the NASA X-57 power profile](examples/engineering/x57/#english), or [size a battery against twelve thermal samples](examples/volume/prisms/#english). The 3D model conducts heat through a tetrahedral airframe and couples it to a single cell group. Its discrete mass search holds gross mass and mission power fixed. Check volume, available non-battery mass and cooling assumptions separately.
 
 Open [IAEA](https://muratataturo.github.io/IAEA/?creative=evlift&lang=en&show=engineering&module=battery&preset=evlift) or [AircraftPlot](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=en&show=engineering&module=structure&compare=table6). Choose **Analysis**, then a module. On a phone, **Edit inputs** switches panes. Pin up to three designs alongside the current one. Use **All metrics CSV** for summaries, **CSV** for full series and **JSON** for a portable study. Imported results are discarded and recalculated.
 

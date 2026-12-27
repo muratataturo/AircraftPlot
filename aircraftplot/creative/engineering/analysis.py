@@ -43,7 +43,7 @@ def resize_pack(d, c, custom, fixed_kg):
     trace = []
     if not (0.02 <= fixed_kg <= 1600000):
         return {"state": "fixed", "trace": trace}
-    if c["profile"] == "manual" or c["objective"] != "mass":
+    if c["profile"] in ["manual", "drag"] or c["objective"] != "mass":
         return {"state": "mode", "trace": trace}
     trial = {}
     for key in d:

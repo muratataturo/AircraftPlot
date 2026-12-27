@@ -1,0 +1,64 @@
+{
+  "schema": "aero-fixed-lift/1",
+  "state": "met",
+  "search": {
+    "lower": 3.5,
+    "upper": 6.0,
+    "targetCL": 0.2176365644401411,
+    "tolerance": 0.0005,
+    "limit": 8
+  },
+  "points": [
+    {
+      "angle": 3.5,
+      "cells": 184588,
+      "iterations": 2252,
+      "settled": true,
+      "logRho": -9.000531654,
+      "logNu": -13.02746202,
+      "CL": 0.2178711842,
+      "CD": 0.119897495,
+      "CMy": -0.1156507911,
+      "CSF": -3.252697622e-08,
+      "CMx": -1.434406373e-08,
+      "CMz": -5.4296646e-08,
+      "pressureCD": 0.1128758996266869,
+      "shearCD": 0.007062413017124334,
+      "normalViscousCD": -4.0817676603746973e-05,
+      "medianYPlus": 0.8715855479240417,
+      "maxYPlus": 1.372094750404358,
+      "liftDrag": 1.8171454224293844,
+      "historySHA256": "21f69205c2dbeef4dd6854e8a4ca315b4226c6bf0f46b583cb65391dfa1774ad",
+      "restartSHA256": "1f775685f85bfa4eb73343e1e50683a84d8dff48ea8df64a1650d55a4553979e",
+      "outerSteps": 1,
+      "maxDispMm": 0.007764318766273501,
+      "maxMisesMPa": 0.03466651806435589,
+      "liftN": 8344.638622312896,
+      "dragN": 4592.168859637415,
+      "index": 0,
+      "errorCL": 0.00023461975985891725
+    }
+  ],
+  "selected": 0,
+  "job": {
+    "schema": "aero-prism/1",
+    "conditions": {
+      "mach": 0.1566320402463532,
+      "angle": 5.0,
+      "sideslip": 0.0,
+      "temperature": 284.9002556130261,
+      "reynolds": 7638871.988771432,
+      "chord": 2.1899325084364456,
+      "layers": 16,
+      "growth": 1.48,
+      "firstM": 6.307019577814709e-06
+    },
+    "gridSHA256": "8d9e1835aba20a99785cd58de2bd8321f2cb6754f0c86d4f9d564ce538be2791",
+    "stlSHA256": "1337dd713819d2e4e5ace8ff41f1a389f7d5e68230e016f9a831dc481c2f8cbd",
+    "tetraSHA256": "82c69b790caeb2a9b57a3b81f98f91126997f331c7f72e4976f299c64952b133"
+  },
+  "areaM2": 23.3622,
+  "dynamicPa": 1639.4342435595997,
+  "massKg": 850.0,
+  "coupled": false
+}

@@ -17,6 +17,8 @@ export function Chart({
   limit,
   limitLabel,
   initial,
+  cursor,
+  onCursor,
   fromZero = false,
 }: {
   t: T
@@ -28,11 +30,14 @@ export function Chart({
   limit?: number
   limitLabel?: string
   initial?: number
+  cursor?: number
+  onCursor?: (index: number) => void
   fromZero?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const [width, resize] = useState(560)
-  const [focus, set] = useState<number | null>(null)
+  const [focus, focusAt] = useState<number | null>(null)
+  const set = onCursor ?? focusAt
   useLayoutEffect(() => {
     const el = container.current!
     const update = () => resize(Math.max(238, Math.round(el.clientWidth)))
@@ -60,7 +65,7 @@ export function Chart({
   const X = (n: number) =>
     left + (right - left) * (xmax === xmin ? 0.5 : (n - xmin) / (xmax - xmin))
   const Y = (n: number) => bottom - ((bottom - top) * (n - min)) / (max - min)
-  const index = pos(focus ?? initial ?? rows.length - 1, 0, rows.length - 1)
+  const index = pos(cursor ?? focus ?? initial ?? rows.length - 1, 0, rows.length - 1)
   const row = rows[index]
   const selected = X(row[x])
   const ticks = width > 430 ? 5 : 3
