@@ -50,7 +50,7 @@ def basis(lam, edges):
     return np.concatenate([lam, 4 * lam[..., i] * lam[..., j]], axis=-1)
 
 
-def field(r, u, lam, young_pa, poisson, large):
+def field(r, u, lam, young_pa, poisson, large, *, axis=1):
     """Evaluate P, Cauchy stress and shape gradients in a batch of tetrahedra."""
     base = np.linalg.inv(r[:, 1:] - r[:, :1]).swapaxes(1, 2)
     g = np.concatenate([-base.sum(1, keepdims=True), base], axis=1)
@@ -69,14 +69,14 @@ def field(r, u, lam, young_pa, poisson, large):
         invT = np.linalg.inv(F).swapaxes(-1, -2)
         P = mu * (F - invT) + bulk * np.log(J)[..., None, None] * invT
         sigma = P @ F.swapaxes(-1, -2) / J[..., None, None]
-        N = J[..., None] * invT[..., 1]
+        N = J[..., None] * invT[..., axis]
     else:
         P = (
             mu * (H + H.swapaxes(-1, -2))
             + bulk * np.trace(H, axis1=-2, axis2=-1)[..., None, None] * I
         )
         sigma = P
-        N = np.broadcast_to(I[1], H.shape[:-1])
+        N = np.broadcast_to(I[axis], H.shape[:-1])
         J = np.ones(H.shape[:2])
     return P, sigma, grad, N, J
 
@@ -174,10 +174,10 @@ class Surface:
             raise ValueError("The input must contain surface forces only")
         return result
 
-    def applied(self, y, side, origin, coefficients, large=True):
+    def applied(self, y, side, origin, coefficients, large=True, *, axis=1):
         """Pressure and shear resultant on the clipped outboard surface."""
         L, w = triangle_rule()
-        cells, maps, fraction = clip((self.ref[..., 1] - y) * side)
+        cells, maps, fraction = clip((self.ref[..., axis] - y) * side)
         lam = L @ maps
         x = lam @ self.ref[cells]
         if large:
@@ -229,8 +229,9 @@ class SectionModel:
         f = self.surface.forces
         self.loads = f[:n] if linear_space else sp.physical_forces(f)
         self.ids = sp.cells[:, :4] if linear_space else sp.cells
-        self.min_y = sp.xyz[sp.tets, 1].min(1)
-        self.max_y = sp.xyz[sp.tets, 1].max(1)
+        xyz = sp.xyz[sp.tets]
+        self.lower = xyz.min(1)
+        self.upper = xyz.max(1)
 
     def internal(self, selected):
         """From the material law, recover equivalent physical node forces by element."""
@@ -250,18 +251,34 @@ class SectionModel:
         return f
 
     def cut(self, y, side=1, *, samples=False):
-        if side not in (-1, 1) or not np.isfinite(y):
-            raise ValueError("Choose a finite station and a side")
+        """Span station with the historical yM and left/right result keys."""
+        result = self.section("y", y, side, samples=samples)
+        result["yM"] = result.pop("stationM")
+        result.pop("axis")
+        result["side"] = "right" if side == 1 else "left"
+        return result
+
+    def section(self, axis, at, side=1, *, samples=False):
+        """Integrate across X[axis] = at, retaining the sign of the cut.
+
+        Use x, y or z in the undeformed frame. Side +1 selects the higher
+        coordinates, -1 the lower. All intersected parts are summed. Forces,
+        moments, positions and the Cauchy tensor stay in global coordinates.
+        The selected open half-space must be free of prescribed displacements.
+        """
+        if axis not in ("x", "y", "z") or side not in (-1, 1) or not np.isfinite(at):
+            raise ValueError("Choose x, y or z, a finite station and a side")
+        k = "xyz".index(axis)
         space = self.space
-        dist = (self.ref[:, 1] - y) * side
+        dist = (self.ref[:, k] - at) * side
         high = dist > 0
         if high[space.fixed[: len(high)]].any():
             raise ValueError("Choose a station outboard of every support")
-        lo, hi = self.min_y, self.max_y
-        sel = np.flatnonzero(((lo <= y) & (hi > y)) if side == 1 else ((lo < y) & (hi >= y)))
+        lo, hi = self.lower[:, k], self.upper[:, k]
+        sel = np.flatnonzero(((lo <= at) & (hi > at)) if side == 1 else ((lo < at) & (hi >= at)))
         t = space.tets[sel]
         r = space.xyz[t]
-        cells, triangles, _, areas, _ = intersect(r, r, dist[t])
+        cells, triangles, _, areas, _ = intersect(r, r, dist[t], axis=k)
         L, w = triangle_rule()
         X = L @ triangles
         rc = r[cells]
@@ -271,27 +288,28 @@ class SectionModel:
         u = self.u[space.cells[sel[cells]]]
         d = basis(lam, EDGES) @ u
         x = X + d if self.large else X
-        P, sigma, _, N, J = field(rc, u, lam, *self.material)
+        P, sigma, _, N, J = field(rc, u, lam, *self.material, axis=k)
         weights = areas[:, None] * w
         weighted = weights[..., None]
         origin = (weighted * x).sum((0, 1)) / weights.sum()
         centre = (weighted * X).sum((0, 1)) / weights.sum()
         vec = weighted * N * side
-        traction = weighted * P[..., 1] * side
+        traction = weighted * P[..., k] * side
         # Cauchy stress integrated on the current area has to give
         # exactly the same resultant as P times reference area.
         cauchy = np.einsum("eqij,eqj->eqi", sigma, vec)
         if not np.allclose(traction, cauchy, rtol=1e-9, atol=1e-8):
             raise ArithmeticError("Reference and mapped surface forces disagree")
         plane = wrench(x.reshape(-1, 3), traction.reshape(-1, 3), origin)
-        target = self.surface.applied(y, side, origin, self.u, self.large)
+        target = self.surface.applied(at, side, origin, self.u, self.large, axis=k)
         ids = self.ids[sel]
         chosen = high[ids]
         internal = wrench(self.now[ids][chosen], self.internal(sel)[chosen], origin)
         loads = wrench(self.now[high], self.loads[high], origin)
         result = {
-            "yM": float(y),
-            "side": "right" if side == 1 else "left",
+            "stationM": float(at),
+            "axis": axis,
+            "side": int(side),
             "areaM2": float(areas.sum()),
             "mappedAreaM2": float(np.linalg.norm(vec, axis=-1).sum()),
             "elements": len(np.unique(cells)),

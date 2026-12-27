@@ -1,4 +1,12 @@
-import { unpack, type Request, type Reply, type Result, type Step } from './model'
+import {
+  unpack,
+  type Mesh,
+  type Options,
+  type Request,
+  type Reply,
+  type Result,
+  type Step,
+} from './model'
 import { load, integrate, type SectionKernel } from './integrate'
 import { physical, vtk } from './export'
 
@@ -15,6 +23,47 @@ export async function solve(
   if (!(factor >= 0.25 && factor <= 3 && young >= 35 && young <= 210 && [4, 14].includes(rule)))
     throw Error('parameters')
   const m = unpack(model)
+  const {
+    kernel: k,
+    u: a,
+    inside,
+    f,
+    history,
+    stats,
+    scratch,
+  } = await solveMesh(m, wasm, settings, 0.3, (step) => post({ step }))
+  const { cuts, stress } = integrate(k, m, a, rows, factor, scratch)
+  const fields = physical(m, a, f, inside)
+  return {
+    settings,
+    stats,
+    history,
+    peakMm: fields.peakMm,
+    atM: fields.atM,
+    surface: fields.surface,
+    stress,
+    cuts,
+    vtk: vtk(m, fields),
+  }
+}
+
+export async function solveMesh(
+  m: Mesh,
+  wasm: ArrayBuffer,
+  { factor, young, rule }: Options,
+  poisson: number,
+  onStep: (update: Step) => void,
+) {
+  if (!(
+    young > 0 &&
+    young <= 1000 &&
+    poisson >= 0 &&
+    poisson <= 0.48 &&
+    factor > 0 &&
+    factor <= 3 &&
+    (rule === 4 || rule === 14)
+  ))
+    throw Error('parameters')
   const mod = await WebAssembly.instantiate(wasm, {})
   const k = mod.instance.exports as unknown as ABI
   k.reset(384)
@@ -49,7 +98,7 @@ export async function solve(
     inside,
     info,
     young * 1e9,
-    0.3,
+    poisson,
     1,
     rule,
     2e-8,
@@ -87,24 +136,20 @@ export async function solve(
     }
     if (!Object.values(update).every(Number.isFinite)) throw Error('statistics')
     if (!history.length || history.at(-1)?.newton !== newton) history.push(update)
-    post({ step: update })
+    onStep(update)
     if (!code) break
     code = k.tet10_step(12)
   }
   const stats = history.at(-1)!
   if (stats.relative > 2e-8 || stats.minJ <= 0) throw Error('convergence')
   const a = new Float64Array(k.memory.buffer, u, 3 * m.nn)
-  const { cuts, stress } = integrate(k, m, a, rows, factor, scratch)
-  const fields = physical(m, a, f, new Float64Array(k.memory.buffer, inside, 3 * m.nn))
   return {
-    settings,
-    stats,
+    kernel: k,
+    u: a,
+    inside: new Float64Array(k.memory.buffer, inside, 3 * m.nn),
+    f,
     history,
-    peakMm: fields.peakMm,
-    atM: fields.atM,
-    surface: fields.surface,
-    stress,
-    cuts,
-    vtk: vtk(m, fields),
+    stats,
+    scratch,
   }
 }

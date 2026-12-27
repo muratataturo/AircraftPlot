@@ -189,7 +189,7 @@ function StudyPanel({ app, lang, t, db, v }: ExampleProps & { db: Study; v: View
         </span>
       </div>
       <div className="q-layout">
-        <Aircraft v={v} u={u} t={t} idx={idx} rows={rows} select={choose} limit={limit} />
+        <Aircraft v={v} u={u} t={t} idx={idx} rows={rows} select={(i) => choose(i)} limit={limit} />
         <Section v={v} stress={s} rows={rows} t={t} idx={idx} cut={cut} />
       </div>
       <Diagram

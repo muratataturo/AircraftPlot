@@ -21,11 +21,12 @@ export function shade(v: number, limit: number) {
 type Pose = { yaw: number; pitch: number; scale: number }
 export function draw(
   canvas: HTMLCanvasElement,
-  view: View,
+  view: Pick<View, 'xyz' | 'panels'>,
   u: Float32Array,
   at: number,
   umax: number,
   pose: Pose,
+  axis = 1,
 ) {
   const { width: w, height: h } = canvas
   const cx = canvas.getContext('2d')!
@@ -104,8 +105,8 @@ export function draw(
         if (depth[p] >= d) continue
         depth[p] = d
         const l = 1 - q - t,
-          m = 3 * i + 1
-        const y0 = (span[p] = xyz[m] * l + xyz[3 * j + 1] * q + xyz[3 * k + 1] * t)
+          m = 3 * i + axis
+        const y0 = (span[p] = xyz[m] * l + xyz[3 * j + axis] * q + xyz[3 * k + axis] * t)
         const delta = Math.abs(y0 - at) * s
         const col =
           rgb[Math.max(0, Math.min(255, Math.round(color[i] * l + color[j] * q + color[k] * t)))]

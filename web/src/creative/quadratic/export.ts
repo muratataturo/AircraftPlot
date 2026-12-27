@@ -47,9 +47,13 @@ export function physical(m: Mesh, u: Float64Array, f: Float64Array, internal: Fl
 }
 
 // Legacy VTK is big-endian. Midpoint ordering follows VTK_QUADRATIC_TETRA.
-export function vtk(m: Mesh, fields: ReturnType<typeof physical>) {
+export function vtk(
+  m: Mesh,
+  fields: ReturnType<typeof physical>,
+  stress?: { mean: Float64Array; peak: Float64Array; minJ: Float64Array },
+) {
   const { nn, nt, cells, fixed } = m
-  const buf = new ArrayBuffer(2048 + nn * 97 + nt * 48),
+  const buf = new ArrayBuffer(2048 + nn * 97 + nt * (stress ? 136 : 48)),
     data = new DataView(buf),
     bytes = new Uint8Array(buf)
   let pos = 0
@@ -71,7 +75,7 @@ export function vtk(m: Mesh, fields: ReturnType<typeof physical>) {
     pos += 4
   }
   line('# vtk DataFile Version 3.0')
-  line('CRM quadratic displacements and reactions in SI')
+  line('Quadratic displacements and reactions in SI')
   line('BINARY')
   line('DATASET UNSTRUCTURED_GRID')
   block('POINTS ' + nn + ' double', fields.points)
@@ -93,5 +97,11 @@ export function vtk(m: Mesh, fields: ReturnType<typeof physical>) {
   bytes.set(fixed, pos)
   pos += nn
   line('')
+  if (stress) {
+    line('CELL_DATA ' + nt)
+    block('TENSORS mean_cauchy_MPa double', stress.mean)
+    block('SCALARS peak_mises_MPa double 1\nLOOKUP_TABLE default', stress.peak)
+    block('SCALARS min_det_F double 1\nLOOKUP_TABLE default', stress.minJ)
+  }
   return buf.slice(0, pos)
 }

@@ -2,6 +2,8 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
+[**尾翼・主翼・胴体を切って荷重を調べる**](https://muratataturo.github.io/AircraftPlot/examples/?study=airframes&airframe=fin&axis=z&station=29&lang=ja) · [箱翼の10節点FEMを実行](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=volume&case=sa-box24&plot=movement&order=10) · [11条件・302断面の検証](examples/volume/prisms/airframes/)
+
 [**翼の曲げを全幅の非線形FEMで比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=quadratic&eta=0.502&side=right&order=10&lang=ja) · [荷重1.5倍で試す](https://muratataturo.github.io/AircraftPlot/examples/?study=quadratic&eta=0.502&side=right&order=10&load=1.5&young=110&rule=14&lang=ja) · [18断面の照合と再現手順](examples/volume/prisms/quadratic/)
 
 [**NASAの2風洞と全幅3D CFDを比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.603&lang=ja) · [209測点から差が最大の場所を開く](https://muratataturo.github.io/AircraftPlot/examples/?study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper&lang=ja) · [圧力を積分して荷重を調べる](https://muratataturo.github.io/AircraftPlot/examples/?study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.502&tap=127&side=upper&strips=1&lang=ja) · [出典・再現手順](examples/volume/prisms/pressure/)

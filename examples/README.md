@@ -1,5 +1,7 @@
 # Creative Mode · Examples
 
+[機体11条件の断面を比較](https://muratataturo.github.io/IAEA/examples/?study=airframes&airframe=fin&axis=z&station=29&lang=ja) · [箱翼のせん断力](https://muratataturo.github.io/AircraftPlot/examples/?study=airframes&airframe=box24&axis=y&station=13&component=FzN&lang=ja) · [体積メッシュで10節点を試す](https://muratataturo.github.io/IAEA/?creative=box&lang=ja&show=volume&case=sa-box24&plot=movement&order=10) · [再現手順](volume/prisms/airframes/) · [All 302 sections](volume/prisms/airframes/#english)
+
 [10節点四面体で全幅の曲げを解く](https://muratataturo.github.io/IAEA/examples/?study=quadratic&eta=0.502&side=right&order=10&lang=ja) · [固定領域の近くで断面力を照合](https://muratataturo.github.io/AircraftPlot/examples/?study=quadratic&eta=0.131&side=right&order=10&lang=ja) · [検証とPythonの手順](volume/prisms/quadratic/) · [Full-span bending](volume/prisms/quadratic/#english)
 
 [NASAの風洞2施設と翼面圧力を比較](https://muratataturo.github.io/AircraftPlot/examples/?study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper&lang=ja) · [測点の間隔と圧力積分](https://muratataturo.github.io/IAEA/examples/?study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.502&tap=127&side=upper&strips=1&lang=ja) · [測点の出典と手順](volume/prisms/pressure/) · [Pressure data](volume/prisms/pressure/#english)

@@ -77,7 +77,7 @@ def recover(mesh, rule, young=70e9, poisson=0.3):
             worst = max(worst, float(np.max(abs(saved - avg))))
             np.testing.assert_allclose(
                 J.min(1),
-                mesh.cell_data_dict["min_det_F"]["tetra10"][idx],
+                mesh.cell_data_dict["min_det_F"]["tetra10"][idx].ravel(),
                 atol=1e-10,
                 rtol=0,
             )

@@ -1,6 +1,6 @@
 import { isViscous, viscousCases, studyName, publishedWall } from './viscous'
 import { hasPlastic } from './inputs'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   ArrowUpRight,
@@ -64,6 +64,7 @@ import {
 } from './stl'
 import { flowReference } from './tetSlice'
 import './volume.css'
+const LiveTetra = lazy(() => import('../airframes/Live'))
 
 type Props = {
   draft: Draft
@@ -1059,6 +1060,17 @@ export default function VolumeLab({
                       </button>
                     )}
                   </div>
+                  {!stale && !busy && result.fields.Tets && result.solidState === 'converged' && (
+                    <Suspense fallback={null}>
+                      <LiveTetra
+                        r={result}
+                        t={t}
+                        lang={lang}
+                        demo={local?.demo}
+                        focus={query.get('order') === '10'}
+                      />
+                    </Suspense>
+                  )}
                   <Compare rows={rows} t={t} id={id} rerun={repeat} disabled={busy} />
                   {result.fields.SurfaceCp && local?.demo && local.demo !== 'stl' && (
                     <ExternalHistory key={local.demo} demo={local.demo} t={t} />

@@ -212,3 +212,81 @@ def solve(
         if not code:
             return Solution(vector(u), vector(internal), history, stats)
         code = k.raw("tet10_step", batch)
+
+
+class Reanalysis:
+    """Raise a solved, supported TET4 model to TET10 under fixed surface loads.
+
+    This changes the interpolation of displacement and applied virtual work.
+    It preserves the straight-sided geometry and the original vertex loads.
+    It does not rerun the fluid solver or reinterpret support reactions as loads.
+    """
+
+    def __init__(self, result):
+        from .sections10 import Surface
+
+        s, f, stats = result.inputs, result.fields, result.stats
+        if not (
+            stats.get("solidState") == "converged"
+            and stats.get("loadFactor") == 1
+            and stats.get("heatState") == "off"
+            and s.get("law") == "neo"
+            and s.get("support") == "clamp"
+            and s.get("thermalLoad") == "off"
+            and not s.get("skinThicknessMm")
+            and {"Points", "Held", "Tets", "Load", "Boundary", "Disp"} <= f.keys()
+            and not {"NodeTemp", "Inertia", "SkinStress"} & f.keys()
+        ):
+            raise ValueError(
+                "Use a converged full-load neo-Hookean TET4 field with clamps, "
+                "surface forces and no additional thermal, membrane or inertia terms"
+            )
+        self.space = sp = Space(
+            np.asarray(f["Points"]).reshape(-1, 3),
+            np.asarray(f["Tets"]).reshape(-1, 4),
+            f["Held"],
+        )
+        self.surface = Surface.from_nodal(
+            sp,
+            np.asarray(f["Boundary"]).reshape(-1, 3),
+            np.asarray(f["Load"]).reshape(-1, 3),
+        )
+        self.material = {"young_pa": s["youngGpa"] * 1e9, "poisson": s["poisson"]}
+        self.u4 = np.asarray(f["Disp"]).reshape(sp.n, 3).copy()
+
+    def solve(
+        self,
+        *,
+        rule=4,
+        initial=None,
+        tolerance=2e-8,
+        limit=4000,
+        budget=512,
+        progress=None,
+        batch=100,
+    ):
+        """Return a fresh TET10 solve. Supply hierarchical coefficients as a warm start."""
+        return solve(
+            self.space,
+            self.surface.forces,
+            **self.material,
+            rule=rule,
+            initial=initial,
+            tolerance=tolerance,
+            limit=limit,
+            budget=budget,
+            progress=progress,
+            batch=batch,
+        )
+
+    def sections(self, solution=None, *, rule=4):
+        """Integrate a TET10 solution or the original TET4 result when omitted."""
+        from .sections10 import SectionModel
+
+        return SectionModel(
+            self.surface,
+            solution.coefficients if solution is not None else self.u4,
+            linear_space=solution is None,
+            **self.material,
+            rule=rule,
+        )

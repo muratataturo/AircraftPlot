@@ -15,7 +15,7 @@ function cross(
   v[k + 1] += z * fx - x * fz
   v[k + 2] += x * fy - y * fx
 }
-function shift(v: Vector, origin: Vec): Wrench {
+export function shift(v: Vector, origin: Vec): Wrench {
   cross(v, 3, -origin[0], -origin[1], -origin[2], v[0], v[1], v[2])
   const [FxN, FyN, FzN, MxNm, MyNm, MzNm] = v
   return { FxN, FyN, FzN, MxNm, MyNm, MzNm }
@@ -46,7 +46,14 @@ export function load(m: Mesh, factor: number) {
 // Compute the outboard surface integral independently of the stress field.
 // Whole faces need only their exact generalized forces. Split crossed faces
 // in reference barycentrics and use a positive, degree-four rule on each.
-function surface(m: Mesh, u: Float64Array, row: Station, origin: Vec, factor: number) {
+export function surface(
+  m: Mesh,
+  u: Float64Array,
+  row: Pick<Station, 'side' | 'yM'>,
+  origin: Vec,
+  factor: number,
+  axis = 1,
+) {
   const { faces, nf, xyz, corners } = m
   const sum = [0, 0, 0, 0, 0, 0]
   const arm = new Float64Array(18),
@@ -57,7 +64,7 @@ function surface(m: Mesh, u: Float64Array, row: Station, origin: Vec, factor: nu
   for (let t = 0; t < nf; t++) {
     let n = 0
     for (let i = 0; i < 3; i++) {
-      const d = (xyz[3 * faces[6 * t + i] + 1] - row.yM) * row.side
+      const d = (xyz[3 * faces[6 * t + i] + axis] - row.yM) * row.side
       dist[i] = d
       if (d > 0) n++
     }

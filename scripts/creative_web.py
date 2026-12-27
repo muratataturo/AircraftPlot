@@ -14,6 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pscript
 
+from scripts.airframe_web import publish as publish_airframes
 from scripts.balance_web import publish as publish_balance
 from scripts.engineering_web import build_engineering
 from scripts.placement_web import publish as publish_placement
@@ -125,6 +126,9 @@ def build(lib):
     publish_s10(lib, BASE, DIST, PUBLIC)
     publish_balance(lib, BASE, DIST, PUBLIC)
     publish_placement(lib, BASE, DIST, PUBLIC)
+    publish_airframes(
+        BASE / "examples/volume/prisms/airframes", PUBLIC / "examples/airframes", DIST
+    )
     publish_quadratic(
         BASE / "examples/volume/prisms/quadratic", PUBLIC / "examples/quadratic", DIST
     )

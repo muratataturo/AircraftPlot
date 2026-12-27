@@ -30,6 +30,7 @@ export function topics(t: Translator) {
       label: t('構造・材料', 'Structures'),
       icon: Boxes,
       items: [
+        ['airframes', t('全機の断面力を比較', 'Airframe sections')],
         ['quadratic', t('全幅の曲げと断面力', 'Wing bending and section loads')],
         ['wingbox', t('翼箱の内部', 'Inside the wingbox')],
         ['skin', t('外板の厚さ', 'Skin thickness')],

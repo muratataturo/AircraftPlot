@@ -234,7 +234,7 @@ test('examples grouped index links every analysis and switches without losing a 
       .locator('[' + attr + ']')
       .evaluateAll((nodes, a) => nodes.map((n) => n.getAttribute(a)).sort(), attr)
   expect(await keys('data-study')).toEqual(await keys('data-research'))
-  expect(await links.count()).toBeGreaterThanOrEqual(33)
+  expect(await links.count()).toBeGreaterThanOrEqual(34)
   await expect(panels.first()).not.toBeInViewport()
   await expect(page.locator('[data-study=s10]')).toBeVisible()
   if (process.env.SAVE_PANELS) await page.screenshot({ path: test.info().outputPath('index.png') })

@@ -36,12 +36,14 @@ def nodal_forces(x, sigma):
     return gradient_volume @ sigma.swapaxes(1, 2)
 
 
-def intersect(ref, now, signed):
+def intersect(ref, now, signed, *, axis=1):
     """Triangulate a material section and map each polygon through the element.
 
     A node on the section belongs to the inboard set. Edges hit at one
     vertex can coincide, leaving zero-area triangles to discard.
     """
+    if axis not in (0, 1, 2):
+        raise ValueError("Expected a Cartesian section normal")
     high = signed > 0
     hits = high[:, EDGES[:, 0]] != high[:, EDGES[:, 1]]
     n = hits.sum(1)
@@ -61,10 +63,11 @@ def intersect(ref, now, signed):
 
         material = project(ref)
         moved = project(now)
-        # Order using the original x,z coordinates. This is invariant
+        # Order in the two reference coordinates spanning the plane. This is invariant
         # under rotations of the deformed structure.
         r = material - material.mean(axis=1, keepdims=True)
-        order = np.arctan2(r[:, :, 2], r[:, :, 0]).argsort(axis=1)
+        first, second = (j for j in range(3) if j != axis)
+        order = np.arctan2(r[:, :, second], r[:, :, first]).argsort(axis=1)
         index = np.arange(len(ids))[:, None]
         for k in range(1, size - 1):
             o = order[:, [0, k, k + 1]]
@@ -76,7 +79,7 @@ def intersect(ref, now, signed):
     def area_vector(v):
         return 0.5 * np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
 
-    projection = area_vector(reference)[:, 1]
+    projection = area_vector(reference)[:, axis]
     used = projection != 0
     if not np.any(used):
         raise ValueError("Zero-area material section")
