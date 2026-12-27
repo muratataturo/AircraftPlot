@@ -312,13 +312,29 @@ def test_analyses_connect_citations_to_pages(capsys):
     from urllib.parse import parse_qs, urlsplit
 
     rows = json.loads((c.DATA / "analyses.json").read_bytes())
-    assert len({r["id"] for r in rows}) == len({r["url"] for r in rows}) == len(rows) == 9
+    assert len({r["id"] for r in rows}) == len({r["url"] for r in rows}) == len(rows) == 12
     assert {r["kind"] for r in rows} == {"input", "method", "measured"}
     for r in rows:
         q = parse_qs(r["query"], strict_parsing=True)
-        assert q["study"][0] in {"s10", "gvt", "x57", "wake", "tunnel", "crm", "flutter", "euler"}
+        assert q["study"][0] in {
+            "s10",
+            "gvt",
+            "x57",
+            "wake",
+            "tunnel",
+            "crm",
+            "flutter",
+            "euler",
+            "pressure",
+        }
         assert urlsplit(r["url"]).scheme == "https"
         assert r["layout"] in c.PROFILES
+    cli.main(["--papers", "DPW8 Ames"])
+    info = capsys.readouterr().out.strip().split("\t")
+    assert info[0] == "2026" and "workshop presentation" in info[3]
+    assert info[5].endswith(
+        "/examples/?study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper"
+    )
     cli.main(["--papers", "pazy フラッター"])
     a = capsys.readouterr().out.strip().split("\t")
     assert len(a) == 6 and a[0] == "2026" and a[4].endswith("10.2514/1.J066240")

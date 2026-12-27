@@ -1,5 +1,7 @@
 # 全機3D解析 · Creative Mode
 
+[NASAの風洞2施設と翼面圧力を比較](https://muratataturo.github.io/AircraftPlot/examples/?study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper&lang=ja) · [測点の間隔と圧力積分](https://muratataturo.github.io/IAEA/examples/?study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.502&tap=127&side=upper&strips=1&lang=ja) · [測点の出典と手順](examples/volume/prisms/pressure/) · [Pressure data](examples/volume/prisms/pressure/#english)
+
 [電池を移して熱応力とピッチモーメントを調べる](https://muratataturo.github.io/IAEA/examples/?study=placement&run=x57-24&pos=0&field=stress&gain=20&lang=ja) · [電動垂直離着陸機の外板](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=evlift-48&field=membrane&lang=ja) · [ブラウザで再計算](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=long-24&mode=live&lang=ja) · [配置探索の手順](examples/volume/placement/)
 
 [揚力と重量を合わせる](examples/volume/balance/)では、各迎角で3次元Euler流れと非線形TET4の変形を解き直します。
@@ -18,6 +20,7 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 
 | 目的 | 入力例 | 確認する結果 |
 | --- | --- | --- |
+| [風洞と翼面圧力](https://muratataturo.github.io/IAEA/examples/?study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.603&lang=ja) | 風洞、格子、迎角、照合条件、断面、測点、積分区間 | 3D壁面、圧力係数、2施設の共通点での差、部分荷重 |
 | [電池位置を探す](https://muratataturo.github.io/IAEA/examples/?study=placement&run=long-24&mode=live&lang=ja) | 距離、速度、温度、搭載範囲、放熱と材料 | 飛行時の温度、全機の圧力と変形、重心まわりのモーメント |
 | [重さを支える迎角](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) | 総質量、搭載位置、迎角範囲、マッハ数 | 3格子の圧力・変形・応力と残るピッチモーメント |
 | [この設計で全機の連成を試す](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&grid=32&lang=ja) | 設計・STL、最長辺の分割数、遠方境界 | 流体と構造の自動格子、形状差、荷重、変形 |

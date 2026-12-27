@@ -306,6 +306,22 @@ export function MatchedLiftExample({ t, lang, app }: Props) {
               {t('同揚力の構造応答', 'Matched-lift FEM')} <ArrowRight />
             </a>
           )}
+          <a
+            data-lift-pressure
+            href={
+              '?' +
+              new URLSearchParams({
+                lang,
+                study: 'pressure',
+                level: study.level,
+                point: String(active),
+                match: 'lift',
+                eta: '0.603',
+              })
+            }
+          >
+            {t('翼面の圧力差', 'Pressure differences')} <ArrowRight />
+          </a>
           <a href={base + 'comparison.csv'} download>
             {t('全計算点', 'All points')} CSV <Download />
           </a>

@@ -23,6 +23,7 @@ export function topics(t: Translator) {
         ['rans', t('粘性と抗力', 'Viscous drag')],
         ['levels', t('RANSの格子比較', 'RANS grid comparison')],
         ['lift', t('同じ揚力で風洞と比較', 'Matched lift')],
+        ['pressure', t('風洞の圧力と3D分布', '3D pressure vs tunnel')],
       ],
     },
     {

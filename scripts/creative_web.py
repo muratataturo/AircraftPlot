@@ -17,6 +17,7 @@ import pscript
 from scripts.balance_web import publish as publish_balance
 from scripts.engineering_web import build_engineering
 from scripts.placement_web import publish as publish_placement
+from scripts.pressure_web import publish as publish_pressure
 from scripts.rotor_web import publish as publish_rotors
 from scripts.s10_web import publish as publish_s10
 from scripts.sources.literature import EXCLUDE, RULES
@@ -123,6 +124,9 @@ def build(lib):
     publish_s10(lib, BASE, DIST, PUBLIC)
     publish_balance(lib, BASE, DIST, PUBLIC)
     publish_placement(lib, BASE, DIST, PUBLIC)
+    publish_pressure(
+        BASE / "examples/volume/prisms/pressure", PUBLIC / "examples/pressure", generated=DIST
+    )
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))

@@ -133,5 +133,50 @@
     "en": "Euler solver",
     "query": "study=euler",
     "tags": "3D Euler unstructured mesh CFD オイラー 非粘性 全機 格子 三次元 数値流体力学"
+  },
+  {
+    "id": "crm-ntf",
+    "title": "Experimental Investigation of the NASA Common Research Model",
+    "year": 2010,
+    "layout": "jet",
+    "author": "M. B. Rivers, A. Dittberner",
+    "venue": "NASA NTRS · AIAA 2010-4218",
+    "kind": "measured",
+    "doi": "10.2514/6.2010-4218",
+    "url": "https://ntrs.nasa.gov/citations/20100025544",
+    "ja": "風洞と翼面圧力",
+    "en": "Tunnel pressure",
+    "query": "study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.603",
+    "tags": "NASA CRM Langley NTF 197 wing body WB upper surface pressure wind tunnel CFD RANS 実験 圧力係数 圧力分布 測点 風洞 遷音速 同揚力 主翼"
+  },
+  {
+    "id": "crm-sections",
+    "title": "Summary of the Fourth AIAA CFD Drag Prediction Workshop",
+    "year": 2010,
+    "layout": "jet",
+    "author": "J. C. Vassberg et al.",
+    "venue": "AIAA 2010-4547 · Fig. 4",
+    "kind": "input",
+    "doi": "10.2514/6.2010-4547",
+    "url": "https://ntrs.nasa.gov/api/citations/20100025833/downloads/20100025833.pdf#page=20",
+    "ja": "圧力孔と断面積分",
+    "en": "Pressure taps",
+    "query": "study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.397&strips=1",
+    "tags": "NASA CRM DPW4 NTF WB stations WBL geometry chord cuts wing pressure coefficient drag CFD 主翼 断面 圧力係数 測点 風洞 位置 翼弦 積分"
+  },
+  {
+    "id": "crm-dpw8",
+    "title": "Transonic Buffet Prediction with Unsteady CFD",
+    "year": 2026,
+    "layout": "jet",
+    "author": "A. Doriski",
+    "venue": "AIAA DPW-8 WG3 · workshop presentation · slide 31",
+    "kind": "input",
+    "doi": "",
+    "url": "https://www.aiaa-dpw.org/presentations/workshop2026/216-Doriski-DPW8-WG3-LHX-Presentation.pdf#page=31",
+    "ja": "2つの風洞を比較",
+    "en": "Compare tunnels",
+    "query": "study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper",
+    "tags": "NASA CRM DPW8 classic WB NTF 197 Ames 216 reference runs presentation 風洞 圧力係数 遷音速 研究発表 比較 測点 参照試験"
   }
 ]

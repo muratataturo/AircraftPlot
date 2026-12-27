@@ -8,6 +8,7 @@
 |---|---|---|
 | [翼胴一体型の変形を流れに返す](https://muratataturo.github.io/IAEA/examples/?study=prisms&run=sa-bwb24&lang=ja) | 圧力、壁面摩擦、変位を切り替える | 表面の変位差と6分力の変化 |
 | [箱翼の格子を変える](https://muratataturo.github.io/AircraftPlot/examples/?study=levels&design=box&lang=ja) | 同じ迎角で N 24 と 32 を比較する | 揚力、抗力、体積、応力の差 |
+| [2つの風洞で翼面の圧力を比べる](https://muratataturo.github.io/IAEA/examples/?study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper&lang=ja) | 揚力か迎角を合わせて測点を選ぶ | 断面ごとの圧力差と部分荷重、[再現手順](pressure/) |
 | [主翼・胴体を風洞と比較する](https://muratataturo.github.io/IAEA/examples/?study=lift&lang=ja) | 格子と計算点を選ぶ | 等揚力の迎角、抗力差、ピッチングモーメント |
 | [ナセルと尾翼まで含める](https://muratataturo.github.io/AircraftPlot/examples/?study=prisms&run=sa-fin&lang=ja) | マッハ数断面を開き、翼の上面から機体内部に移る | マッハ数、壁面 y⁺、ミーゼス応力 |
 | [発熱位置と除荷を変える](https://muratataturo.github.io/IAEA/examples/?study=wallheat&run=unload&lang=ja) | 熱源を中央と左右に置き、次に降伏後の除荷を選ぶ | 熱収支、最大温度、残留変位 |
@@ -79,6 +80,8 @@ python -m iaea.creative.volume.hybrid couple raw-bwb24/job.zip replay --young-gp
 
 <a id="lift"></a>
 ## 揚力を合わせて風洞と比較する
+
+[NASAの風洞2施設と翼面圧力を比較](https://muratataturo.github.io/AircraftPlot/examples/?study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper&lang=ja) · [測点の間隔と圧力積分](https://muratataturo.github.io/IAEA/examples/?study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.502&tap=127&side=upper&strips=1&lang=ja) · [圧力のデータとPython](pressure/)
 
 [AIAA DPW4 の NTF 試験](https://www.aiaa-dpw.org/Workshop4/wind_tunnel_data_4.html)で主翼・胴体のみの WB を使います。マッハ 0.85、翼弦レイノルズ数 500万、CL 0.500 で補間された値は迎角 2.791°、CD 0.02489、CMy −0.06313 です。水平尾翼・ナセル・推力は含みません。機体のピッチングモーメントをゼロに調整するトリム条件とは別の比較です。
 

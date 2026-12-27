@@ -14,6 +14,7 @@ import { FlutterExample } from './FlutterExample'
 import { PulseExample } from './PulseExample'
 import { PlacementExample } from './PlacementExample'
 import { CruiseExample } from './CruiseExample'
+import { PressureStudy } from './pressure/PressureStudy'
 import { MatchedLiftExample } from './MatchedLiftExample'
 import { LevelExamples } from './LevelExamples'
 import { PrismExamples } from './PrismExamples'
@@ -480,6 +481,7 @@ export function ResearchExamples(props: Props) {
       <PrismExamples {...props} />
       <LevelExamples {...props} />
       <MatchedLiftExample {...props} />
+      <PressureStudy {...props} />
       <CruiseExample {...props} />
       <RotorExample {...props} />
       <WakeExample {...props} />
