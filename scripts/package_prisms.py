@@ -66,7 +66,7 @@ def verify_zip(path):
 
 
 @contextmanager
-def archive(output):
+def archive(output, *, notice=NOTICE):
     """Publish atomically and omit usernames, timestamps and executable bits."""
     if output.exists():
         raise FileExistsError(output)
@@ -106,7 +106,7 @@ def archive(output):
                 if expected is not None and hashes[name] != expected:
                     raise ValueError(f"Archive differs from record for {name}")
 
-            add("README.md", NOTICE.encode("utf-8"))
+            add("README.md", notice.encode("utf-8"))
             add("LICENSE", ROOT / "LICENSE")
             yield add
             z.writestr(ZipInfo("SHA256SUMS"), "".join(f"{v}  {k}\n" for k, v in hashes.items()))

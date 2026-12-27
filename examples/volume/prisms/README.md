@@ -213,6 +213,50 @@ python -m scripts.mode_studies mission modes.zip
 [左右分割、N 32 の4次を開く](https://muratataturo.github.io/IAEA/examples/?study=modes&site=pair&modeN=32&mode=4&lang=ja)と、均等密度モデルの3次との MAC が 0.980、4次との MAC が 0.014 です。比較表の「3次」を押すと、参照側の 776.909 Hz の振動形を表示できます。次数だけで追跡すると近い形状を取り違えます。重根・近接根では固有ベクトルの組み合わせが変わるため、個別の MAC だけでは対応が決まらないことがあります。
 
 <a id="gvt"></a>
+<a id="pulse"></a>
+## 荷重を取り去った後の揺れを調べる
+
+[IAEAで時刻歴を比較](https://muratataturo.github.io/IAEA/examples/?study=pulse&lang=ja) · [AircraftPlotで左右配置の応力を表示](https://muratataturo.github.io/AircraftPlot/examples/?study=pulse&site=pair&signal=maxVonMisesPa&frame=325&lang=ja) · [設定と最大値](pulse/study.json) · [全15計算とVTK](https://github.com/muratataturo/IAEA/releases/download/v1.9.0/dynamics.zip)
+
+総質量850 kgの電動翼胴一体機のうち、423.9375 kgを電池として移します。機体全体は同じ9,290個の四面体、2,944節点、8,832自由度です。静止状態から `sa-electric32` で解いた巡航時の圧力・摩擦・法線粘性応力の合計を、3 msだけ滑らかに加えます。1.5 msに元の荷重の25%まで増やし、その後ゼロに戻して12 msまで追います。トリム状態や実測の突風は仮定していません。
+
+| 電池位置 | 1次 Hz | 最大変位 µm | その時刻 ms | 最大相当応力 kPa | その時刻 ms | 8モードの変位場の相対差 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [中央](pulse/center.csv.gz) | 337.98 | 4.491 | 2.1625 | 14.932 | 2.0500 | 0.951% |
+| [後方](pulse/aft.csv.gz) | 324.66 | 6.816 | 2.2000 | 20.556 | 2.1250 | 0.609% |
+| [左右](pulse/pair.csv.gz) | 339.33 | 3.997 | 2.1375 | 13.995 | 2.03125 | 0.610% |
+
+変位と応力はそれぞれ別の時刻に最大になります。**中央**の場合、8モードの線形計算では最大変位4.463 µm、最大相当応力15.639 kPaです。変位場の差が1%未満でも、応力の最大値は直接計算より約4.7%高くなります。配置は機体の外接寸法に対する指定で、中央が x = 42%、後方が65%、左右は42%の位置で y = ±38%半幅です。実在機の内部構造を再現していません。
+
+画面では電池配置、表示する量、残すモード数と時刻を変更できます。**工学解析**の**構造解析**に進み、既存の壁面荷重や、好きな位置に指定した荷重で計算し直します。スロー再生、位置の確認、時刻歴CSVと瞬間の変位・速度・荷重のVTK出力に対応します。非線形の全自由度計算はPythonで行います。主翼の空気力が振動で変わる問題には[フラッターの例](../flutter/)があります。
+
+### Reproduce the pulse comparison
+
+Use a checkout with `python -m pip install ".[rans]"`. In AircraftPlot replace `iaea.creative` with `aircraftplot.creative`. Use a new output directory for each run.
+
+~~~sh
+python -m iaea.creative.volume.dynamics --id bwb --newtons 1000 patch
+base=examples/volume/prisms/sa-electric32
+python -m iaea.creative.volume.dynamics \
+  --tet "$base/loads.tet" --wall "$base/loads.json" \
+  --mass-kg 850 --payload-kg 423.9375 --center .42 0 .5 --radius .12 \
+  --width-ms 3 --end-ms 12 --height .25 --damping .02 --steps 1920 \
+  --direct neo center
+~~~
+
+The force is `F(t) = 0.25 sin²(πt/T) Fref` for 0 ≤ t ≤ T = 0.003 s, zero thereafter. The walls and force directions remain fixed in the reference configuration. The default damping matrix is `C = 2ζ₁ω₁M` with ζ₁ = 0.02. Consequently the higher modes have smaller damping ratios. The browser and Python modal paths use the closed-form linear response from rest. The reference computation uses the full solid with six reference-axis constraints to remove rigid motion, a compressible neo-Hookean constitutive law and [implicit Newmark integration](https://bleyerj.github.io/comet-fenicsx/tours/dynamics/elastodynamics_newmark/elastodynamics_newmark.html) with β = 1/4 and γ = 1/2. The modified Newton iteration uses the initial elastic tangent and tests the nonlinear residual at each accepted step. Results are relative elastic motion only. This is a prescribed pulse with no aerodynamic feedback or vehicle trajectory.
+
+The table uses sampled maxima at 6.25 µs intervals. The field error is the mass-weighted norm of the displacement difference summed over all degrees of freedom and all 1,921 times, divided by the corresponding norm of the direct solution. For the center case, refining 240, 480, 960 and 1,920 steps gives 4.483825, 4.488714, 4.490721 and 4.490984 µm. At this amplitude the directly integrated linear solution gives 4.490983 µm. The difference is small for this load. It does not test large-strain behavior.
+
+To regenerate the 15 direct calculations and validate them, install `.[dev]` and run the following from the repository root.
+
+~~~sh
+python -m scripts.benchmark_pulse runs
+python -m scripts.pulse_study runs dynamics.zip --to checked
+~~~
+
+The [release archive](https://github.com/muratataturo/AircraftPlot/releases/download/v1.9.0/dynamics.zip) includes the matching mesh and loads, four nonlinear time steps and one linear run per site, CSV histories, real modal coordinates and VTK snapshots at the extrema. Verification uses a separate spectrum calculation, a high-order adaptive time integrator for the modal response, and checks at the exported frames. Verify `SHA256SUMS` after extraction.
+
 ## NASA X-57 Mod II の地上振動試験を読む
 
 [形状と周波数](https://muratataturo.github.io/IAEA/examples/?study=gvt&gvt=pairs&test=11&lang=ja) · [支持を変えた試験](https://muratataturo.github.io/AircraftPlot/examples/?study=gvt&gvt=supports&test=18&lang=ja) · [減衰を再現](https://muratataturo.github.io/IAEA/examples/?study=gvt&gvt=damping&test=1&lang=ja)
@@ -364,6 +408,8 @@ python -m scripts.benchmark_modes box-check --table6 --ids box-499
 
 <a id="english"></a>
 ## English
+
+[Time response of a free solid](#pulse) · [Aeroelastic wing flutter](../flutter/#english)
 
 [Try the blended wing](https://muratataturo.github.io/IAEA/examples/?lang=en&study=prisms&run=sa-bwb24) · [Compare mesh levels](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=levels&design=box) · [Match lift to a tunnel point](https://muratataturo.github.io/IAEA/examples/?lang=en&study=lift) · [Explore the battery search](https://muratataturo.github.io/AircraftPlot/examples/?lang=en&study=sizing&design=quad&sample=10)
 

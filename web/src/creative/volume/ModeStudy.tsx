@@ -6,6 +6,7 @@ import { linkedPack } from '../engineering/PackChoice'
 import { fmt } from '../engineering/format'
 import { initialModes, solveModes, type ModeOptions, type Modes } from './modes'
 import { ModeShape } from './ModeShape'
+import { PulsePanel } from './PulsePanel'
 import './modes.css'
 
 function reason(code: number, t: T) {
@@ -143,6 +144,7 @@ export function SolveShape({ d, t, settings, auto, first, share, onMode, referen
           {reason(error, t)}
         </p>
       )}
+      {out && share && <PulsePanel out={out} t={t} linked={!!auto} />}
       {out && (
         <ModeShape
           out={out}
@@ -388,8 +390,8 @@ function Setup({
           )}
           <p>
             {t(
-              '外形を埋めた等価な中実体です。内部骨組み、初期応力、減衰、空力は含みません。格子を変えて差を確かめてください。',
-              'The model fills the outer envelope. It omits internal framing, prestress, damping and aerodynamics. Check more than one grid.',
+              '外形を埋めた等価な中実体です。固有値解析には内部骨組み、初期応力、減衰、空力を含みません。格子を変えて差を確かめてください。',
+              'The model fills the outer envelope. The eigenproblem omits internal framing, prestress, damping and aerodynamics. Check more than one grid.',
             )}
           </p>
         </div>

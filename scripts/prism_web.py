@@ -11,7 +11,15 @@ from importlib import import_module
 from shutil import copyfile
 from zipfile import ZipFile
 
-from . import electric_cruise, lift_web, prism_levels, vibration_test, wall_heat_web
+from . import (
+    electric_cruise,
+    flutter_web,
+    lift_web,
+    prism_levels,
+    pulse_web,
+    vibration_test,
+    wall_heat_web,
+)
 
 
 def read(path):
@@ -301,6 +309,8 @@ def publish(root, dist, output, refs, traces, solver_trace):
             "coupling": outer["steps"] if outer else [],
         }
     electric_cruise.publish(lib, src / "electric", target / "electric", dist, studies)
+    pulse_web.publish(src, target, dist)
+    flutter_web.publish(src.parent / "flutter", output / "flutter", dist)
     vibration_test.publish(target / "gvt", dist)
     lift_web.publish(src / "lift", target / "lift", dist)
     prism_levels.publish(src, dist)

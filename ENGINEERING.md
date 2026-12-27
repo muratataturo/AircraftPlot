@@ -4,6 +4,8 @@
 
 ## まず試す
 
+[荷重パルスを加える](https://muratataturo.github.io/IAEA/examples/?study=pulse&lang=ja)と、電池の位置を変えた全機の振動と応力を比較できます。**構造解析**の固有振動計算から加振時間と減衰を変えられます。[非線形の時刻歴計算](examples/volume/prisms/#pulse)と、[主翼のフラッター設計](examples/volume/flutter/)には別々の入力と解法を使います。
+
 機体を選んで **解析** を開きます。解析内では、機体諸元と設定を変更するたびに計算を更新します。スマートフォンは **条件を編集** と **結果に戻る** で切り替えます。
 
 - [太陽電池機の放熱比較](https://muratataturo.github.io/IAEA/?creative=solar&lang=ja&show=engineering&module=thermal&preset=solar) で、放熱係数と伝熱面積の積 UA を変更します。**熱応力** では、同じ温度履歴のもとで自由膨張と完全拘束を比較できます。

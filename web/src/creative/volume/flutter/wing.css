@@ -1,0 +1,411 @@
+.ex-crm.fl {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+  --fl-panel: #102a40;
+  --fl-panel-fg: #ddf1f9;
+  --fl-orange: #a54316;
+}
+.fl .ex-research-files {
+  margin: 0;
+}
+.fl .ex-crm-note {
+  line-height: 1.65;
+}
+.fl-placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 450px;
+  color: var(--muted);
+}
+.fl button,
+.fl select {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  min-height: 34px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.fl button:hover,
+.fl button[aria-pressed='true'] {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.fl .fl-tabs,
+.fl-buttons,
+.fl-phase,
+.fl-key,
+.fl-top,
+.fl-axis,
+.fl-out,
+.fl-range span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.fl .fl-tabs {
+  border-bottom: 1px solid var(--border);
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.fl-tabs button,
+.fl-tabs button:hover,
+.fl-tabs button[aria-pressed='true'] {
+  padding: 7px 0 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  border-radius: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.fl-tabs button:hover,
+.fl-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+  border-bottom-color: currentColor;
+}
+.fl-body,
+.fl-checks > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+  gap: clamp(16px, 2vw, 32px);
+  align-items: start;
+}
+.fl-body > *,
+.fl-checks > div > * {
+  min-width: 0;
+}
+.fl .fl-body p,
+.fl .fl-checks p {
+  margin-top: 11px;
+}
+.fl-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(ellipse at 35% 34%, #1f435c, var(--fl-panel) 75%);
+  border: 1px solid #0d2436;
+  border-radius: 12px;
+  padding: 13px 16px 14px;
+  color: var(--fl-panel-fg);
+  font-size: 12px;
+}
+.fl-stage canvas {
+  width: 100%;
+  height: clamp(214px, 20vw, 286px);
+  touch-action: none;
+  cursor: grab;
+  display: block;
+}
+.fl-stage canvas:active {
+  cursor: grabbing;
+}
+.fl-stage button {
+  background: transparent;
+  color: var(--fl-panel-fg);
+  border-color: #517386;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 5px 8px;
+}
+.fl-stage button:hover,
+.fl-stage button[aria-pressed='true'] {
+  background: #254b60;
+  color: white;
+  border-color: #80e5dc;
+}
+.fl-top > span {
+  margin-right: auto;
+  font-weight: 650;
+}
+.fl-key span,
+.fl-phase span {
+  font: 12px var(--mono, monospace);
+}
+.fl-key i {
+  width: 35%;
+  height: 6px;
+  border-radius: 8px;
+}
+.fl-key span:last-child {
+  margin-left: auto;
+}
+.fl-phase {
+  gap: 12px;
+  margin-top: 13px;
+}
+.fl-phase span {
+  min-width: 35px;
+  text-align: right;
+}
+.fl-phase input,
+.fl-range input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+  height: 21px;
+}
+.fl-phase input {
+  --accent: #71dfd2;
+  --track: #54788b;
+  accent-color: #71dfd2;
+}
+.fl-caption {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #bed9e6;
+  margin-top: 10px;
+}
+.fl .fl-buttons {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.fl-buttons button {
+  font-size: 11.5px;
+  padding: 6px 9px;
+  min-height: 32px;
+}
+.fl-range {
+  display: block;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.fl-range span,
+.fl-axis,
+.fl-out {
+  justify-content: space-between;
+}
+.fl-range span {
+  color: var(--ink);
+  font-weight: 550;
+  line-height: 1.5;
+}
+.fl-range b {
+  color: var(--accent);
+  font-weight: 700;
+}
+.fl-range input {
+  display: block;
+  margin-top: 2px;
+}
+.fl-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+  padding: 13px 0;
+  margin-top: 15px;
+  border-block: 1px solid var(--border);
+}
+.fl-facts span,
+.fl-facts strong {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.fl-facts span,
+.fl-controls label > span,
+.fl-axis {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.fl-facts strong {
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  font-size: clamp(15px, 1.23vw, 18px);
+  margin-top: 6px;
+}
+.fl-facts > div:first-child strong {
+  color: var(--accent);
+}
+.fl-facts [data-rising='true'] strong,
+.fl-path p.fl-gap {
+  color: var(--fl-orange);
+}
+.fl-out {
+  margin-top: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.fl-out button {
+  color: var(--accent);
+}
+.fl-checks {
+  border-block: 1px solid var(--border);
+  padding: 13px 0;
+  min-width: 0;
+}
+.fl-checks summary {
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+  font-size: 14px;
+}
+.fl-checks > div {
+  margin-top: 13px;
+}
+.fl-checks p {
+  font-size: 13px;
+}
+.fl-checks p:first-child {
+  margin-top: 0;
+}
+.fl-res table {
+  margin-top: 0;
+}
+.fl-res tr[data-ref='true'] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 650;
+}
+.fl-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fl-controls label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.fl-controls select {
+  min-width: 0;
+  font-size: 13px;
+  width: 100%;
+}
+.fl-curve {
+  margin: 13px 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.fl-curve svg {
+  display: block;
+  cursor: crosshair;
+  height: 138px;
+  touch-action: none;
+}
+.fl-curve path {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.fl-curve path.fl-series {
+  stroke: var(--accent);
+  stroke-width: 2.6;
+}
+.fl-curve .fl-zero {
+  stroke: var(--muted);
+}
+.fl-curve .fl-onset {
+  stroke: var(--fl-orange);
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+}
+.fl-curve .fl-cursor {
+  stroke: var(--accent);
+}
+.fl-gain {
+  fill: #fff2ea;
+}
+.fl-missing {
+  fill: #e5ecf0;
+}
+.fl-curve circle {
+  stroke: white;
+  stroke-width: 1.8;
+  fill: var(--accent);
+}
+.fl-path .fl-facts {
+  padding: 9px 0;
+  margin-top: 11px;
+}
+.fl-path .fl-facts strong {
+  font-size: 14px;
+}
+.fl-path p.fl-gap {
+  font-size: 12px;
+}
+@media (max-width: 890px) {
+  .fl-body,
+  .fl-checks > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fl-stage canvas {
+    height: clamp(165px, 43vw, 275px);
+  }
+  .fl-placeholder {
+    min-height: 720px;
+  }
+  .fl .fl-tabs {
+    gap: 14px;
+  }
+  .fl-tabs button,
+  .fl-tabs button:hover,
+  .fl-tabs button[aria-pressed='true'] {
+    font-size: 13px;
+  }
+  .fl-stage {
+    padding: 11px 12px;
+  }
+}
+@media (max-width: 500px) {
+  .ex-crm.fl {
+    padding: 15px;
+    gap: 13px;
+  }
+  .fl .fl-tabs {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .fl-tabs button,
+  .fl-tabs button:hover,
+  .fl-tabs button[aria-pressed='true'] {
+    font-size: clamp(11px, 3.1vw, 13px);
+    letter-spacing: -0.035em;
+  }
+  .fl-facts strong,
+  .fl-path .fl-facts strong {
+    font-size: clamp(12px, 3.3vw, 14px);
+  }
+  .fl-controls select {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .fl .ex-placement-table {
+    font-size: 11.5px;
+  }
+  .fl .ex-placement-table :is(td, th) {
+    padding: 5px 2px;
+  }
+  .fl-key span,
+  .fl-phase span {
+    font-size: 10.5px;
+  }
+  .fl-key i {
+    flex: 1;
+    max-width: 32%;
+  }
+  .fl-caption {
+    font-size: 10px;
+  }
+  .fl-buttons button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .fl-out {
+    font-size: 12px;
+  }
+}

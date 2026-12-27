@@ -1,5 +1,7 @@
 # Creative Mode · Examples
 
+[主翼のフラッター設計](volume/flutter/) · [電池位置と過渡応答](volume/prisms/#pulse) · [Wing dynamics in English](volume/flutter/#english)
+
 [IAEA で試す](https://muratataturo.github.io/IAEA/examples/?lang=ja) · [AircraftPlot で試す](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [English gallery](https://muratataturo.github.io/AircraftPlot/examples/?lang=en) · [5機のJSON、3Dモデル、600案のCSVをまとめて保存](https://muratataturo.github.io/IAEA/examples/creative-examples.zip)
 
 [工学解析の手順](https://github.com/muratataturo/IAEA/tree/master/examples/engineering) · [熱・熱応力・構造・弾塑性・電池の実験用ZIP](https://muratataturo.github.io/IAEA/examples/engineering/engineering-examples.zip) · [4案の構造を比較](https://muratataturo.github.io/AircraftPlot/?creative=box&lang=ja&show=engineering&module=structure&compare=table6)

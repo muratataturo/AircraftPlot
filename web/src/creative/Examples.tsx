@@ -475,6 +475,8 @@ function Gallery() {
     ['lift', t('同じ揚力で風洞と比較', 'Matched-lift comparison')],
     ['power', t('抗力から電池を選ぶ', 'Drag to battery sizing')],
     ['modes', t('電池配置と固有振動', 'Battery placement and vibration')],
+    ['pulse', t('荷重と振動の時間変化', 'Dynamic response')],
+    ['flutter', t('主翼のフラッター', 'Wing flutter')],
     ['gvt', t('X-57の地上振動試験', 'X-57 vibration test')],
     ['wallheat', t('発熱と空力荷重', 'Heat + aerodynamic loads')],
     ['flightheat', t('電池と3D過渡熱', 'Pack + 3D heat history')],

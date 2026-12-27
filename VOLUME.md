@@ -25,6 +25,12 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 | [風洞で測った翼のねじれ](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=tunnel) | マッハ数・迎角、測定位置、曲げ・ねじり剛性 | NTF 197 の実測、CFDからの予測、5点のRMSE |
 | [翼箱の内部](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=wingbox) | 指定静荷重・RANS荷重、線形・大回転 | 桁、リブ、外板、はりの変形と応力 |
 
+## 振動を解く
+
+[電池の位置と荷重パルス](examples/volume/prisms/#pulse)では、850 kgの全機モデルに3 msだけ荷重を加え、電池を移したときの相当応力と残る振動を比べます。ブラウザーは8個までの固有モード、Pythonは8,832自由度の全機TET4の直接積分にも対応します。
+
+[主翼のフラッター](examples/volume/flutter/)では、NASA V15の半翼にシェル・梁・集中質量を組み込み、周波数で変わる空気力と連成します。マッハ0.85、速度289.25 m/sで密度を変えた右主翼の研究例です。設計を変えると基準の振動を追って境界を解き直します。全幅の粘性流れや衝撃波を含む非定常CFDはこの境界計算に使いません。
+
 ## 粘性流れから構造と電池へ
 
 [翼胴一体型の全幅RANSとFEM](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=prisms&run=sa-bwb24) · [風洞と揚力を合わせる](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=lift) · [飛行中の熱と構造](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=flightheat) · [電池を12条件で選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=sizing&design=quad&sample=10)
@@ -370,6 +376,8 @@ python -m scripts.verify_volume --refine refinement.csv --sphere sphere.csv
 - ソースからバイナリを照合する場合は `python -m pip install ziglang==0.14.1` と `python -m scripts.build_volume --check` を実行します。ブラウザ版の比較試験は `web` で `npm run build` 後に `npm test -- volume.spec.ts` です。
 
 ## English guide
+
+[Pulse history, 3D Newmark integration and verification](examples/volume/prisms/#reproduce-the-pulse-comparison) · [Wing flutter, archived modes and Python API](examples/volume/flutter/#english)
 
 Start with the [full-span RANS and nonlinear FEM examples](examples/volume/prisms/#english). Inspect separate wall tractions, check a two-way static iteration or compare drag at the tunnel lift. In [the thermal experiment](https://muratataturo.github.io/IAEA/examples/?lang=en&study=flightheat), a lumped battery interacts with a 3D solid. You can replay the cruise response, change cooling and repeat the integer pack search. New viscous solutions require a local SU2 8.6 installation.
 
