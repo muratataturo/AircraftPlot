@@ -14,6 +14,23 @@ from scripts.verify_airframes import verify
 q, sec = bench.q, bench.b.sec
 
 
+def test_axis_ratio_retains_small_terms_in_either_order():
+    """Python 3.11's sequential float sum loses two unit terms after 2**53."""
+
+    def row(value, denominator):
+        data = {"external": {"FzN": denominator}, "planeDifference": {"FzN": value}}
+        return {"axis": "y", "tet10": data}
+
+    large = float(2**53)
+    for swap in (True, False):
+        rows = [
+            row(*((b, a) if swap else (a, b))) for a, b in [(large, large), (1.0, 0.0), (1.0, 0.0)]
+        ]
+        expected = 100 * large / (large + 2) if swap else 100 * (large + 2) / large
+        for sample in (rows, rows[::-1]):
+            assert web.score(sample, "tet10", "y", "FzN") == expected
+
+
 def cube(k, side):
     x = np.array([[i % 2, i // 2 % 2, i // 4] for i in range(8)], dtype=float)
     cells = np.array([[0, i, i + j, 7] for i, j, _ in itertools.permutations([1, 2, 4])])

@@ -6,7 +6,7 @@ import io
 import json
 import struct
 from hashlib import sha256
-from math import isclose, isfinite
+from math import fsum, isclose, isfinite
 
 from .lift_web import ROOT, VOLUME, read
 
@@ -64,8 +64,8 @@ def stations(name, low, high):
 def score(rows, order, axis, component):
     """Unweighted L1 ratio, across all listed planes of a single axis."""
     selected = [row[order] for row in rows if row["axis"] == axis]
-    den = sum(abs(row["external"][component]) for row in selected)
-    num = sum(abs(row["planeDifference"][component]) for row in selected)
+    den = fsum(abs(row["external"][component]) for row in selected)
+    num = fsum(abs(row["planeDifference"][component]) for row in selected)
     return 100 * num / den if den else None
 
 
