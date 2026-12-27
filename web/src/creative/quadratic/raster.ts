@@ -27,6 +27,7 @@ export function draw(
   umax: number,
   pose: Pose,
   axis = 1,
+  colorField: Float32Array = u,
 ) {
   const { width: w, height: h } = canvas
   const cx = canvas.getContext('2d')!
@@ -64,7 +65,10 @@ export function draw(
     right = Math.max(right, xx[i])
     top = Math.min(top, yy[i])
     bottom = Math.max(bottom, yy[i])
-    color[i] = Math.min(255, (255000 * Math.hypot(u[j], u[j + 1], u[j + 2])) / umax)
+    color[i] = Math.min(
+      255,
+      (255000 * Math.hypot(colorField[j], colorField[j + 1], colorField[j + 2])) / umax,
+    )
   }
   const s = 0.92 * Math.min(w / (right - left), h / (bottom - top))
   for (let i = 0; i < n; i++) {

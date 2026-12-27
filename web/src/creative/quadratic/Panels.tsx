@@ -15,6 +15,7 @@ export function Aircraft({
   rows,
   select,
   limit,
+  difference,
 }: {
   v: Pick<View, 'xyz' | 'panels'>
   u: Float32Array
@@ -23,6 +24,7 @@ export function Aircraft({
   rows: Mark[]
   select: (idx: number, coordinate: number) => void
   limit: number
+  difference?: Float32Array
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const span = useRef<Float32Array | null>(null)
@@ -42,15 +44,17 @@ export function Aircraft({
       const dpr = Math.min(2, Math.max(1.3, devicePixelRatio), 2400 / width, 1400 / height)
       c.width = Math.round(width * dpr)
       c.height = Math.round(height * dpr)
-      span.current = draw(c, v, u, position(row), limit, pose, 'xyz'.indexOf(axis))
+      span.current = draw(c, v, u, position(row), limit, pose, 'xyz'.indexOf(axis), difference)
       c.dataset.drawn = 'true'
     }
     const res = new ResizeObserver(size)
     res.observe(c)
     size()
     return () => res.disconnect()
-  }, [v, u, pose, row, limit, axis])
-  const label = t('変位の大きさ', 'Displacement magnitude')
+  }, [v, u, pose, row, limit, axis, difference])
+  const label = difference
+    ? t('変位ベクトルの差', 'Displacement change')
+    : t('変位の大きさ', 'Displacement magnitude')
   return (
     <div className="q-air">
       <div className="q-view">

@@ -20,6 +20,7 @@ from scripts.engineering_web import build_engineering
 from scripts.placement_web import publish as publish_placement
 from scripts.pressure_web import publish as publish_pressure
 from scripts.quadratic_web import publish as publish_quadratic
+from scripts.refinement_web import publish as publish_refined
 from scripts.rotor_web import publish as publish_rotors
 from scripts.s10_web import publish as publish_s10
 from scripts.sources.literature import EXCLUDE, RULES
@@ -129,6 +130,7 @@ def build(lib):
     publish_airframes(
         BASE / "examples/volume/prisms/airframes", PUBLIC / "examples/airframes", DIST
     )
+    publish_refined(BASE / "examples/volume/prisms/refined", PUBLIC / "examples/refined", DIST)
     publish_quadratic(
         BASE / "examples/volume/prisms/quadratic", PUBLIC / "examples/quadratic", DIST
     )

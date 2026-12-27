@@ -9,6 +9,7 @@ type Folder =
   | 'pressure'
   | 'quadratic'
   | 'airframes'
+  | 'refined'
   | 'examples/quadratic'
 
 export async function readArtifact(folder: Folder, spec: Artifact, signal: AbortSignal) {

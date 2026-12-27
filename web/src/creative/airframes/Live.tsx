@@ -206,13 +206,22 @@ function Position({
         </div>
       )}
       <div className="af-actions">
-        <button data-live-vtk onClick={() => download('airframe-tet10.vtk', a.vtk)}>
+        <button
+          data-live-vtk
+          onClick={() => download(a.finer ? 'refined-tet10.vtk' : 'airframe-tet10.vtk', a.vtk)}
+        >
           {t('3D応力と変位', '3D stress and displacement')} · VTK <Download />
         </button>
         <button
           data-live-csv
           disabled={!visible}
-          onClick={() => query && download('section.csv', planeTable([query.row], a.rule))}
+          onClick={() =>
+            query &&
+            download(
+              a.finer ? 'refined-section.csv' : 'section.csv',
+              planeTable([query.row], a.rule),
+            )
+          }
         >
           {t('この断面', 'This cut')} · CSV <Download />
         </button>
@@ -230,7 +239,7 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
     abort = useRef<AbortController | null>(null)
   const [rule, setRule] = useState<4 | 14>(4)
   const [data, finish] = useState<Analysis>()
-  const [step, report] = useState<Step>()
+  const [step, report] = useState<Step & { reference?: boolean }>()
   const [running, busy] = useState(false)
   const [error, fail] = useState('')
   const [plane, choose] = useState<Plane>()
@@ -252,6 +261,12 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
     !f.Inertia &&
     !f.SkinStress
   const source = cases.find((c) => 'sa-' + c.id === demo)
+  const fits = !!f.Tets && f.Tets.length * 2 <= 250000 && (source?.nodes ?? 0) <= 55000
+  const [requested, refine] = useState(
+    () => new URLSearchParams(location.search).get('mesh') === 'refined',
+  )
+  const refined = fits && requested
+  const peak4 = data?.finer?.peakMm ?? r.stats.maxDispMm
 
   function release() {
     worker.current?.terminate()
@@ -306,7 +321,7 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
       }
       instance.onmessage = ({ data: v }: MessageEvent<Reply>) => {
         if (worker.current !== instance) return
-        if ('step' in v) report(v.step)
+        if ('step' in v) report({ ...v.step, reference: v.reference })
         else if ('analysis' in v) {
           const a = v.analysis
           const first = options(a.bounds)[0]
@@ -336,6 +351,7 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
           young: s.youngGpa,
           poisson: s.poisson,
           rule,
+          refined,
         } satisfies Job,
         [wasm],
       )
@@ -355,7 +371,13 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
         {source && (
           <a
             data-live-case
-            href={'./examples/?study=airframes&airframe=' + source.id + '&lang=' + lang}
+            href={
+              './examples/?study=airframes&airframe=' +
+              source.id +
+              '&lang=' +
+              lang +
+              (refined ? '&mesh=refined' : '')
+            }
           >
             {t('基準の断面と比較', 'See reference cuts')} ↗
           </a>
@@ -377,10 +399,23 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
             )}
           </p>
           <div className="af-summary">
-            {format(r.stats.solidCells, 0)} TET4 · E {s.youngGpa} GPa · ν {s.poisson} ·{' '}
-            {t('計算用メモリ上限', 'Solver budget')} 384 MiB
+            {format(r.stats.solidCells, 0)}{' '}
+            {refined ? ' → ' + format(r.stats.solidCells * 8, 0) : ''} TET4 · E {s.youngGpa} GPa · ν{' '}
+            {s.poisson} · {t('計算用メモリ上限', 'Solver budget')} {refined ? 512 : 384} MiB
           </div>
           <div className="af-run">
+            <label>
+              {t('構造メッシュ', 'Structural mesh')}
+              <select
+                data-live-mesh
+                value={refined ? 'refined' : 'original'}
+                disabled={!fits || running || !!data}
+                onChange={(e) => refine(e.target.value === 'refined')}
+              >
+                <option value="original">{t('元の分割', 'Original')}</option>
+                <option value="refined">{t('各要素を8分割', '8 per tetrahedron')}</option>
+              </select>
+            </label>
             <label>
               {t('要素の積分点数', 'Volume points')}
               <select
@@ -401,23 +436,43 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
             ) : data ? (
               <button data-live-reset onClick={() => reset()}>
                 <RotateCcw />
-                {t('積分点数を選び直す', 'Change integration rule')}
+                {t('計算条件を選び直す', 'Change settings')}
               </button>
             ) : (
               <button data-live-run className="af-primary" onClick={solve}>
                 <Play />
-                {t('10節点で再計算', 'Solve TET10')}
+                {refined
+                  ? t('8分割して両方を解く', 'Split and solve both')
+                  : t('10節点で再計算', 'Solve TET10')}
               </button>
             )}
             <span className="af-summary">{t('この端末で計算', 'Runs on this device')}</span>
           </div>
+          {!fits ? (
+            <p className="q-note" data-live-large>
+              {t(
+                'この規模では元の分割でのみ計算できます。8分割には元の四面体が31,250個以下で、中点を含む節点が55,000点以下のモデルが必要です。',
+                'This model is too large to subdivide here. Refinement needs at most 31,250 original tetrahedra and 55,000 nodes including midpoints.',
+              )}
+            </p>
+          ) : (
+            refined &&
+            !data && (
+              <p className="q-note" data-live-split>
+                {t(
+                  '元の形状と表面荷重を保ち、細かいメッシュで4節点、10節点の順に解き直します。計算に数分かかる場合があります。メモリに余裕のあるPCをお勧めします。',
+                  'Shape and surface traction stay fixed. The refined TET4 and TET10 solves run in sequence. Allow several minutes on a computer with spare memory.',
+                )}
+              </p>
+            )
+          )}
           {running && (
             <div className="af-pending" role="status" data-live-status>
               <progress aria-label={t('計算中', 'Computing')} />
               {step ? (
                 <span data-live-step>
-                  Newton {step.newton} · PCG {step.iterations} ·{' '}
-                  {t('相対残差', 'Relative residual')} {step.relative.toExponential(3)} ·{' '}
+                  {step.reference ? 'TET4' : 'TET10'} · Newton {step.newton} · PCG {step.iterations}{' '}
+                  · {t('相対残差', 'Relative residual')} {step.relative.toExponential(3)} ·{' '}
                   {format(step.memoryMiB, 1)} MiB
                 </span>
               ) : (
@@ -439,7 +494,7 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
                 <div>
                   <span>{t('最大変位', 'Peak')} · TET4</span>
                   <strong>
-                    {format(r.stats.maxDispMm, 5)} <small>mm</small>
+                    {format(peak4, 5)} <small>mm</small>
                   </strong>
                 </div>
                 <div>
@@ -455,6 +510,15 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
                   </strong>
                 </div>
               </div>
+              {data.finer && (
+                <p className="af-summary" data-live-transfer>
+                  {t('8分割後', 'After subdivision')} · {format(data.elements, 0)}{' '}
+                  {t('四面体', 'tetrahedra')} · {t('元の4節点の最大変位', 'Original TET4 peak')}{' '}
+                  {format(r.stats.maxDispMm, 5)} mm ·{' '}
+                  {t('荷重を戻したときの最大成分差', 'Max restricted load difference')}{' '}
+                  {data.finer.mismatch.toExponential(3)} N
+                </p>
+              )}
               <p className="af-summary">
                 {t('収束', 'Converged')} · {format(data.nodes, 0)} {t('節点', 'nodes')} ·{' '}
                 {format((data.nodes - data.clamped) * 3, 0)} DOF · Newton{' '}
@@ -465,6 +529,14 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
                 <summary>
                   {t('収束履歴と荷重の復元', 'Equilibrium and load reconstruction')}
                 </summary>
+                {data.finer && (
+                  <p>
+                    TET4 · Newton {data.finer.stats.newton} · PCG {data.finer.stats.iterations} ·{' '}
+                    {t('相対残差', 'Relative residual')}{' '}
+                    {data.finer.stats.relative.toExponential(3)} · min J{' '}
+                    {format(data.finer.stats.minJ, 7)}
+                  </p>
+                )}
                 <p>
                   {t('頂点荷重の最大成分差', 'Largest vertex load discrepancy')}{' '}
                   {data.gap.toExponential(3)} N · {t('最大変位の位置', 'Peak at')} (
@@ -499,7 +571,7 @@ export default function Live({ t, r, focus, lang, demo }: Props) {
                 </div>
               </details>
               <Position
-                peak4={r.stats.maxDispMm}
+                peak4={peak4}
                 t={t}
                 analysis={data}
                 plane={plane}

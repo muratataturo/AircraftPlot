@@ -70,13 +70,19 @@ def sections(base, cuts, data):
 
 
 def verify(directory, name, root=OUT):
-    d = check_case(root, name)
+    return verify_fields(directory, check_case(root, name))
+
+
+def verify_fields(directory, d):
     base = meshio.read(directory / "tet4.vtk")
     peak = np.linalg.norm(base.point_data["displacement_m"], axis=1).max() * 1000
     np.testing.assert_allclose(peak, d["tet4"]["peakMm"], atol=1e-8)
     results = {}
     first = None
-    for key, filename, rule in (("tet10", "tet10.vtu", 4), ("fourteen", "tet10-q14.vtu", 14)):
+    for key, filename, rule in (
+        ("tet10", "tet10.vtu", 4),
+        ("fourteen", "tet10-q14.vtu", 14),
+    ):
         mesh = meshio.read(directory / filename)
         if len(mesh.points) != d["mesh"]["nodes"]:
             raise ValueError("Different node count")

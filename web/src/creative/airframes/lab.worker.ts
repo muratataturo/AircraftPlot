@@ -1,6 +1,7 @@
 import { physical, vtk } from '../quadratic/export'
 import { solveMesh } from '../quadratic/solve'
 import type { Mesh } from '../quadratic/model'
+import { refine, reference } from './refine'
 import { lift } from './fromFour'
 import { Element, cellFields } from './fields'
 import { bounds, plane } from './planes'
@@ -41,13 +42,20 @@ let state: { m: Mesh; base: Element; solution: Element } | undefined
 
 async function calculate(data: Extract<Job, { input: unknown }>) {
   const { input, wasm, young, poisson, rule } = data
-  const { m, gap } = lift(input)
+  const { m: original, gap } = lift(input)
+  const split = data.refined ? refine(original) : undefined
+  const m = split?.mesh ?? original
+  const base = split
+    ? await reference(m, wasm, young, poisson, (step) => send({ step, reference: true }))
+    : undefined
+  const linear = base?.disp ?? input.Disp
   const { u, f, inside, history, stats } = await solveMesh(
     m,
     wasm,
     { young, factor: 1, rule },
     poisson,
     (step) => send({ step }),
+    split ? 512 : 384,
   )
   const fields = physical(m, u, f, inside)
   // Copy out of WebAssembly so a single plane query only retains the mesh
@@ -55,11 +63,16 @@ async function calculate(data: Extract<Job, { input: unknown }>) {
   const solution = new Element(young, poisson, u.slice())
   const stress = cellFields(m, solution, rule)
   if (Math.abs(stress.minimum - stats.minJ) > 1e-8) throw Error('recovery')
-  const view = preview(m, fields, input.Disp)
+  const view = preview(m, fields, linear)
   const file = vtk(m, fields, stress)
   const analysis: Analysis = {
     rule,
     gap,
+    elements: m.nt,
+    finer:
+      base && split
+        ? { peakMm: base.peakMm, stats: base.stats, mismatch: split.mismatch }
+        : undefined,
     view,
     history,
     peakMm: fields.peakMm,
@@ -71,7 +84,7 @@ async function calculate(data: Extract<Job, { input: unknown }>) {
     vtk: file,
   }
   const four = new Float64Array(3 * m.nn)
-  four.set(input.Disp)
+  four.set(linear)
   state = { m, base: new Element(young, poisson, four), solution }
   send({ analysis }, [file, view.xyz.buffer, view.panels.buffer, view.u4.buffer, view.u10.buffer])
 }

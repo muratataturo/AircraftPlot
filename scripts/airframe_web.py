@@ -160,6 +160,12 @@ def check_case(root, name):
         and isclose(base["peakMm"], conf["parts"]["total"]["maxDispMm"], abs_tol=1e-7)
     ):
         raise ValueError(f"Different geometry, solver or baseline for {name}")
+    return checked_fields(root, d)
+
+
+def checked_fields(root, d):
+    name = d["id"]
+    m = d["mesh"]
     for key in TYPES[1:]:
         rec = d[key]
         stats = rec["stats"]
@@ -236,9 +242,13 @@ def check_preview(root, d):
 
 
 def publish(root, dest, generated):
+    studies = [check_case(root, name) for name in CASES]
+    write_assets(root, dest, generated, studies, "airframe-index.json")
+
+
+def write_assets(root, dest, generated, studies, filename):
     dest.mkdir(exist_ok=True, parents=True)
     generated.mkdir(exist_ok=True, parents=True)
-    studies = [check_case(root, name) for name in CASES]
 
     def asset(file, raw):
         (dest / file).write_bytes(raw)
@@ -266,6 +276,6 @@ def publish(root, dest, generated):
                 "view": asset(name + "-gz.bin", (root / (name + ".bin.gz")).read_bytes()),
             }
         )
-    (generated / "airframe-index.json").write_text(
+    (generated / filename).write_text(
         json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )

@@ -4,12 +4,17 @@ import type { ExampleProps } from '../WeightExample'
 import type { Translator } from '../../common'
 import { isViscous, labLink, viscousCases } from '../volume/viscous'
 import { format } from '../quadratic/model'
+import Refinement from './Refinement'
 import { Compare, Order } from './Compare'
 import {
   axisOf,
   cases,
   componentOf,
   csv,
+  fineCSV,
+  finer,
+  original,
+  subdivided,
   open,
   start,
   url,
@@ -48,8 +53,8 @@ function Scores({
         <>
           <p>
             {t(
-              '左右18断面で差の絶対値を足し、対応する外力の絶対値の合計で割った値です。各列は4節点 → 10節点の順です。',
-              'Sum of absolute discrepancies divided by the sum of absolute applied resultants across 18 span cuts. Columns show TET4 → TET10.',
+              '元のメッシュでの比較です。左右18断面で差の絶対値を足し、対応する外力の絶対値の合計で割った値です。各列は4節点 → 10節点の順です。',
+              'Original mesh. Sum of absolute discrepancies divided by the sum of absolute applied resultants across 18 span cuts. Columns show TET4 → TET10.',
             )}
           </p>
           <div
@@ -219,6 +224,13 @@ function Result({
 }) {
   const { report: d, view } = data
   const { flow } = d
+  const field =
+    p.changes && data.delta && d.transfer
+      ? {
+          u: p.four ? data.delta.u4 : data.delta.u10,
+          limit: p.four ? d.transfer.tet4.peakChangeMm : d.transfer.tet10.peakChangeMm,
+        }
+      : undefined
   const { c, k, idx, four } = p
   return (
     <div data-af-loaded={c.id}>
@@ -228,6 +240,37 @@ function Result({
         {format(flow.CD, 5)} · E {c.E} GPa
       </p>
       <StationPicker t={t} data={data} p={p} change={change} />
+      {data.delta && (
+        <>
+          <div className="q-line af-colors">
+            <strong>{t('機体表面の色', 'Airframe colors')}</strong>
+            <div className="q-buttons" role="group" aria-label={t('色で表示する量', 'Color field')}>
+              <button
+                data-af-displacement
+                aria-pressed={!field}
+                onClick={() => change({ changes: false })}
+              >
+                {t('変位', 'Displacement')}
+              </button>
+              <button
+                data-af-difference
+                aria-pressed={!!field}
+                onClick={() => change({ changes: true })}
+              >
+                {t('分割前との変位差', 'Change from original')}
+              </button>
+            </div>
+          </div>
+          {field && (
+            <p className="q-note" data-af-changenote>
+              {t(
+                '色は同じ位置での変位ベクトルの差の大きさです。形状は8分割後の変位で動きます。断面図は応力を示します。',
+                'Colors show the magnitude of the displacement change at each location. The refined displacement sets the shape. The section still shows stress.',
+              )}
+            </p>
+          )}
+        </>
+      )}
       <Compare
         t={t}
         view={view}
@@ -235,10 +278,12 @@ function Result({
         rows={d.rows}
         index={idx}
         component={k}
-        limit={Math.max(c.peak4, c.peak10)}
+        limit={field?.limit ?? Math.max(c.peak4, c.peak10)}
+        difference={field?.u}
         select={(idx) => change({ idx })}
         change={(k) => change({ k })}
       />
+      <Refinement t={t} data={data} p={p} />
       <div className="af-audit">
         <div>
           <span>{t('左右18断面の曲げの差', 'Bending gap · 18 cuts')}</span>
@@ -302,6 +347,9 @@ export default function Explorer({ t, app, lang }: ExampleProps) {
   const [failed, fail] = useState('')
   const [attempt, retry] = useState(0)
   const { c } = p
+  const fine = finer(c),
+    refined = subdivided(c)
+  const folder = refined ? './refined/' : './airframes/'
   const change = (v: Partial<Position>) => {
     const next = { ...p, ...v }
     set(next)
@@ -310,7 +358,7 @@ export default function Explorer({ t, app, lang }: ExampleProps) {
   const choose = (next: Case) => {
     const a = axisOf(c, p.idx)
     const idx = next.count > p.idx && axisOf(next, p.idx) === a ? p.idx : 13
-    change({ c: next, idx })
+    change({ c: refined ? (finer(next) ?? next) : next, idx })
   }
   useEffect(() => {
     const ctrl = new AbortController()
@@ -319,7 +367,7 @@ export default function Explorer({ t, app, lang }: ExampleProps) {
         if (!ctrl.signal.aborted) put(d)
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) fail(c.id)
+        if (!ctrl.signal.aborted) fail(c.report.sha256)
       })
     return () => ctrl.abort()
   }, [c, attempt])
@@ -363,6 +411,44 @@ export default function Explorer({ t, app, lang }: ExampleProps) {
         />
       )}
       <Scores current={c} choose={choose} t={t} />
+      {fine ? (
+        <div className="q-line af-mesh">
+          <strong>{t('構造メッシュ', 'Structural mesh')}</strong>
+          <div className="q-buttons" role="group" aria-label={t('メッシュ分割', 'Mesh refinement')}>
+            <button
+              data-af-coarse
+              aria-pressed={!refined}
+              onClick={() => change({ c: original(c) })}
+            >
+              {t('元の分割', 'Original')}
+            </button>
+            <button data-af-fine aria-pressed={refined} onClick={() => change({ c: fine })}>
+              {t('各要素を8分割', '8 per tetrahedron')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="q-note">
+          {t(
+            '構造だけを8分割した比較は箱翼・全翼機・筒胴機の8条件で選べます。',
+            'Structural refinement is available for eight box-wing, blended-wing and tube-and-wing conditions.',
+          )}{' '}
+          <button
+            className="af-list"
+            data-af-sample
+            onClick={() =>
+              change({
+                c: finer(cases.find((b) => b.id === 'box24')!)!,
+                idx: 13,
+                k: 'FzN',
+                four: false,
+              })
+            }
+          >
+            {t('箱翼の例へ', 'View box wing')} →
+          </button>
+        </p>
+      )}
       <div className="q-summary">
         <div>
           <span>{t('4節点の最大変位', 'TET4 peak')}</span>
@@ -389,9 +475,9 @@ export default function Explorer({ t, app, lang }: ExampleProps) {
           )}
         </p>
       )}
-      {data?.report.id === c.id ? (
+      {data?.spec === c ? (
         <Result p={p} t={t} data={data} change={change} />
-      ) : failed === c.id ? (
+      ) : failed === c.report.sha256 ? (
         <p role="alert">
           {t('結果の照合に失敗しました。', 'Could not verify the fields.')}{' '}
           <button
@@ -408,20 +494,46 @@ export default function Explorer({ t, app, lang }: ExampleProps) {
       )}
       <div className="af-actions">
         {isViscous(study) && (
-          <a data-af-lab href={labLink(viscousCases[study], lang, 'movement') + '&order=10'}>
+          <a
+            data-af-lab
+            href={
+              labLink(viscousCases[study], lang, 'movement') +
+              '&order=10' +
+              (refined ? '&mesh=refined' : '')
+            }
+          >
             {t('条件を変えて10節点で解く', 'Rerun TET10 in the lab')} <ArrowRight />
           </a>
         )}
-        <a data-af-csv download href={'./airframes/' + csv.file}>
-          {t('全906行', 'All 906 rows')} CSV <Download />
-        </a>
-        <a download href={'./airframes/' + c.report.file}>
+        {refined ? (
+          <>
+            <a data-af-ref-csv download href="./refined/comparison.csv">
+              {t('細分化の前後', 'Refinement study')} CSV <Download />
+            </a>
+            <a data-af-csv download href={folder + fineCSV.file}>
+              {t('細分化した全654行', 'All 654 refined rows')} CSV <Download />
+            </a>
+          </>
+        ) : (
+          <a data-af-csv download href={folder + csv.file}>
+            {t('全906行', 'All 906 rows')} CSV <Download />
+          </a>
+        )}
+        <a download href={folder + c.report.file}>
           {c.id} JSON <Download />
         </a>
-        <a data-af-vtu href={git + '/releases/download/v1.17.0/airframes-tet10.zip'}>
-          ParaView · 134 MiB <Download />
-        </a>
-        <a href={git + '/tree/master/examples/volume/prisms/airframes'}>
+        {refined ? (
+          <a data-af-vtu href={git + '/releases/download/v1.18.0/refined-tet10.zip'}>
+            ParaView · 252 MiB <Download />
+          </a>
+        ) : (
+          <a data-af-vtu href={git + '/releases/download/v1.17.0/airframes-tet10.zip'}>
+            ParaView · 134 MiB <Download />
+          </a>
+        )}
+        <a
+          href={git + '/tree/master/examples/volume/prisms/' + (refined ? 'refined' : 'airframes')}
+        >
           {t('手法と再現手順', 'Methods and reproduction')} ↗
         </a>
       </div>

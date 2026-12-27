@@ -101,6 +101,7 @@ type Props = {
   index: number
   view: CompareField
   limit: number
+  difference?: Float32Array
   four: boolean
   select: (index: number, coordinate: number) => void
   component: Component
@@ -112,6 +113,7 @@ export function Compare({
   index,
   view,
   limit,
+  difference,
   four,
   select,
   component: k,
@@ -137,6 +139,7 @@ export function Compare({
           t={t}
           select={select}
           limit={limit}
+          difference={difference}
         />
         <Section
           v={view}

@@ -125,17 +125,28 @@ def preview(path, task, main, pieces):
         (pieces["normal4_MPa"], "<f4"),
         (pieces["normal_MPa"], "<f4"),
     )
-    return {"sha256": code, "nodes": len(ids), "panels": len(panels), "triangles": count}
+    return {
+        "sha256": code,
+        "nodes": len(ids),
+        "panels": len(panels),
+        "triangles": count,
+    }
 
 
-def fields(root, base, models, main, high, pieces):
+def fields(root, base, models, main, high, pieces, *, change=None):
     import meshio
 
     from .package_quadratic import BLOCKS, solid
 
     root.mkdir(exist_ok=True, parents=True)
-    (root / "tet4.vtk").write_bytes(base.vtk("solid"))
-    solid(models[1], main).write(root / "tet10.vtu")
+    if isinstance(base, meshio.Mesh):
+        base.write(root / "tet4.vtk")
+    else:
+        (root / "tet4.vtk").write_bytes(base.vtk("solid"))
+    mesh = solid(models[1], main)
+    if change is not None:
+        mesh.point_data["change_from_original_m"] = change
+    mesh.write(root / "tet10.vtu")
     solid(models[2], high).write(root / "tet10-q14.vtu")
     p = pieces["points"].reshape(-1, 3)
     meshio.Mesh(

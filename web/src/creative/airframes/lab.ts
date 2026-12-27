@@ -6,6 +6,8 @@ export type Surface = Pick<View, 'xyz' | 'panels' | 'u4' | 'u10'>
 export type Analysis = {
   rule: 4 | 14
   gap: number
+  elements: number
+  finer?: { peakMm: number; mismatch: number; stats: Step }
   bounds: Bounds
   peakMm: number
   atM: Vec
@@ -18,10 +20,17 @@ export type Analysis = {
 }
 
 export type Job =
-  | { input: Linear; wasm: ArrayBuffer; young: number; poisson: number; rule: 4 | 14 }
+  | {
+      input: Linear
+      refined: boolean
+      wasm: ArrayBuffer
+      young: number
+      poisson: number
+      rule: 4 | 14
+    }
   | { query: Plane; id: number }
 export type Reply =
-  | { step: Step }
+  | { step: Step; reference?: boolean }
   | { analysis: Analysis }
   | { id: number; slice: Slice }
   | { error: string; id?: number }

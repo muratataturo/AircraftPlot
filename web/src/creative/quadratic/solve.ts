@@ -53,6 +53,7 @@ export async function solveMesh(
   { factor, young, rule }: Options,
   poisson: number,
   onStep: (update: Step) => void,
+  limitMiB: 384 | 512 = 384,
 ) {
   if (!(
     young > 0 &&
@@ -66,7 +67,7 @@ export async function solveMesh(
     throw Error('parameters')
   const mod = await WebAssembly.instantiate(wasm, {})
   const k = mod.instance.exports as unknown as ABI
-  k.reset(384)
+  k.reset(limitMiB)
   function reserve(size: number) {
     const p = k.reserve(size)
     if (!p) throw Error('memory')

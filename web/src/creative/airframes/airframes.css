@@ -407,3 +407,36 @@
 .af-lab button[aria-pressed='true']:not(:disabled) {
   color: #fff;
 }
+
+.af-study .af-mesh {
+  margin: 10px 0 14px;
+}
+.af-study .af-refinement {
+  background: #f3fafa;
+  border: 1px solid #c1dedf;
+  border-radius: 14px;
+  margin: 15px 0;
+  padding: clamp(12px, 2.2vw, 22px);
+  color: #15364b;
+}
+.af-refinement .q-line span {
+  color: #13636a;
+}
+.af-refinement .af-table {
+  background: white;
+  margin-top: 12px;
+}
+.af-refinement .af-table th:first-child {
+  white-space: normal;
+  min-width: 100px;
+}
+.af-refinement .af-table th,
+.af-refinement .af-table td {
+  padding: 7px 10px;
+}
+.af-refinement details {
+  margin: 10px 0 0;
+}
+.af-refinement summary {
+  cursor: pointer;
+}

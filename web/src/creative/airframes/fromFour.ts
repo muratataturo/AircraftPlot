@@ -17,7 +17,14 @@ export const ends = [
 
 // Use a unique ordered edge for every pair of original vertices. The
 // 55,000 vertex limit keeps the integer key below 2^32, even on the diagonal.
-function topology({ Points: xyz, Tets: t, Boundary: b, Held: held, Load: f, Disp: u }: Linear) {
+export function topology({
+  Points: xyz,
+  Tets: t,
+  Boundary: b,
+  Held: held,
+  Load: f,
+  Disp: u,
+}: Linear) {
   const nv = held.length,
     nt = t.length / 4,
     nf = b.length / 3

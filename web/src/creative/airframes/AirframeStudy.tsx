@@ -41,6 +41,14 @@ export function AirframeStudy(props: ExampleProps) {
           >
             {t('箱翼のせん断力', 'Box-wing shear')} <ArrowRight />
           </a>
+          <a
+            href={
+              '?study=airframes&airframe=box24&axis=y&station=13&component=FzN&mesh=refined&lang=' +
+              props.lang
+            }
+          >
+            {t('構造メッシュを細かくする', 'Refine the structural mesh')} <ArrowRight />
+          </a>
         </div>
       )}
     </section>
