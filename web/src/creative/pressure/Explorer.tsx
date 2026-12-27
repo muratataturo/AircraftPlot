@@ -491,6 +491,22 @@ function Gallery({ t, lang, app, data: db }: ExampleProps & { data: Database }) 
             {t('この計算の荷重でFEM', 'FEM at this point')} <ArrowRight />
           </a>
         )}
+        {solid && c.level === '131' && (
+          <a
+            data-cp-quadratic
+            href={
+              '?' +
+              new URLSearchParams({
+                lang,
+                study: 'quadratic',
+                eta: data.layout[state.station].eta.toFixed(3),
+                side: 'right',
+              })
+            }
+          >
+            {t('同じ断面の曲げを見る', 'Bending at this station')} <ArrowRight />
+          </a>
+        )}
         <a data-cp-samples href={folder + 'taps.csv'} download>
           {t('測点', 'Taps')} CSV <Download />
         </a>

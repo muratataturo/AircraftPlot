@@ -312,7 +312,7 @@ def test_analyses_connect_citations_to_pages(capsys):
     from urllib.parse import parse_qs, urlsplit
 
     rows = json.loads((c.DATA / "analyses.json").read_bytes())
-    assert len({r["id"] for r in rows}) == len({r["url"] for r in rows}) == len(rows) == 12
+    assert len({r["id"] for r in rows}) == len({r["url"] for r in rows}) == len(rows) == 14
     assert {r["kind"] for r in rows} == {"input", "method", "measured"}
     for r in rows:
         q = parse_qs(r["query"], strict_parsing=True)
@@ -326,9 +326,14 @@ def test_analyses_connect_citations_to_pages(capsys):
             "flutter",
             "euler",
             "pressure",
+            "quadratic",
         }
         assert urlsplit(r["url"]).scheme == "https"
         assert r["layout"] in c.PROFILES
+    cli.main(["--papers", "Schneider TET10"])
+    qrow = capsys.readouterr().out.strip().split("\t")
+    assert qrow[0] == "2022" and qrow[4].endswith("10.1145/3508372")
+    assert qrow[5].endswith("/examples/?study=quadratic&eta=0.502&side=right&order=10")
     cli.main(["--papers", "DPW8 Ames"])
     info = capsys.readouterr().out.strip().split("\t")
     assert info[0] == "2026" and "workshop presentation" in info[3]

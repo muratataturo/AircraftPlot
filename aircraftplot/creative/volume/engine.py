@@ -72,10 +72,10 @@ def facets(design, blades=False):
     return data
 
 
-@lru_cache(maxsize=6)
+@lru_cache(maxsize=7)
 def compiled_module(name):
     """Share compiled code only. Every solve still gets its own Wasmtime store."""
-    if name not in ("kernel", "modes", "nodal", "paired", "roe", "actuator"):
+    if name not in ("kernel", "modes", "quadratic", "nodal", "paired", "roe", "actuator"):
         raise ValueError("Unknown simulation kernel")
     try:
         import wasmtime
@@ -102,7 +102,7 @@ class Kernel:
     """One instance owns the complete simulation and its memory."""
 
     def __init__(self, budget=384, *, binary="kernel"):
-        if binary not in ("kernel", "modes", "nodal"):
+        if binary not in ("kernel", "modes", "quadratic", "nodal"):
             raise ValueError("Unknown solid kernel")
         wt, engine, module = compiled_module(binary)
         self.store = wt.Store(engine)

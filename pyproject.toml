@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aircraftplot"
-version = "1.15.0"
+version = "1.16.0"
 description = "Parametric aircraft geometry, 3D plots, CFD, nonlinear FEM and battery thermal analysis"
 readme = "README.md"
 requires-python = ">=3.11"

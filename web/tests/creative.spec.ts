@@ -508,7 +508,7 @@ test('linked analyses distinguish measured comparisons, inputs and methods', asy
   await ready(page)
   const dialog = page.locator('dialog .cr-papers')
   const links = dialog.locator('[data-analysis]')
-  await expect(links).toHaveCount(12)
+  await expect(links).toHaveCount(14)
   await expect(dialog.locator('.cr-go-theme')).toHaveCount(0)
   await expect(dialog.locator('[data-analysis="s10"]')).toContainText('実測と比較')
   await expect(dialog.locator('[data-analysis="x57"]')).toContainText('計算条件の出典')
@@ -526,11 +526,18 @@ test('linked analyses distinguish measured comparisons, inputs and methods', asy
     dialog.locator('.cr-table-sub button').click(),
   ])
   const report = await readFile(await csv.path(), 'utf8')
-  expect(report.trim().split(/\r?\n/)).toHaveLength(13)
+  expect(report.trim().split(/\r?\n/)).toHaveLength(15)
   expect(report).toContain('"analysis_source_role","analysis_url"')
   expect(report).toContain('/examples/?study=s10&s10=wind')
   expect(report).toContain('/examples/?study=pressure&tunnel=ames&level=131')
+  expect(report).toContain('/examples/?study=quadratic&eta=0.502&side=right&order=10')
   await page.setViewportSize({ width: 360, height: 804 })
+  await dialog.getByRole('searchbox').fill('TET10')
+  await expect(links).toHaveCount(2)
+  await expect(dialog.locator('[data-analysis="tet-bending"] .cr-open-evidence')).toHaveAttribute(
+    'href',
+    /study=quadratic&eta=0.131/,
+  )
   await dialog.getByRole('searchbox').fill('X-57 電池')
   await expect(links).toHaveCount(1)
   await expect(links).toHaveAttribute('data-analysis', 'x57')

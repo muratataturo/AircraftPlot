@@ -4,6 +4,8 @@
 
 同じ揚力でも、翼のどこに圧力がかかるかは変わります。主翼と胴体の定常 RANS と、NASA Langley の National Transonic Facility（NTF 197）および NASA Ames の 11 ft 風洞（216）を、マッハ数 0.85、平均空力翼弦レイノルズ数約500万で比較します。CFD は左右の翼を含む全幅モデルです。尾翼、ナセル、風洞の支持装置、計測時の弾性変形は含みません。
 
+[この計算の空気力を使って、同じ位置で翼の曲げを調べる](https://muratataturo.github.io/IAEA/examples/?study=quadratic&eta=0.502&side=right&order=10&lang=ja) · [構造解析の条件](../quadratic/)
+
 ## 試してほしい操作
 
 1. [半翼幅60.3%の断面](https://muratataturo.github.io/IAEA/examples/?study=pressure&tunnel=ntf&level=131&point=2&match=lift&eta=0.603&lang=ja)で、同じ揚力係数と同じ迎角を切り替えます。圧力係数 Cp が負になるほど図では上に来ます。丸が上面、四角が下面、短い縦線が試験間の範囲です。3D 表示では計算値と、測点だけの差を切り替えられます。

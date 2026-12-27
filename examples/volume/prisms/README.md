@@ -8,6 +8,7 @@
 |---|---|---|
 | [翼胴一体型の変形を流れに返す](https://muratataturo.github.io/IAEA/examples/?study=prisms&run=sa-bwb24&lang=ja) | 圧力、壁面摩擦、変位を切り替える | 表面の変位差と6分力の変化 |
 | [箱翼の格子を変える](https://muratataturo.github.io/AircraftPlot/examples/?study=levels&design=box&lang=ja) | 同じ迎角で N 24 と 32 を比較する | 揚力、抗力、体積、応力の差 |
+| [同じ荷重で翼の曲げを解き直す](https://muratataturo.github.io/AircraftPlot/examples/?study=quadratic&eta=0.502&side=right&order=10&lang=ja) | 要素次数、ヤング率、荷重、体積積分点 | 全幅の非線形FEM、18断面の応力と釣り合い、[再現手順](quadratic/) |
 | [2つの風洞で翼面の圧力を比べる](https://muratataturo.github.io/IAEA/examples/?study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper&lang=ja) | 揚力か迎角を合わせて測点を選ぶ | 断面ごとの圧力差と部分荷重、[再現手順](pressure/) |
 | [主翼・胴体を風洞と比較する](https://muratataturo.github.io/IAEA/examples/?study=lift&lang=ja) | 格子と計算点を選ぶ | 等揚力の迎角、抗力差、ピッチングモーメント |
 | [ナセルと尾翼まで含める](https://muratataturo.github.io/AircraftPlot/examples/?study=prisms&run=sa-fin&lang=ja) | マッハ数断面を開き、翼の上面から機体内部に移る | マッハ数、壁面 y⁺、ミーゼス応力 |

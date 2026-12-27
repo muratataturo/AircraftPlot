@@ -178,5 +178,35 @@
     "en": "Compare tunnels",
     "query": "study=pressure&tunnel=ames&level=131&point=2&match=lift&eta=0.502&tap=128&side=upper",
     "tags": "NASA CRM DPW8 classic WB NTF 197 Ames 216 reference runs presentation 風洞 圧力係数 遷音速 研究発表 比較 測点 参照試験"
+  },
+  {
+    "id": "tet-order",
+    "title": "A Large-Scale Comparison of Tetrahedral and Hexahedral Elements for Solving Elliptic PDEs with the Finite Element Method",
+    "year": 2022,
+    "layout": "jet",
+    "author": "T. Schneider et al.",
+    "venue": "ACM Transactions on Graphics 41(3)",
+    "kind": "method",
+    "doi": "10.1145/3508372",
+    "url": "https://doi.org/10.1145/3508372",
+    "ja": "要素次数を比較",
+    "en": "Compare element orders",
+    "query": "study=quadratic&eta=0.502&side=right&order=10",
+    "tags": "finite elements interpolation order hierarchical tetrahedra tetrahedral TET4 TET10 FEM bending convergence validation nonlinear 四面体 有限要素 補間次数 主翼 曲げ 変位 比較"
+  },
+  {
+    "id": "tet-bending",
+    "title": "Stress-hybrid virtual element method on ten-noded tetrahedral meshes for nearly-incompressible elastic solids and thin structures",
+    "year": 2026,
+    "layout": "jet",
+    "author": "A. Chen, J. E. Bishop, N. Sukumar",
+    "venue": "Computer Methods in Applied Mechanics and Engineering 461, 119284",
+    "kind": "method",
+    "doi": "10.1016/j.cma.2026.119284",
+    "url": "https://doi.org/10.1016/j.cma.2026.119284",
+    "ja": "曲げの比較例",
+    "en": "Bending comparison",
+    "query": "study=quadratic&eta=0.131&side=right&order=10",
+    "tags": "TET10 ten-noded tetrahedron virtual element method VEM comparison linear elasticity patch test bending cantilever stress 断面 応力 片持ち梁 純曲げ 比較 四面体"
   }
 ]

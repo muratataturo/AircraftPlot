@@ -240,7 +240,8 @@ export default function Papers({
     .filter(Boolean)
     .sort()
     .reverse()
-  const pages = Math.max(1, Math.ceil(filtered.length / 12)),
+  const perPage = layout === 'analysis' ? Math.max(12, config.analyses.length) : 12
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage)),
     shown = Math.min(page, pages - 1)
   function download() {
     csv(
@@ -388,7 +389,7 @@ export default function Papers({
                 : t('該当なし。条件を変更してください。', 'No results. Try other terms.')}
             </p>
           ) : (
-            filtered.slice(shown * 12, shown * 12 + 12).map((a) => {
+            filtered.slice(shown * perPage, (shown + 1) * perPage).map((a) => {
               const example = a.links[0]
               const ref = a.analysis
               const Icon =
