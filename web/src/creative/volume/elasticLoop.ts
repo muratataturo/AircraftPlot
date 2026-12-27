@@ -207,6 +207,29 @@ function audit(
   return { wall, stage }
 }
 
+export async function freshFlow(
+  grid: Grid,
+  inputs: Run['inputs'],
+  signal: AbortSignal,
+  progress: (inner: number, run: Run) => void,
+): Promise<Run> {
+  const frame = await task<Frame>(
+    signal,
+    () => new Worker(new URL('./euler.worker.ts', import.meta.url), { type: 'module' }),
+    { raw: grid.raw, inputs },
+    (reply) => {
+      const { frame } = reply as { frame?: Frame }
+      if (!frame) throw Error('Flow')
+      if (frame.history) {
+        if (!frame.stats.settled) throw Error('Flow not settled')
+        return frame
+      }
+      progress(frame.stats.iteration, { grid, frame, inputs })
+    },
+  )
+  return { grid, inputs, frame }
+}
+
 export async function couple(
   first: Run,
   young: number,
@@ -282,21 +305,10 @@ export async function couple(
     new Float64Array(raw, 96, base.count * 3).set(update.coords)
     const grid = { ...base, points: Float32Array.from(update.coords), raw, hash: await digest(raw) }
     report({ phase: 'flow', index: index + 1 })
-    const frame = await task<Frame>(
-      signal,
-      () => new Worker(new URL('./euler.worker.ts', import.meta.url), { type: 'module' }),
-      { raw, inputs: first.inputs },
-      (reply) => {
-        const { frame } = reply as { frame?: Frame }
-        if (!frame) throw Error('Flow')
-        if (frame.history) {
-          if (!frame.stats.settled) throw Error('Flow not settled')
-          return frame
-        }
-        report({ phase: 'flow', index: index + 1, run: { grid, frame, inputs: first.inputs } })
-      },
+    const run = await freshFlow(grid, first.inputs, signal, (_, run) =>
+      report({ phase: 'flow', index: index + 1, run }),
     )
-    r = moved({ grid, frame, inputs: first.inputs }, base, young, structure)
+    r = moved(run, base, young, structure)
   }
   throw Error('Outer limit')
 }

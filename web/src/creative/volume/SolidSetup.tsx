@@ -9,9 +9,10 @@ type Props = {
   configure: (s: Setup) => void
   begin: () => void
   stale: boolean
+  match?: boolean
 }
 
-export function SolidSetup({ t, setup, configure, begin, stale }: Props) {
+export function SolidSetup({ t, setup, configure, begin, stale, match = false }: Props) {
   const { young, relaxation, structure: s } = setup
   const adjust = (changes: Partial<Mechanics>) =>
     configure({ ...setup, structure: { ...s, ...changes } })
@@ -55,6 +56,7 @@ export function SolidSetup({ t, setup, configure, begin, stale }: Props) {
           {t('支持条件', 'Restraint')}
           <select
             data-couple-support
+            disabled={match}
             value={s.support}
             onChange={(e) => support(e.target.value as Mechanics['support'])}
           >
@@ -109,14 +111,19 @@ export function SolidSetup({ t, setup, configure, begin, stale }: Props) {
       {free && (
         <>
           <p>
-            {t(
-              '並進・角加速度に対応する慣性力で空気力とモーメントを釣り合わせます。スピンはゼロです。総質量が0のときは内部密度で質量を決めます。',
-              'Linear and angular accelerations balance aerodynamic loads at zero spin. Set total mass to zero to use the core density.',
-            )}
+            {match
+              ? t(
+                  '総質量に搭載物と外板を含めます。慣性リリーフで自由支持の機体の変形を求めます。',
+                  'Total mass includes payload and skin. Inertia relief allows the aircraft to deform without a fixed support.',
+                )
+              : t(
+                  '並進・角加速度に対応する慣性力で空気力とモーメントを釣り合わせます。スピンはゼロです。総質量が0のときは内部密度で質量を決めます。',
+                  'Linear and angular accelerations balance aerodynamic loads at zero spin. Set total mass to zero to use the core density.',
+                )}
           </p>
           <div className="el-parameters">
             {numeric('inertiaKg')}
-            {s.inertiaKg === 0 && numeric('solidDensity')}
+            {!match && s.inertiaKg === 0 && numeric('solidDensity')}
             {numeric('payloadKg')}
             {s.payloadKg > 0 && (
               <>
@@ -181,7 +188,7 @@ export function SolidSetup({ t, setup, configure, begin, stale }: Props) {
         </div>
       )}
       <button type="button" data-outer-run disabled={stale || !valid} onClick={begin}>
-        {t('双方向連成を実行', 'Run two-way coupling')}
+        {match ? t('迎角を探索', 'Find incidence') : t('双方向連成を実行', 'Run two-way coupling')}
       </button>
     </div>
   )

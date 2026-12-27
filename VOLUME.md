@@ -1,5 +1,9 @@
 # 全機3D解析 · Creative Mode
 
+[揚力と重量を合わせる](examples/volume/balance/)では、各迎角で3次元Euler流れと非線形TET4の変形を解き直します。
+
+[ボックス翼の3格子を比較](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) · [電動機の変形](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=evlift-32&field=movement&compare=1&lang=ja) · [How to reproduce the incidence search](examples/volume/balance/#english)
+
 [S10の風洞試験と非線形FEM](examples/s10/)では、後退翼を39,798自由度のシェル・梁モデルで解き、変形後の翼に渦格子法で求めた空気力を戻します。[3D計測との照合](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=wind&chart=markers&lang=ja) · [11件のフラッター試験](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&s10=onset&lang=ja) · [センサー解析](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=signals&lang=ja)。この例の対象は風洞に固定した片翼です。全機の体積格子と弾塑性の例は以下で扱います。
 
 [4軸機の3D CFDと非線形FEM](examples/wake/)では、時間発展する非圧縮流れに円板推力と概略機体の体積抵抗を加え、推力と反力をTET4節点に渡します。[流線と測定点](https://muratataturo.github.io/IAEA/examples/?study=wake&air=1&slice=three&lang=ja)で平均場を調べ、[格子と抵抗の比較](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=grids&lang=ja)から仮定の影響を読めます。回転する羽根と機体境界層は解像していません。
@@ -12,6 +16,7 @@ Creative Mode で機体を選び、**全機3D** を開きます。実験の目�
 
 | 目的 | 入力例 | 確認する結果 |
 | --- | --- | --- |
+| [重さを支える迎角](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) | 総質量、搭載位置、迎角範囲、マッハ数 | 3格子の圧力・変形・応力と残るピッチモーメント |
 | [この設計で全機の連成を試す](https://muratataturo.github.io/IAEA/?creative=box&show=volume&case=euler&body=design&grid=32&lang=ja) | 設計・STL、最長辺の分割数、遠方境界 | 流体と構造の自動格子、形状差、荷重、変形 |
 | [圧縮性CFDを自分で解く](https://muratataturo.github.io/IAEA/?creative=bwb&show=volume&case=euler&body=body&lang=ja) | マッハ数、迎角、横滑り角、主流静圧、解法 | 全機の壁面圧力、断面、残差、保存則 |
 | [搭載位置と連成後の変位を比較](https://muratataturo.github.io/IAEA/examples/?lang=ja&study=equilibrium&run=fin85p-pair) | 固定・自由、総質量に占める搭載物の配分 | 6条件の左右の翼端変位、15条件のCFDとFEMの反復履歴 |

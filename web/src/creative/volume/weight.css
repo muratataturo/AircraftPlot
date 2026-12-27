@@ -1,0 +1,133 @@
+.wt-panel {
+  min-width: 0;
+}
+.wt-panel .el-flex {
+  gap: 8px;
+}
+.wt-panel .el-flex span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wt-panel[data-weight='matched'] [data-wt-status],
+.wt-history [data-wt-choice='true'] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.wt-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 8px;
+}
+.wt-metrics div {
+  display: grid;
+  gap: 4px;
+  background: var(--tint);
+  padding: 11px;
+  border-radius: 8px;
+}
+.wt-metrics small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.wt-metrics strong {
+  font: 600 15px var(--mono);
+  overflow-wrap: anywhere;
+}
+.wt-history {
+  max-width: 100%;
+  margin: 8px 0 14px;
+  overflow: auto;
+}
+.wt-history th,
+.wt-history td {
+  white-space: nowrap;
+}
+svg.wt-trace,
+.el-lab .wt-panel svg.wt-trace {
+  height: auto;
+  display: block;
+  width: min(100%, 620px);
+  margin: 8px auto 12px;
+  font: 11px var(--mono);
+  fill: currentColor;
+  overflow: visible;
+}
+.wt-panel [data-wt-stop] {
+  background: var(--tint);
+  margin-block: 10px;
+}
+.wt-panel [data-wt-status] {
+  background: var(--tint);
+  padding: 10px 12px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.wt-panel [data-outer-run] {
+  width: 100%;
+  justify-content: center;
+  min-height: 40px;
+}
+.wt-panel .el-gap:last-child {
+  margin-bottom: 0;
+}
+.el-side .wt-choice {
+  margin-bottom: 10px;
+}
+.wt-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.wt-caption button {
+  min-height: 30px;
+  font-size: 12px;
+}
+.wt-history[data-extended='false'] tr > :nth-child(n + 6) {
+  display: none;
+}
+.wt-history {
+  container-type: inline-size;
+}
+.wt-history table {
+  width: 100%;
+}
+@container (max-width:410px) {
+  .wt-history[data-extended='false'] tr > :nth-child(5) {
+    display: none;
+  }
+  .wt-history[data-extended='false'] tr > * {
+    font-size: 11px;
+    padding: 8px 5px;
+  }
+}
+.wt-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: var(--outline);
+  background: var(--paper);
+}
+.wt-quick b {
+  display: block;
+  font-size: 13px;
+}
+.wt-quick small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.el-lab .wt-quick button {
+  background: var(--tint);
+  color: var(--accent);
+  min-height: 32px;
+}

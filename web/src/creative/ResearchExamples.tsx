@@ -7,6 +7,7 @@ import { CycleExample } from './CycleExample'
 import { VibrationTest } from './VibrationTest'
 import { RotorExample } from './RotorExample'
 import { WakeExample } from './wake/WakeExample'
+import { WeightExample } from './WeightExample'
 import { S10 } from './s10/S10'
 import { FlutterExample } from './FlutterExample'
 import { PulseExample } from './PulseExample'
@@ -492,6 +493,7 @@ export function ResearchExamples(props: Props) {
       <ExpansionExample {...props} />
       <X57Example {...props} />
       <PairedExamples {...props} />
+      <WeightExample {...props} />
       <EquilibriumExample {...props} />
       <Elastic {...props} />
       <Wingbox {...props} />

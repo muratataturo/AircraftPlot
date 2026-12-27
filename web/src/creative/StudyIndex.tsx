@@ -43,6 +43,7 @@ export function topics(t: Translator) {
       items: [
         ['prisms', t('全幅RANSと変形', 'Full-span RANS + FEM')],
         ['wake', t('ローター後流と機体荷重', 'Rotor wakes and loads')],
+        ['balance', t('機体の重さと迎角', 'Lift and weight')],
         ['equilibrium', t('搭載物と双方向連成', 'Two-way coupling')],
         ['elastic', t('静的空力弾性', 'Static aeroelasticity')],
         ['tunnel', t('風洞のねじれ', 'Tunnel twist')],

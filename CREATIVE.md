@@ -4,6 +4,8 @@
 
 ## Examples
 
+[ボックス翼の3格子を比較](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) · [電動機の変形](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=evlift-32&field=movement&compare=1&lang=ja) · [自由支持の全機で迎角を探索する手順](examples/volume/balance/)
+
 [風洞試験と翼の大変形を比較](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=wind&chart=markers&lang=ja)し、[たわみ・応力・振動から桁厚を選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&s10=design&bend=55&hz=4.3&stress=400&lang=ja)例を追加しました。「3モード」の減衰条件を切り替えて、最軽量の候補が変わる理由を確認できます。[S10の実験・計算・入力例](examples/s10/)には、迎角・動圧・板厚を指定してPythonで再計算する手順もあります。
 
 [4軸機を編集](https://muratataturo.github.io/IAEA/?creative=w79963777&lang=ja)し、ローターの直径や機体の質量を変えて[後流と電池・構造を解く](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=live&cell=standard&n=8&lang=ja)ことができます。3D流線はドラッグと矢印キーで回転します。[計算の例と26件の入力](examples/wake/)に、電池が収まらない例と弾塑性の実験も用意しました。

@@ -41,6 +41,17 @@ import {
   type Scheme,
 } from './euler'
 import { EulerPlot } from './EulerPlot'
+import {
+  encodeBracket,
+  goal,
+  initialBracket,
+  loadBracket,
+  seekWeight,
+  validBracket,
+  type Progress,
+  type Search,
+} from './weight'
+import { WeightPanel } from './WeightPanel'
 import { couple } from './elasticLoop'
 import { ElasticPanel, type Outer } from './ElasticPanel'
 import './euler.css'
@@ -407,12 +418,130 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
   })
   const [warnSetup, notify] = useState(badSetup)
   const [setup, editSettings] = useState<Setup>(() => initialSetup(start.body))
+  const [fromBalance] = useState(() =>
+    direct || start.body === 'surface'
+      ? undefined
+      : loadBracket(new URLSearchParams(location.search)),
+  )
+  const [warnBracket, dismissBracket] = useState(
+    () =>
+      !direct &&
+      start.body !== 'surface' &&
+      !fromBalance &&
+      new URLSearchParams(location.search).has('balance'),
+  )
+  const [balancing, chooseBalance] = useState(!!fromBalance)
+  const [range, updateRange] = useState(fromBalance ?? initialBracket)
+  const [search, publish] = useState<Search>()
+  const [active, track] = useState<Progress>()
+  const matching = useRef<AbortController | null>(null)
+  const floating = (s: Setup): Setup => ({
+    ...s,
+    structure: { ...s.structure, support: 'inertia' },
+  })
+  const selectedSetup = balancing ? floating(setup) : setup
+  function resetSearch() {
+    publish(undefined)
+    track(undefined)
+    result(undefined)
+    draw([])
+    fsi(undefined)
+    if (grid) fail(0)
+  }
+  function changeMode(weight: boolean) {
+    resetSearch()
+    dismissBracket(false)
+    if (!(s.angle >= -15 && s.angle <= 15)) set({ ...s, angle: 0 })
+    chooseBalance(weight)
+  }
+  function updateFlow(s: Conditions) {
+    if (balancing) resetSearch()
+    set(s)
+  }
+  function stopMatching() {
+    matching.current?.abort()
+    matching.current = null
+    loading(false)
+    track(undefined)
+    publish((old) => (old?.state === 'sample' ? { ...old, state: 'stopped', next: null } : old))
+    fail(7)
+  }
+  async function balance() {
+    if (!grid || !balancing || worker.current || coupled.current || matching.current || busy) return
+    const c = new AbortController()
+    const { signal } = c
+    matching.current = c
+    resetSearch()
+    loading(true)
+    panel.current?.scrollTo(0, 0)
+    if (window.matchMedia('(max-width:800px)').matches)
+      panel.current?.scrollIntoView({ block: 'start' })
+    try {
+      const selection = await seekWeight(
+        grid,
+        s,
+        selectedSetup,
+        range,
+        signal,
+        (value) => {
+          if (!signal.aborted) publish(value)
+        },
+        (where) => {
+          if (!signal.aborted) track(where)
+        },
+      )
+      if (!signal.aborted && selection) {
+        const { final, base, steps } = selection
+        editSettings(selectedSetup)
+        set(final.inputs)
+        result(final)
+        draw(final.frame.history ?? [])
+        fsi({ ...selectedSetup, base, steps, index: steps.length - 1 })
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        const reason = error instanceof Error ? error.message : 'Flow'
+        publish((old) =>
+          old
+            ? { ...old, state: 'failed', failedAngle: old.next ?? undefined, reason, next: null }
+            : old,
+        )
+        fail(
+          reason === 'Payload region'
+            ? 18
+            : reason === 'Mass budget'
+              ? 19
+              : reason === 'Force transfer'
+                ? 9
+                : reason === 'Solid solve'
+                  ? 10
+                  : reason === 'Invalid motion'
+                    ? 11
+                    : reason === 'Flow not settled'
+                      ? 22
+                      : reason === 'Outer limit'
+                        ? 23
+                        : reason === 'Free frame'
+                          ? 24
+                          : 21,
+        )
+      }
+    } finally {
+      if (matching.current === c) {
+        matching.current = null
+        loading(false)
+        track(undefined)
+      }
+    }
+  }
   function configure(next: Setup) {
+    if (balancing) resetSearch()
     notify(false)
     editSettings(next)
   }
   function switchSource(source: Source) {
     choose(source)
+    if (source === 'local') chooseBalance(false)
     configure(initialSetup(source))
   }
   const coupled = useRef<AbortController | null>(null)
@@ -431,6 +560,8 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
     fail(0)
     setGrid(undefined)
     describe(undefined)
+    publish(undefined)
+    track(undefined)
     result(undefined)
     draw([])
     fsi(undefined)
@@ -460,14 +591,19 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
       worker.current?.terminate()
       worker.current = null
       coupled.current?.abort()
+      matching.current?.abort()
     },
     [],
   )
   useEffect(() => {
     shared(false)
     manual('')
-  }, [key, s, resolution, scale, setup])
+  }, [key, s, resolution, scale, setup, balancing, range])
   function restore() {
+    if (balancing) {
+      chooseBalance(false)
+      publish(undefined)
+    }
     if (!outer) return
     result(outer.base)
     draw(outer.base.frame.history ?? [])
@@ -550,6 +686,10 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
     }
   }
   function stop() {
+    if (matching.current) {
+      stopMatching()
+      return
+    }
     if (coupled.current) {
       endCoupling()
       return
@@ -600,7 +740,10 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
     }
     w.postMessage({ raw: grid.raw, inputs: s })
   }
-  const parameters = shareSetup(setup)
+  const parameters =
+    balancing && (!validBracket(range) || !(selectedSetup.structure.inertiaKg > 0))
+      ? undefined
+      : shareSetup(selectedSetup)
   async function copy() {
     if (key === 'local' || key === 'surface' || !parameters) return
     const url =
@@ -613,6 +756,8 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
     url.searchParams.set('case', 'euler')
     url.searchParams.set('body', key)
     url.searchParams.set('couple', parameters)
+    if (balancing) url.searchParams.set('balance', encodeBracket(range))
+    else url.searchParams.delete('balance')
     if (key === 'design') {
       url.searchParams.set('grid', String(resolution))
       url.searchParams.set('domain', String(scale))
@@ -645,7 +790,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
           min={min}
           max={max}
           step={step}
-          onChange={(e) => set({ ...s, [field]: e.target.valueAsNumber })}
+          onChange={(e) => updateFlow({ ...s, [field]: e.target.valueAsNumber })}
         />
         <small>{unit}</small>
       </span>
@@ -732,6 +877,22 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
     t(
       '自由支持の座標系を確認できないため初期の流れに戻しました。',
       'Free-body frame check failed. Restored the initial flow.',
+    ),
+    t(
+      '探索を中断しました。格子と連成条件を確認してください。',
+      'Search stopped. Check grids and coupling settings.',
+    ),
+    t(
+      '迎角探索中の流れが収束しませんでした。',
+      'A flow calculation failed to converge during the search.',
+    ),
+    t(
+      '10回の格子更新で連成が収束しませんでした。',
+      'Coupling did not settle in ten shape updates.',
+    ),
+    t(
+      '自由支持の質量または慣性力を照合できませんでした。',
+      'Inertia relief or mass verification failed.',
     ),
   ]
   return (
@@ -857,7 +1018,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
                       pick(undefined)
                       switchSource(k)
                     } else if (!grid) reload((x) => x + 1)
-                    set(conditions(k))
+                    updateFlow(conditions(k))
                   }}
                 >
                   <span>{label(k, t)}</span>
@@ -891,8 +1052,21 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               {t('自分のEG3格子を開く', 'Open a local EG3 grid')}
             </button>
             <h3>{t('主流条件', 'Freestream')}</h3>
+            <label className="vl-input wt-choice">
+              {t('計算方法', 'Analysis')}
+              <select
+                data-wt-mode
+                value={balancing ? 'weight' : 'fixed'}
+                onChange={(e) => changeMode(e.currentTarget.value === 'weight')}
+              >
+                <option value="fixed">{t('迎角を指定', 'Fixed incidence')}</option>
+                <option value="weight" disabled={!!grid && grid.key === 'local' && !grid.tet}>
+                  {t('揚力を重量に合わせる', 'Match lift to weight')}
+                </option>
+              </select>
+            </label>
             {string('mach', t('マッハ数', 'Mach'), 0.2, 0.95, 0.01)}
-            {string('angle', t('迎角', 'Incidence'), -15, 15, 0.5, '°')}
+            {!balancing && string('angle', t('迎角', 'Incidence'), -15, 15, 0.5, '°')}
             {string('sideslip', t('横滑り角', 'Sideslip'), -10, 10, 0.5, '°')}
             {string('staticPa', t('静圧', 'Pressure'), 1000, 130000, 100, 'Pa')}
             <p>
@@ -908,7 +1082,7 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               data-euler-scheme
               aria-label={t('計算法', 'Numerical method')}
               value={s.method}
-              onChange={(e) => set({ ...s, method: e.target.value as Scheme })}
+              onChange={(e) => updateFlow({ ...s, method: e.target.value as Scheme })}
             >
               <option value="mirror">{t('Roe 一次・鏡映壁', 'Roe first order · mirror')}</option>
               <option value="limited">MUSCL · {t('鏡映壁', 'mirror')}</option>
@@ -958,6 +1132,16 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
                 <Square />
                 {t('停止', 'Stop')}
               </button>
+            ) : balancing ? (
+              <button
+                type="button"
+                data-wt-run
+                disabled={!grid || !valid || !parameters}
+                onClick={() => void balance()}
+              >
+                <Play />
+                {t('迎角を探索', 'Find incidence')}
+              </button>
             ) : (
               <button type="button" data-euler-run disabled={!valid || !grid} onClick={begin}>
                 <Play />
@@ -988,12 +1172,51 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               {status} {run && ' · ' + run.frame.stats.iteration}
             </strong>
           </div>
+          {grid && !balancing && (grid.key !== 'local' || grid.tet) && (
+            <div className="wt-quick">
+              <div>
+                <b>{t('重量を支える迎角', 'Incidence to support the weight')}</b>
+                <small>
+                  {valid && setup.structure.inertiaKg > 0
+                    ? fmt(setup.structure.inertiaKg, 1) +
+                      ' kg · ' +
+                      t('目標 CL ', 'Target CL ') +
+                      fmt(goal(grid, s, setup.structure.inertiaKg).targetCL, 5)
+                    : t(
+                        '総質量を指定して、たわみと揚力を計算',
+                        'Set the gross mass to solve deflection and lift',
+                      )}
+                </small>
+              </div>
+              <button
+                disabled={busy}
+                type="button"
+                data-wt-open
+                onClick={() => {
+                  changeMode(true)
+                  panel.current?.scrollTo(0, 0)
+                }}
+              >
+                {t('探索条件を設定', 'Set up search')}
+                <ChevronRight />
+              </button>
+            </div>
+          )}
+          {warnBracket && (
+            <div className="el-bad" role="alert" data-wt-warning>
+              <TriangleAlert />
+              {t(
+                'リンクの迎角の探索条件が範囲外です。迎角指定に戻しました。',
+                'Invalid lift search link. The fixed incidence option was restored.',
+              )}
+            </div>
+          )}
           {warnSetup && (
             <div role="alert" className="el-bad" data-coupling-warning>
               <TriangleAlert />
               {t(
-                'リンクの構造条件が正しくないため、既定の中央固定と材料を読み込みました。計算前に条件を確認してください。',
-                'Invalid structural link. Loaded the default centre clamp and material. Review settings before solving.',
+                'リンクの構造条件が正しくないため、既定値を読み込みました。計算前に支持条件と材料を確認してください。',
+                'Invalid structural link. Loaded defaults. Review supports and material before solving.',
               )}
             </div>
           )}
@@ -1019,9 +1242,30 @@ export function EulerLab({ t, lang, close, back, transfer, draft, surface, direc
               )}
             </div>
           )}
+          {grid && balancing && (
+            <WeightPanel
+              t={t}
+              grid={grid}
+              s={s}
+              setup={selectedSetup}
+              configure={configure}
+              p={range}
+              change={(v) => {
+                resetSearch()
+                updateRange(v)
+              }}
+              search={search}
+              active={active}
+              busy={busy}
+              valid={valid}
+              begin={() => void balance()}
+              stop={stopMatching}
+              reset={resetSearch}
+            />
+          )}
           {grid && <EulerPlot key={grid.hash} grid={run?.grid ?? grid} run={run} t={t} />}
           {grid && report && <GridReport t={t} grid={grid} report={report} />}
-          {grid && (
+          {grid && (!balancing || !!run) && (
             <RansPanel
               draft={key === 'design' ? draft : undefined}
               resolution={resolution}

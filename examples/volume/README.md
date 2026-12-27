@@ -1,5 +1,7 @@
 # 全機3D解析の実験、NASA CRMと翼箱
 
+[全機の揚力と重量](balance/) · [ボックス翼の3格子を比較](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) · [電動機の変形](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=evlift-32&field=movement&compare=1&lang=ja) · [Lift and weight](balance/#english)
+
 [翼箱のフラッター](flutter/) · [全機の荷重パルスと電池位置](prisms/#pulse) · [Aeroelastic design study](flutter/#english) · [Time history of stress and displacement](prisms/#reproduce-the-pulse-comparison)
 
 [IAEA の Examples](https://muratataturo.github.io/IAEA/examples/?lang=ja) · [AircraftPlot の Examples](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [10例の入力と計算結果をZIPで保存](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [解法と検証](../../VOLUME.md)

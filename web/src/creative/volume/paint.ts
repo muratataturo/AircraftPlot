@@ -34,6 +34,8 @@ export function paintSurface(
   // For motion studies, fit the undeformed shape once with space for both extrema.
   referencePadding?: number,
   overlay?: (project: (v: Point) => Point) => void,
+  // A common set of world coordinates keeps adjacent views at the same scale.
+  sharedFrame?: readonly Point[],
 ): Picker {
   const { width: w, height: h } = ctx.canvas
   // Gallery walls are already in metres and supply their own scale.
@@ -59,8 +61,11 @@ export function paintSurface(
     ymin = Infinity,
     ymax = -Infinity
   const pad = referencePadding ?? 0
-  const frame =
-    referencePadding === undefined ? vertices : surf.vertices.map((v) => rotate(...minus(v.p, mid)))
+  const frame = sharedFrame
+    ? sharedFrame.map((r) => rotate(...minus(r, mid)))
+    : referencePadding === undefined
+      ? vertices
+      : surf.vertices.map((v) => rotate(...minus(v.p, mid)))
   for (const [x, y] of frame) {
     xmin = Math.min(xmin, x - pad)
     xmax = Math.max(xmax, x + pad)
