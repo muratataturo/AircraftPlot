@@ -47,7 +47,7 @@ export function DurationChart({
               onClick={() => choose(c.id)}
               data-rotor-row={c.id}
               title={a.name}
-              aria-label={
+              aria-description={
                 a.name +
                 ' · ' +
                 t('公表', 'Published') +
