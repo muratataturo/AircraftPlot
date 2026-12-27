@@ -1018,7 +1018,13 @@ test('V15 wingbox · six matched solutions, section cuts, element IDs and downlo
   await expect(pic).toHaveAttribute('data-drawn', wing.normal.linear.sha256, { timeout: 50000 })
   await expect(card.locator('.wb-parts')).toContainText('リブ')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await page.locator('[data-study-back]').click()
+  const coupled = page.locator('.ex-index').getByRole('button', { name: '連成解析' })
+  await expect(coupled).toHaveAttribute('aria-expanded', 'false')
+  await coupled.click()
+  await expect(coupled).toHaveAttribute('aria-expanded', 'true')
   await page.locator('[data-study=elastic]').click()
+  await expect(page.locator('[data-research=elastic]')).toBeFocused()
   await expect(page.locator('[data-research=elastic]')).toBeInViewport()
 })
 
