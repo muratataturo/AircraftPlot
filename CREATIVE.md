@@ -4,6 +4,8 @@
 
 ## Examples
 
+[風洞試験と翼の大変形を比較](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=wind&chart=markers&lang=ja)し、[たわみ・応力・振動から桁厚を選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&s10=design&bend=55&hz=4.3&stress=400&lang=ja)例を追加しました。「3モード」の減衰条件を切り替えて、最軽量の候補が変わる理由を確認できます。[S10の実験・計算・入力例](examples/s10/)には、迎角・動圧・板厚を指定してPythonで再計算する手順もあります。
+
 [4軸機を編集](https://muratataturo.github.io/IAEA/?creative=w79963777&lang=ja)し、ローターの直径や機体の質量を変えて[後流と電池・構造を解く](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=live&cell=standard&n=8&lang=ja)ことができます。3D流線はドラッグと矢印キーで回転します。[計算の例と26件の入力](examples/wake/)に、電池が収まらない例と弾塑性の実験も用意しました。
 
 [13機のホバリング比較](examples/rotor/)では、[IAEA](https://muratataturo.github.io/IAEA/examples/?study=rotor&lang=ja) と [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&lang=ja) のどちらからでも公表時間・推定誤差・ローター配置を確認できます。設計画面の「資料」は機種別のメーカー資料とプロペラ表にリンクします。元の12,288件の3D一括計算は旧版入力のままです。変更した13件の一括計算には注意書きと現在の機体へのリンクがあります。
@@ -65,7 +67,7 @@
 
 機体資料12,242件は、英語版Wikipedia由来11,286件（うち13件はDJI資料で更新）、FAST AEROBASE 468件、FAA 388件、HAW Hamburg 63件、OpenAP 37件です。同一機種の別資料・派生型、歴史的な機体、提案段階の機体を含みます。全世界の機種数を表す集計ではありません。個別機種ごとに翼型や胴体断面を測定したものではなく、形状の分類と欠測値の補完に誤りがあり得ます。
 
-内蔵のCrossref書誌は2024年368件、2025年466件、2026年470件です。2026年12月18日に取得した1,304件に研究例の出典を重ね、同じURLをまとめると1,315件になります。査読状況や論文の質によるランキングは行いません。「追加検索」を押した場合だけ、検索語またはDOIで[Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)に問い合わせます。題名検索は2024年以降の最大40件から候補を選びます。DOIでの照会は年代を問いません。オンライン検索結果はダイアログを閉じると消えます。自由設計に使ったDOIは設計と一緒に保存できます。
+内蔵のCrossref書誌は2024年368件、2025年466件、2026年470件です。2026年12月18日に取得した1,304件に研究例の出典を重ね、同じURLをまとめると1,315件です。さらに[各解析で使った9件](https://muratataturo.github.io/IAEA/?creative=box&show=papers&analyses=1&lang=ja)を加えた1,324件を検索できます。「実測と比較」「計算条件の出典」「計算法の参考」を区別し、ボタンで該当する解析画面が開きます。査読状況や論文の質によるランキングは行いません。「追加検索」を押した場合だけ、検索語またはDOIで[Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)に問い合わせます。題名検索は2024年以降の最大40件から候補を選びます。DOIでの照会は年代を問いません。オンライン検索結果はダイアログを閉じると消えます。自由設計に使ったDOIは設計と一緒に保存できます。
 
 ## 原資料と試算の照合
 
@@ -102,12 +104,14 @@
 
 ### Try a design study
 
+[Compare a flexible wing with wind-tunnel data](https://muratataturo.github.io/IAEA/examples/?study=s10&lang=en). Inspect measured 3D trajectories, local modes and the onset of oscillations. [Try a different spar](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&s10=design&lang=en) or [solve a new load case in Python](examples/s10/#reproduce).
+
 - Start with the [600 configurations](https://muratataturo.github.io/IAEA/?creative=box&show=explore&lang=en) from the grid in [Xu et al., Table 6](https://doi.org/10.3390/aerospace13111060). At [span ≤ 24.05 m and L/D ≥ 15](https://muratataturo.github.io/IAEA/?creative=box&show=explore&lang=en&cap=24.05&goal=15), four tapers remain. Each has 55 m² total area, a mass of 24,200 kg and an estimated L/D of 15.124. Taper changes the structural fit but does not affect this parabolic polar. Relax the L/D target to 14 for 88 candidate points.
 - The frontier favors smaller horizontal values and the indicated direction on the vertical axis. Coincident points can share one marker. The generator CSV keeps every trial inside the numeric bounds, including unplotted candidates. It records targets, plotted and frontier flags, the seed and the inputs. The frontier is specific to those two criteria, simplified models and finite samples.
 - Try [28 starting layouts](https://muratataturo.github.io/AircraftPlot/?creative=new-jet&show=layouts&lang=en). Compatible layouts can keep body dimensions, mass, altitude and paint. Wings can carry over span, area, speed and distance. Rotor systems can share diameter and time. Check the remaining defaults. Remix produces up to 72 seeded alternatives. A dimensional sweep uses 13 × 13 wing samples, five twist offsets with lifting line, or 25 disk or airship sizes.
 - Pin up to three other designs, then open Compare. Matching the mission applies the current altitude, speed, distance and hover time only to the table and its own CSV. The shared link contains the current inputs, name, pins, optional inspiration DOI and view. Only share data you intend to disclose. Save uses this browser's local storage. Export JSON for a portable copy.
 - The [catalog](https://muratataturo.github.io/IAEA/?creative=oa-a320&show=data&lang=en) contains 12,242 source records. Each source and variant stands alone. Historical and proposed aircraft and multiple records for related types are included. Only 3,904 records include span, area, a gross or maximum mass and an explicit cruise speed or Mach number. Even those records require assumptions. Layouts are estimated categories.
-- The [research index](https://muratataturo.github.io/IAEA/?creative=heart&show=papers&lang=en) combines 1,304 Crossref entries from 2024–2026 with 17 sources for 18 exercises. Six links overlap. Try the exercise filter. Start concept uses a suggested theme and assumed dimensions. An explicit online lookup sends the entered terms or DOI to Crossref without the design URL. Title searches select from up to 40 recent results. A DOI can predate 2024. Unclassified DOI results use the conventional jet template. Check dates, status, units and methods in the originals.
+- The [research index](https://muratataturo.github.io/IAEA/?creative=heart&show=papers&lang=en) combines 1,304 Crossref entries from 2024–2026 with 17 sources for 18 exercises. Six links overlap. The [nine additional references for linked analyses](https://muratataturo.github.io/AircraftPlot/?creative=box&show=papers&analyses=1&lang=en) bring the index to 1,324 records. The action opens a specific numerical example. Each label indicates whether we used measurements, inputs or the method. Try searching for <code>Pazy</code> or <code>X-57</code>. Start concept uses a suggested theme and assumed dimensions. An explicit online lookup sends the entered terms or DOI to Crossref without the design URL. Title searches select from up to 40 recent results. A DOI can predate 2024. Unclassified DOI results use the conventional jet template. Check dates, status, units and methods in the originals.
 
 ### Python and reproducibility
 

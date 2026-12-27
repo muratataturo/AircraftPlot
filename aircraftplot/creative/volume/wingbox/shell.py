@@ -65,7 +65,7 @@ class Blocks:
 
 
 class Model:
-    def __init__(self, deck, **scales):
+    def __init__(self, deck, *, section_properties=None, **scales):
         self.deck = deck
         self.graph = Blocks(len(deck.x), deck.elements)
         bars = deck.elements[-1]
@@ -76,7 +76,11 @@ class Model:
         self.w = deck.offsets[self.moved]
         self.beam_indices[self.moved] = np.arange(aliases.size).reshape(-1, 2) + len(deck.x)
         self.x = np.concatenate((deck.x, (deck.x[aliases] + self.w).reshape(-1, 3))).ravel()
-        self.props = properties(deck, **scales)
+        if section_properties is not None and scales:
+            raise ValueError("Choose section properties or stiffness scales")
+        self.props = (
+            properties(deck, **scales) if section_properties is None else section_properties
+        )
         self.elements = []
         self.warnings = Counter()
         types = [(Quad4, Quad4Probe()), (Tria3R, Tria3RProbe()), (BeamC, BeamCProbe())]
@@ -90,7 +94,12 @@ class Model:
                 for i, pid in enumerate(g.prop):
                     nodes = self.beam_indices[i] if bar else g.nodes[i]
                     wrapper = wrap(
-                        cls, probe, self.props[pid], self.x, nodes, deck.axes[i] if bar else None
+                        cls,
+                        probe,
+                        self.props[pid],
+                        self.x,
+                        nodes,
+                        deck.axes[i] if bar else None,
                     )
                     if not np.isfinite(wrapper.Ke).all():
                         raise ValueError(f"Invalid stiffness for element {g.eid[i]}")

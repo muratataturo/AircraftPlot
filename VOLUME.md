@@ -1,5 +1,7 @@
 # 全機3D解析 · Creative Mode
 
+[S10の風洞試験と非線形FEM](examples/s10/)では、後退翼を39,798自由度のシェル・梁モデルで解き、変形後の翼に渦格子法で求めた空気力を戻します。[3D計測との照合](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=wind&chart=markers&lang=ja) · [11件のフラッター試験](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&s10=onset&lang=ja) · [センサー解析](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=signals&lang=ja)。この例の対象は風洞に固定した片翼です。全機の体積格子と弾塑性の例は以下で扱います。
+
 [4軸機の3D CFDと非線形FEM](examples/wake/)では、時間発展する非圧縮流れに円板推力と概略機体の体積抵抗を加え、推力と反力をTET4節点に渡します。[流線と測定点](https://muratataturo.github.io/IAEA/examples/?study=wake&air=1&slice=three&lang=ja)で平均場を調べ、[格子と抵抗の比較](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=grids&lang=ja)から仮定の影響を読めます。回転する羽根と機体境界層は解像していません。
 
 [マルチコプター13機](examples/rotor/)では、更新した諸元から別途メッシュを作り、自由振動、過渡熱伝導、熱変形を求めました。下の全件比較はv1.8の入力に固定しています。旧版で形状の仮定が異なる13機は一括比較から実機の性能を読み取らないでください。

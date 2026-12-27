@@ -9,14 +9,13 @@ import argparse
 import json
 import struct
 from dataclasses import dataclass
-from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
 from .. import design
 from ..engineering.__main__ import load_input
 from . import SolverError, Surface, euler, su2
-from .engine import BASE, Kernel, facets
+from .engine import Kernel, compiled_module, facets
 from .surface import UNITS
 
 LEVELS = (24, 32, 48, 64, 96)
@@ -29,14 +28,6 @@ ERRORS = (
     "Nonconforming transition in the adaptive grid",
     "The air and structure did not close the domain",
 )
-
-
-@lru_cache(maxsize=1)
-def _binary():
-    import wasmtime
-
-    engine = wasmtime.Engine()
-    return wasmtime, engine, wasmtime.Module.from_file(engine, BASE / "paired.wasm")
 
 
 @dataclass(frozen=True)
@@ -143,7 +134,7 @@ def generate(body, resolution=32, *, scale=8):
         raise ValueError("Provide a positive reference area in square metres")
     a, coarse = _sample(tri, resolution)
     fine, reference = _sample(tri, REFERENCE)
-    wt, engine, binary = _binary()
+    wt, engine, binary = compiled_module("paired")
     store = wt.Store(engine)
     store.set_limits(memory_size=96 * 1024**2)
     api = wt.Instance(store, binary, []).exports(store)

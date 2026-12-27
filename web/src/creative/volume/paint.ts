@@ -33,6 +33,7 @@ export function paintSurface(
   scaleRange?: number[],
   // For motion studies, fit the undeformed shape once with space for both extrema.
   referencePadding?: number,
+  overlay?: (project: (v: Point) => Point) => void,
 ): Picker {
   const { width: w, height: h } = ctx.canvas
   // Gallery walls are already in metres and supply their own scale.
@@ -147,7 +148,7 @@ export function paintSurface(
     }
   }
   ctx.putImageData(pixels, 0, 0)
-  if (lines.length) {
+  if (lines.length || overlay) {
     ctx.save()
     ctx.lineWidth = 0.95 * ratio
     ctx.lineCap = 'round'
@@ -156,6 +157,7 @@ export function paintSurface(
       const t = rotate(...minus(v, mid))
       return [t[0] * scale + x0, t[1] * scale + y0, t[2] * scale]
     }
+    overlay?.(screen)
     for (const line of lines) {
       let prev = screen(line[0])
       ctx.beginPath()

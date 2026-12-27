@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { type Artifact, useArtifact, readArtifact } from '../artifacts'
 import manifest from '../../generated/wake-index.json'
 import { reference, type Trial, type Format } from '../rotor'
 import type { Design, Draft } from '../types'
 import { decode, encode } from '../catalog'
 import { compatible } from './model'
 
-export type Artifact = { file: string; bytes: number; sha256: string }
+export type { Artifact } from '../artifacts'
 export type Vec = [number, number, number]
 export type Display = Artifact & {
   h: number
@@ -255,41 +255,11 @@ export function link(c: Selection) {
 }
 export const group = (key: string) => (key === 'offboard2' ? 'offboard1' : key)
 
-export async function download(spec: Artifact, signal: AbortSignal) {
-  const res = await fetch('./wake/' + spec.file + '?v=' + spec.sha256.slice(0, 12), { signal })
-  if (!res.ok) throw Error('fetch')
-  const bytes = await res.arrayBuffer()
-  if (bytes.byteLength !== spec.bytes) throw Error('length')
-  const sha = await crypto.subtle.digest('SHA-256', bytes)
-  const text = Array.from(new Uint8Array(sha), (b) => b.toString(16).padStart(2, '0')).join('')
-  if (text !== spec.sha256) throw Error('sha')
-  return bytes
+export const download = (spec: Artifact, signal: AbortSignal) => readArtifact('wake', spec, signal)
+export function useBytes(spec?: Artifact) {
+  return useArtifact('wake', spec)
 }
 const file = { ...manifest, file: 'wake.json' }
-export function useBytes(spec?: Artifact) {
-  const [result, set] = useState<{ id: string; bytes?: ArrayBuffer; error?: boolean }>()
-  const [n, reload] = useState(0)
-  useEffect(() => {
-    if (!spec) return
-    const ctl = new AbortController()
-    void download(spec, ctl.signal)
-      .then((bytes) => {
-        if (!ctl.signal.aborted) set({ id: spec.sha256, bytes })
-      })
-      .catch(() => {
-        if (!ctl.signal.aborted) set({ id: spec.sha256, error: true })
-      })
-    return () => ctl.abort()
-  }, [spec, n])
-  const visible = result?.id === spec?.sha256 ? result : undefined
-  return {
-    ...visible,
-    retry() {
-      set(undefined)
-      reload(n + 1)
-    },
-  }
-}
 export const dataset = file
 export const scale = (s: Setup, kind: Kind) =>
   kind === 'profile' || kind === 'center' ? s.inducedMS : s.diagonalM

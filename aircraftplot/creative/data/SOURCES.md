@@ -57,3 +57,13 @@ studies.json provides a direct publication link and section or table for each ex
 - [Xu et al. 2026, Eq. 11, Tables 3–6](https://doi.org/10.3390/aerospace13111060) for the box-wing mass fit. The cited domain is enforced.
 
 Level flight, battery-equivalent mass, glide, non-overlapping rotor disks and helium displacement are idealized scenarios. This is educational software. Do not use for flight planning, operational decisions, safety assessment, manufacturing or airworthiness.
+
+## analyses.json · 2026-12-28
+
+Nine additional bibliographic links join the publication index with the numerical examples. This supplement retains dates and identifiers separately from the 2024–2026 Crossref snapshot. The suggested layout is a search category. For example, an AD-1 reference on flutter methods links to a separate CRM V15 calculation.
+
+- Measurement comparisons use [Revivo and Raveh on swept-wing aeroelasticity](https://doi.org/10.2514/1.J066240) and the [S10 data](https://doi.org/10.5281/zenodo.19114860), [Bauersfeld et al. on quadrotor wakes](https://arxiv.org/abs/2403.13321v3), [Bhamidipati et al. on X-57 dynamics](https://ntrs.nasa.gov/citations/20240007439) and [Spivey et al. on ground vibration](https://ntrs.nasa.gov/citations/20205006955).
+- Input references cover the [X-57 pack and duty cycle](https://ntrs.nasa.gov/citations/20260009425), [CRM twist stations](https://ntrs.nasa.gov/citations/20200002395) and [CRM reference quantities](https://ntrs.nasa.gov/citations/20230004149).
+- Background for the algorithms includes [Rutkowski’s flutter analysis](https://ntrs.nasa.gov/citations/19780005094) and [Mavriplis on unstructured Euler equations](https://ntrs.nasa.gov/citations/19910015791).
+
+The project supplies the search terms, translated labels, usage categories and application links. The original research remains with its authors. The license and processing of the flexible-wing FE decks, measured positions and derived data are documented in [DATA.txt](../volume/s10/data/DATA.txt) and [MOTION.txt](../../../examples/s10/MOTION.txt).

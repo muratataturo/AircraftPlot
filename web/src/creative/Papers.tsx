@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
   ArrowUpRight,
+  Activity,
+  BookOpen,
+  Gauge,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -17,7 +20,16 @@ import { type Layout, type Draft, type Entry, type T, number, shapeName, safeCel
 import { Mini } from './Drawing'
 
 import { type Paper, searchCrossref } from './crossref'
+type Analysis = (typeof config.analyses)[number]
+const analysisLabel = (t: T, a: Analysis) =>
+  a.kind === 'measured'
+    ? t('実測と比較', 'Measurement comparison')
+    : a.kind === 'input'
+      ? t('計算条件の出典', 'Input reference')
+      : t('計算法の参考', 'Method background')
+const exampleURL = (a: Analysis, t: T) => './examples/?' + a.query + '&lang=' + t('ja', 'en')
 type Article = {
+  analysis?: Analysis
   key: string
   doi: string
   name: string
@@ -53,6 +65,7 @@ function fromPapers(rows: Paper[], addExercises = true) {
     doi: string,
     url: string,
     links: Entry[],
+    analysis?: Analysis,
   ) {
     const words = aliases
       .filter(([re]) => re.test(name))
@@ -68,19 +81,24 @@ function fromPapers(rows: Paper[], addExercises = true) {
         url,
         venue,
         words,
+        analysis?.tags,
+        analysis?.id,
+        analysis?.ja,
+        analysis?.en,
         layout,
         config.profiles[layout].en,
         config.profiles[layout].ja,
         ...links.flatMap((r) => [r.id, r.name, r.ja, r.author]),
       ].join(' '),
     )
-    index.push({ key, name, author, year, venue, layout, doi, url, search, links })
+    index.push({ key, name, author, year, venue, layout, doi, url, search, links, analysis })
   }
   for (const [doi, name, year, layout, author, venue] of rows) {
     const url = 'https://doi.org/' + doi
     const links = studies.filter((r) => r.link.toLowerCase() === url)
     links.forEach((r) => exercised.add(r))
-    add(name, author, year, venue, layout, doi, url, links)
+    const analysis = config.analyses.find((r) => r.doi && r.doi.toLowerCase() === doi.toLowerCase())
+    add(name, author, year, venue, layout, doi, url, links, analysis)
   }
   if (addExercises)
     for (const r of studies) {
@@ -99,9 +117,14 @@ function fromPapers(rows: Paper[], addExercises = true) {
       )
     }
   if (!addExercises) return index
+  for (const a of config.analyses) {
+    if (index.some((r) => r.analysis === a || r.url === a.url)) continue
+    add(a.title, a.author, a.year, a.venue, a.layout as Layout, a.doi, a.url, [], a)
+  }
   return index.sort(
     (a, b) =>
-      Number(!!b.links.length) - Number(!!a.links.length) ||
+      Number(Boolean(b.links.length || b.analysis)) -
+        Number(Boolean(a.links.length || a.analysis)) ||
       b.year - a.year ||
       a.name.localeCompare(b.name, 'en'),
   )
@@ -176,8 +199,9 @@ export default function Papers({
   )
   const [failure, fail] = useState(false)
   const [attempt, retry] = useState(0)
-  const [text, find] = useState(''),
-    [layout, theme] = useState(''),
+  const params = new URLSearchParams(location.search)
+  const [text, find] = useState(() => (params.get('paper') ?? '').slice(0, 180)),
+    [layout, theme] = useState(() => (params.get('analyses') === '1' ? 'analysis' : '')),
     [year, limit] = useState(''),
     [page, go] = useState(0)
   const [hasExample, only] = useState(false)
@@ -205,9 +229,9 @@ export default function Papers({
     const keys = queryTerms(online ? '' : text)
     return (articles || []).filter(
       (a) =>
-        (!layout || a.layout === layout) &&
+        (!layout || (layout === 'analysis' ? !!a.analysis : a.layout === layout)) &&
         (!year || a.year === +year) &&
-        (!hasExample || a.links.length) &&
+        (!hasExample || a.links.length || a.analysis) &&
         keys.every((k) => a.search.includes(k)),
     )
   }, [text, online, articles, layout, year, hasExample])
@@ -229,6 +253,8 @@ export default function Papers({
           'url',
           'suggested_layout',
           'exercise_id',
+          'analysis_source_role',
+          'analysis_url',
         ],
         ...filtered.map((r) =>
           [
@@ -239,6 +265,8 @@ export default function Papers({
             r.url,
             r.layout,
             r.links.map((x) => x.id).join(' '),
+            r.analysis?.kind ?? '',
+            r.analysis ? new URL(exampleURL(r.analysis, t), location.href).href : '',
           ].map(safeCell),
         ),
       ],
@@ -272,6 +300,7 @@ export default function Papers({
             }}
           >
             <option value="">{t('全テーマ', 'All themes')}</option>
+            {!online && <option value="analysis">{t('解析例に直結', 'Linked analyses')}</option>}
             {choices.map((k) => (
               <option key={k} value={k}>
                 {shapeName(k, t)}
@@ -361,10 +390,19 @@ export default function Papers({
           ) : (
             filtered.slice(shown * 12, shown * 12 + 12).map((a) => {
               const example = a.links[0]
-              const p = example ? fresh(example) : openTheme(a)
+              const ref = a.analysis
+              const Icon =
+                ref?.kind === 'input' ? Gauge : ref?.kind === 'measured' ? Activity : BookOpen
+              const p = example ? fresh(example) : ref ? null : openTheme(a)
               return (
-                <article key={a.key}>
-                  <Mini d={p.d} paint={p.paint} />
+                <article key={a.key} data-analysis={ref?.id}>
+                  {p ? (
+                    <Mini d={p.d} paint={p.paint} />
+                  ) : (
+                    <span aria-hidden="true" className="cr-evidence-icon">
+                      <Icon />
+                    </span>
+                  )}
                   <div>
                     <small>{[a.year || '', a.author, a.venue].filter(Boolean).join(' · ')}</small>
                     <a href={a.url} target="_blank" rel="noreferrer">
@@ -372,11 +410,22 @@ export default function Papers({
                       <ArrowUpRight />
                     </a>
                     <span>
-                      {shapeName(a.layout, t)} · {a.doi || a.author}
+                      {ref ? analysisLabel(t, ref) : shapeName(a.layout, t)} ·{' '}
+                      {a.doi || (ref ? a.url.split('/').pop() : a.author)}
                     </span>
                   </div>
                   <div>
-                    {example ? (
+                    {ref ? (
+                      <a
+                        href={exampleURL(ref, t)}
+                        className="cr-open-evidence"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t(ref.ja, ref.en)}
+                        <ArrowUpRight />
+                      </a>
+                    ) : example ? (
                       a.links.map((ex) => (
                         <button key={ex.id} className="cr-go-study" onClick={() => pick(fresh(ex))}>
                           <FlaskConical />
@@ -385,7 +434,7 @@ export default function Papers({
                         </button>
                       ))
                     ) : (
-                      <button onClick={() => pick(p)} className="cr-go-theme">
+                      <button onClick={() => p && pick(p)} className="cr-go-theme">
                         <Plus />
                         {t('基本形状から', 'Start concept')}
                       </button>
@@ -420,8 +469,8 @@ export default function Papers({
                 'Title search selects from 40 recent results since 2024. DOI lookup can include older work. Unclassified DOI results start with a conventional jet.',
               )
             : t(
-                'Crossrefで抽出した2024年以降の書誌と、出典を確認した研究例です。',
-                'Selected Crossref records since 2024 and sourced exercises.',
+                'Crossrefの書誌は2024年以降です。「解析例に直結」には過去の試験や計算法の資料も含みます。',
+                'The Crossref selection starts in 2024. Linked analyses also include older test and methods reports.',
               )}{' '}
           {t(
             '「基本形状から」は仮定値です。原著の数値と照合して編集してください。',

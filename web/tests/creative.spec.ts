@@ -502,3 +502,50 @@ test('invalid share input, network retry and layouts for touch screens', async (
   await page.locator('.cr-return').click()
   await expect(page.locator('.cr-ident')).toBeInViewport()
 })
+
+test('linked analyses distinguish measured comparisons, inputs and methods', async ({ page }) => {
+  await page.goto('./?creative=box&show=papers&analyses=1&lang=ja')
+  await ready(page)
+  const dialog = page.locator('dialog .cr-papers')
+  const links = dialog.locator('[data-analysis]')
+  await expect(links).toHaveCount(9)
+  await expect(dialog.locator('.cr-go-theme')).toHaveCount(0)
+  await expect(dialog.locator('[data-analysis="s10"]')).toContainText('実測と比較')
+  await expect(dialog.locator('[data-analysis="x57"]')).toContainText('計算条件の出典')
+  await expect(dialog.locator('[data-analysis="v15"]')).toContainText('計算法の参考')
+  for (const item of config.analyses) {
+    const row = dialog.locator('[data-analysis="' + item.id + '"]')
+    await expect(row.locator('a').first()).toHaveAttribute('href', item.url)
+    await expect(row.locator('.cr-open-evidence')).toHaveAttribute(
+      'href',
+      './examples/?' + item.query + '&lang=ja',
+    )
+  }
+  const [csv] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.locator('.cr-table-sub button').click(),
+  ])
+  const report = await readFile(await csv.path(), 'utf8')
+  expect(report.trim().split(/\r?\n/)).toHaveLength(10)
+  expect(report).toContain('"analysis_source_role","analysis_url"')
+  expect(report).toContain('/examples/?study=s10&s10=wind')
+  await page.setViewportSize({ width: 360, height: 804 })
+  await dialog.getByRole('searchbox').fill('X-57 電池')
+  await expect(links).toHaveCount(1)
+  await expect(links).toHaveAttribute('data-analysis', 'x57')
+  await dialog.getByRole('searchbox').fill('フラッター Pazy')
+  await expect(links).toHaveCount(1)
+  expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThan(2)
+  const audit = await new AxeBuilder({ page })
+    .include('.cr-papers')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(audit.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([])
+  if (process.env.SAVE_PANELS)
+    await page.locator('dialog').screenshot({ path: test.info().outputPath('papers-small.png') })
+  await page.goto('./?creative=bwb&show=papers&lang=en&paper=10.2514%2F1.J066240')
+  await ready(page)
+  await expect(links).toHaveCount(1)
+  await expect(links.locator('.cr-open-evidence')).toHaveText('3D tunnel data')
+  await expect(links.locator('.cr-open-evidence')).toHaveAttribute('href', /marker=26&lang=en$/)
+})

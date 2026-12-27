@@ -147,7 +147,7 @@ def main(argv=None):
     parser.add_argument(
         "--papers",
         metavar="TEXT",
-        help="search the Crossref bibliography by title, DOI, year, topic or surname",
+        help="search bundled publications and linked analyses by title, DOI, year or topic",
     )
     parser.add_argument("--find", metavar="TEXT", help="list matching source IDs")
     parser.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE")
@@ -186,6 +186,21 @@ def main(argv=None):
             return
         if args.papers is not None:
             phrase = search_key(args.papers)
+            host = "IAEA" if __package__.split(".")[0] == "iaea" else "AircraftPlot"
+            examples = f"https://muratataturo.github.io/{host}/examples/?"
+            words = [search_key(s) for s in args.papers.split()]
+            for item in json.loads((DATA / "analyses.json").read_text(encoding="utf-8")):
+                label = search_key(" ".join(map(str, item.values())))
+                if all(w in label for w in words):
+                    print(
+                        item["year"],
+                        item["title"],
+                        item["author"],
+                        item["venue"],
+                        item["url"],
+                        examples + item["query"],
+                        sep="\t",
+                    )
             for doi, name, year, theme, surname, venue in json.loads(
                 (DATA / "papers.json").read_text(encoding="utf8")
             ):

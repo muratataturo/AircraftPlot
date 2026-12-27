@@ -2,25 +2,15 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
-
 import numpy as np
 
-from ..engine import BASE
-
-
-@lru_cache(maxsize=1)
-def _module():
-    import wasmtime as wt
-
-    engine = wt.Engine()
-    return wt, engine, wt.Module.from_file(engine, BASE / "actuator.wasm")
+from ..engine import compiled_module
 
 
 def run(grid, diameter, settings, body=None):
     if grid.quarter or (body is not None and body.mesh != grid):
         raise ValueError("A full matching domain is required")
-    wt, engine, mod = _module()
+    wt, engine, mod = compiled_module("actuator")
     store = wt.Store(engine)
     store.set_limits(memory_size=64 * 1024**2)
     api = wt.Instance(store, mod, []).exports(store)

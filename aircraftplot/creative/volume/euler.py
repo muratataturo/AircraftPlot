@@ -11,12 +11,11 @@ import json
 import math
 import struct
 from dataclasses import dataclass
-from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
 from . import SCHEMA, Surface, su2
-from .engine import BASE
+from .engine import BASE, compiled_module
 from .settings import elastic_options, validate_volume
 from .surface import DISPLACED_SCHEMA, EULER_FIELDS, EULER_METHODS, MODEL_SCHEMA, PRESSURE_SCHEMA
 
@@ -154,14 +153,6 @@ def pack(directory):
     )
     Grid.read(raw)
     return raw
-
-
-@lru_cache(maxsize=1)
-def _wasm():
-    import wasmtime
-
-    engine = wasmtime.Engine()
-    return wasmtime, engine, wasmtime.Module.from_file(engine, BASE / "roe.wasm")
 
 
 @dataclass
@@ -313,7 +304,7 @@ def solve(
         raise ValueError("Check Euler freestream conditions, scheme and iteration cap")
     if not isinstance(grid, Grid):
         grid = Grid.read(grid)
-    wt, engine, module = _wasm()
+    wt, engine, module = compiled_module("roe")
     store = wt.Store(engine)
     store.set_limits(memory_size=192 * 1048576)
     api = wt.Instance(store, module, []).exports(store)

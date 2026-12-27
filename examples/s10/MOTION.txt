@@ -1,0 +1,60 @@
+S10 dynamic data and model comparisons
+
+Bar Revivo and Daniella Raveh, Technion, Experimental Data for the 10 Degree
+Swept Pazy Wing (S10), 19 March 2026
+https://doi.org/10.5281/zenodo.19114860
+Licensed under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Associated paper by B. C. Revivo and D. E. Raveh
+Flutter, Post-Flutter, and Limit-Cycle Oscillations of Very Flexible Swept Wings
+AIAA Journal 64(6), 3329–3340 (2026)
+https://doi.org/10.2514/1.J066240
+Please cite the paper when validating with these data.
+
+The project re-encoded 2,972 samples of the LE 10 degree experiment from
+Analyzed_data.zip, derived a spectrum, inferred marker correspondences and
+compared complex motion amplitudes. motion.csv retains the original camera
+order and coordinates. Frame numbers start at 0. The browser uses float32.
+Angles are in degrees. Marker labels M01..M32 are one-based. M03 stays
+fixed throughout. Camera positions in the display are connected only as a
+visual guide. An animated measurement shows the authors' processed samples.
+
+The 2,972 analyzed frames match run 4307 starting at raw zero-based frame
+17999 after reordering and subtracting constant offsets per marker. The
+worksheet and analyzed metadata specify LE with a thicker fuse. The raw file
+is labelled FPS_TE_14mm. The analyzed speed corresponds to a conversion
+factor of 1.14 kg/m³. The numerical comparison uses the nominal LE model
+and the mean dynamic pressure, root angle and analyzed speed. No change to
+fuse properties is inferred. This comparison of local shapes cannot predict
+the observed post-flutter oscillation amplitude.
+
+The project paired annotated start times from Run_Numbers.xlsx with tunnel
+pressure in eleven records from raw_data.zip, also calculating spectra in
+the camera and strain windows. For run 4024 the file name, notes and raw
+configuration identify TE, despite the LE entry in column F. The onset
+pressure at the median of the three start times is our derived quantity.
+The published normalized pressure coordinates are kept separately.
+
+The nonlinear equilibria, local stability calculations, inferred marker map
+and sensitivity cases are independent computations by this project. They
+carry no endorsement from the authors or Technion. The data and derivatives
+use CC BY 4.0. See examples/s10/README.md for limitations and reproduction.
+
+The instrument comparison covers the eleven pressure ramps only. Windows
+extend from 3 s before the earliest start to 2 s after the latest end,
+rounded outwards to tenths of a second. The web extracts use float32
+camera z and strain samples on the original regular clocks. Both gyroscopes
+and both accelerometers were linearly interpolated at 650 Hz on their own
+recorded time stamps. Only complete, nonconstant channels within the
+excerpt are included. Flags count raw observations before interpolation.
+The 4 to 60 Hz spectra are relative within one selection. They are not
+estimates of flight safety, damage, damping or margin.
+
+s10-instruments.zip contains the sliced original arrays in NPZ form. Each
+inertial device keeps its original clock in the last column including
+one bracketing sample at each end. The camera array contains the authors'
+processed x,y,z coordinates in original channel order. These identifiers
+do not imply the marker numbering in the separate 4307 replay. See
+sensors.json for window and column definitions. Times and channel indices
+start at zero in the archived data. Sensor locations are not inferred.

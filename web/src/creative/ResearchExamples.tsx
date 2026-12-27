@@ -7,6 +7,7 @@ import { CycleExample } from './CycleExample'
 import { VibrationTest } from './VibrationTest'
 import { RotorExample } from './RotorExample'
 import { WakeExample } from './wake/WakeExample'
+import { S10 } from './s10/S10'
 import { FlutterExample } from './FlutterExample'
 import { PulseExample } from './PulseExample'
 import { PlacementExample } from './PlacementExample'
@@ -482,6 +483,7 @@ export function ResearchExamples(props: Props) {
       <WakeExample {...props} />
       <PlacementExample {...props} />
       <PulseExample {...props} />
+      <S10 {...props} />
       <FlutterExample {...props} />
       <VibrationTest {...props} />
       <WallHeatExamples {...props} />

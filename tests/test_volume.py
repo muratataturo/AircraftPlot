@@ -6,6 +6,8 @@ import itertools
 import json
 import math
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -19,6 +21,39 @@ cli = importlib.import_module(v.__name__ + ".__main__")
 bulk = importlib.import_module(v.__name__ + ".screen")
 examples = json.loads((ROOT / "examples/volume/conditions.json").read_text())
 approx = pytest.approx
+
+
+def test_module_cache_is_released_before_runtime_teardown():
+    # Register the assertion before importing the engine. Exit handlers run
+    # in reverse order, so this inspects the cache after the release hook.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            f"""
+import atexit
+
+@atexit.register
+def verify():
+    print("modules remaining", compiled_module.cache_info().currsize)
+
+from {PACKAGE}.creative.volume.engine import compiled_module
+for name in ("kernel", "modes", "nodal", "paired", "roe", "actuator"):
+    assert compiled_module(name) is compiled_module(name)
+assert compiled_module.cache_info().currsize == 6
+""",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "modules remaining 0" in result.stdout
+    assert "Exception ignored" not in result.stderr
+    with pytest.raises(ValueError, match="Unknown simulation"):
+        engine.compiled_module("unknown")
+    with pytest.raises(ValueError, match="Unknown solid"):
+        engine.Kernel(binary="roe")
 
 
 def test_geometry_uses_whole_closed_design_and_all_templates():

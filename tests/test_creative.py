@@ -306,3 +306,23 @@ def test_cli_exchange(tmp_path, capsys):
     assert "https://doi.org/" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         cli.main(["--set", "engines=2.25"])
+
+
+def test_analyses_connect_citations_to_pages(capsys):
+    from urllib.parse import parse_qs, urlsplit
+
+    rows = json.loads((c.DATA / "analyses.json").read_bytes())
+    assert len({r["id"] for r in rows}) == len({r["url"] for r in rows}) == len(rows) == 9
+    assert {r["kind"] for r in rows} == {"input", "method", "measured"}
+    for r in rows:
+        q = parse_qs(r["query"], strict_parsing=True)
+        assert q["study"][0] in {"s10", "gvt", "x57", "wake", "tunnel", "crm", "flutter", "euler"}
+        assert urlsplit(r["url"]).scheme == "https"
+        assert r["layout"] in c.PROFILES
+    cli.main(["--papers", "pazy フラッター"])
+    a = capsys.readouterr().out.strip().split("\t")
+    assert len(a) == 6 and a[0] == "2026" and a[4].endswith("10.2514/1.J066240")
+    assert a[5].endswith("/examples/?study=s10&s10=wind&chart=markers&trial=a10-v60&marker=26")
+    cli.main(["--papers", "X-57 電池"])
+    out = capsys.readouterr().out
+    assert out.count("study=x57") == 1 and "20260009425" in out

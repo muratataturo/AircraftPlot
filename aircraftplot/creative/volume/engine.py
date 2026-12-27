@@ -1,5 +1,6 @@
 """WebAssembly bindings for the full airframe study. No files or WASI in the guest."""
 
+import atexit
 import re
 import sys
 from array import array
@@ -71,10 +72,11 @@ def facets(design, blades=False):
     return data
 
 
-@lru_cache(maxsize=3)
-def _binary(name="kernel"):
-    if name not in ("kernel", "modes", "nodal"):
-        raise ValueError("Unknown solid kernel")
+@lru_cache(maxsize=6)
+def compiled_module(name):
+    """Share compiled code only. Every solve still gets its own Wasmtime store."""
+    if name not in ("kernel", "modes", "nodal", "paired", "roe", "actuator"):
+        raise ValueError("Unknown simulation kernel")
     try:
         import wasmtime
     except ImportError as e:
@@ -83,6 +85,11 @@ def _binary(name="kernel"):
         ) from e
     engine = wasmtime.Engine()
     return wasmtime, engine, wasmtime.Module.from_file(engine, BASE / (name + ".wasm"))
+
+
+# Drop native handles while Wasmtime's FFI deletion functions are still bound.
+# A module-global cache otherwise survives into Python's finalisation order.
+atexit.register(compiled_module.cache_clear)
 
 
 def little(a):
@@ -95,7 +102,9 @@ class Kernel:
     """One instance owns the complete simulation and its memory."""
 
     def __init__(self, budget=384, *, binary="kernel"):
-        wt, engine, module = _binary(binary)
+        if binary not in ("kernel", "modes", "nodal"):
+            raise ValueError("Unknown solid kernel")
+        wt, engine, module = compiled_module(binary)
         self.store = wt.Store(engine)
         self.store.set_limits(memory_size=budget * 1048576)
         self.exports = wt.Instance(self.store, module, []).exports(self.store)

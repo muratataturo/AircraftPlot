@@ -2,6 +2,8 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
+[**風洞の3D計測と翼の変形を比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=wind&chart=markers&trial=a10-v60&marker=26) · [実測の振動を再生](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=motion) · [フラッターの開始点](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=onset&flutter=4035) · [制約から桁を選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=design&bend=55&hz=4.3&stress=400&decay=1&spar=2.4) · [S10の再現手順](examples/s10/)
+
 [**自分の設計を3D CFDから熱・非線形FEMまで解く**](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=live&cell=standard&n=8&lang=ja) · [機体の周囲を流れる空気を3Dで見る](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&slice=three&air=1&station=0.5&x=0.35&y=0.35&lang=ja) · [論文との比較](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=profiles&lang=ja) · [設計例と計算法](examples/wake/)
 
 [**13機のホバリングを公表値と比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&lang=ja) · [3D熱解析で電池を再選定](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&design=w79963777&rotor=battery&cell=standard&lang=ja) · [入力・出典・再現手順](examples/rotor/)
@@ -26,7 +28,7 @@
 
 [翼胴一体機](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja)を回転しながら形状を確認し、[28種類の基本形状](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=layouts)や[太陽電池機](https://muratataturo.github.io/AircraftPlot/?creative=solar&lang=ja)を試せます。標準のビューアから「この寸法で自由設計」を押すと、対応する主要寸法を引き継ぎます。
 
-公開諸元12,242件、研究例18件、基本形状28件を収録。資料の重複、派生型、試作・計画機を含みます。文献索引の1,304件はDOIと書誌情報で、数値を検討した研究例は別に用意しています。実機の完全な再現、製造、運航、安全判断には使えません。
+公開諸元12,242件、研究例18件、基本形状28件を収録。資料の重複、派生型、試作・計画機を含みます。文献と研究例の索引は重複を除いて1,324件です。[解析に使った資料から該当する例を開く](https://muratataturo.github.io/AircraftPlot/?creative=box&show=papers&analyses=1&lang=ja)と、実測値との比較やモデルへの入力条件を確認できます。実機の完全な再現、製造、運航、安全判断には使えません。
 
 [Creative Mode in English](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=en) supports parametric concept studies, comparison, and links between the two apps. See the [guide](CREATIVE.md#english-guide) and [data credits](aircraftplot/creative/data/SOURCES.md) for the scope of the models and the licenses of the individual tables.
 

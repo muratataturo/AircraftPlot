@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aircraftplot"
-version = "1.11.0"
+version = "1.12.0"
 description = "Parametric aircraft geometry, 3D plots, CFD, nonlinear FEM and battery thermal analysis"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT AND Apache-2.0 AND CC-BY-SA-4.0 AND GPL-3.0-only"
+license = "MIT AND Apache-2.0 AND CC-BY-SA-4.0 AND CC-BY-4.0 AND GPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{name = "muratataturo"}]
 dependencies = ["numpy>=1.26"]
@@ -20,6 +20,7 @@ rans = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12"]
 wake = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12"]
 euler = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12"]
 wingbox = ["numpy>=1.26", "scipy>=1.12", "pyfe3d==0.12.3"]
+s10 = ["numpy>=1.26", "scipy>=1.12", "pyfe3d==0.12.3"]
 flutter = ["numpy>=1.26", "scipy>=1.12", "pyfe3d==0.12.3", "PanelAero==2025.8"]
 su2 = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12", "gmsh>=4.13,<5", "scikit-image>=0.25,<0.27", "manifold3d>=3.4,<4"]
 web = ["pscript==0.8.1", "wasmtime==51.0.0"]

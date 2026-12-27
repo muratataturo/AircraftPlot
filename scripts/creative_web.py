@@ -16,6 +16,7 @@ import pscript
 
 from scripts.engineering_web import build_engineering
 from scripts.rotor_web import publish as publish_rotors
+from scripts.s10_web import publish as publish_s10
 from scripts.sources.literature import EXCLUDE, RULES
 from scripts.volume_web import build_volume
 from scripts.wake_web import publish as publish_wake
@@ -117,6 +118,7 @@ def build(lib):
     build_volume(lib, BASE, DIST, PUBLIC)
     publish_rotors(lib, BASE, DIST, PUBLIC)
     publish_wake(lib, BASE, DIST, PUBLIC)
+    publish_s10(lib, BASE, DIST, PUBLIC)
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))
@@ -202,6 +204,7 @@ export function surfaces(d: Design, detailed?: boolean, seal?: boolean):Bundle[]
     (DIST / "themes.json").write_bytes(encode({"rules": RULES, "exclude": EXCLUDE.pattern}))
     config = {
         "papers": {"file": paper_file, "count": len(papers)},
+        "analyses": json.loads((lib.DATA / "analyses.json").read_text(encoding="utf-8")),
         "profiles": lib.PROFILES,
         "limits": lib.LIMITS,
         "options": lib.OPTIONS,

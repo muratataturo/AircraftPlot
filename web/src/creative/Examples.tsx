@@ -23,6 +23,7 @@ import {
 import { useLanguage, type Locale, type Translator } from '../common'
 import { evaluate } from '../generated/kernel'
 import crmReference from '../generated/volume-crm-reference.json'
+import { StudyIndex, StudySwitch, topics } from './StudyIndex'
 import { ResearchExamples } from './ResearchExamples'
 import { encode, fresh, studies } from './catalog'
 import { Mini, Projection, type Angle } from './Drawing'
@@ -467,36 +468,8 @@ function Gallery() {
   const { lang, t, toggle } = useLanguage()
   const [{ example, value, adjusting }, set] = useState(selection)
   const [study, focus] = useState(() => new URLSearchParams(location.search).get('study'))
-  const sections = [
-    ['crm', t('機体表面の圧力', 'Surface pressure')],
-    ['euler', t('全機CFDを解く', 'Run CFD')],
-    ['prisms', t('全幅RANSと変形', 'Full-span RANS + FEM')],
-    ['levels', t('粘性流れと格子差', 'RANS grid comparison')],
-    ['lift', t('同じ揚力で風洞と比較', 'Matched-lift comparison')],
-    ['power', t('抗力から電池を選ぶ', 'Drag to battery sizing')],
-    ['rotor', t('ホバリングと電池', 'Hover and battery sizing')],
-    ['wake', t('後流と機体荷重', 'Rotor wakes and loads')],
-    ['modes', t('電池配置と固有振動', 'Battery placement and vibration')],
-    ['pulse', t('荷重と振動の時間変化', 'Dynamic response')],
-    ['flutter', t('主翼のフラッター', 'Wing flutter')],
-    ['gvt', t('X-57の地上振動試験', 'X-57 vibration test')],
-    ['wallheat', t('発熱と空力荷重', 'Heat + aerodynamic loads')],
-    ['flightheat', t('電池と3D過渡熱', 'Pack + 3D heat history')],
-    ['sizing', t('温度条件と最軽量案', 'Thermal sizing')],
-    ['expansion', t('熱変形と応力の時間変化', 'Thermal stress over time')],
-    ['x57', t('X-57の電池比較', 'X-57 battery study')],
-    ['paired', t('自動格子の比較', 'Mesh sensitivity')],
-    ['equilibrium', t('搭載物と双方向連成', 'Coupled loads')],
-    ['elastic', t('静的空力弾性', 'Static aeroelasticity')],
-    ['wingbox', t('翼箱の内部', 'Wingbox')],
-    ['material', t('降伏と除荷', 'Yielding')],
-    ['tunnel', t('風洞のねじれ', 'Tunnel twist')],
-    ['vertical', t('横滑りと尾翼', 'Sideslip')],
-    ['skin', t('外板の厚さ', 'Skin thickness')],
-    ['rans', t('粘性と抗力', 'Viscous drag')],
-    ['cycle', t('全機の残留変位', 'Permanent set')],
-    ['relief', t('慣性リリーフ', 'Inertia relief')],
-  ]
+  const groups = topics(t)
+  const title = groups.flatMap((g) => g.items).find(([id]) => id === study)?.[1]
   useEffect(() => {
     if (!study) return
     const section = Array.from(document.querySelectorAll<HTMLElement>('[data-research]')).find(
@@ -520,14 +493,32 @@ function Gallery() {
     return () => window.removeEventListener('hashchange', update)
   }, [])
   useEffect(() => {
-    document.title = t(...example.title) + ' · Examples · ' + app
-  }, [lang, example])
+    document.title = (title ?? t(...example.title)) + ' · Examples · ' + app
+  }, [lang, example, title])
   const url = new URL(location.href)
   url.searchParams.set('lang', lang)
   url.hash = example.id + (value === start.d[field] ? '' : '?' + field + '=' + value)
   const activeURL = url.href
   for (const key of ['study', 'load', 'law', 'field', 'run']) url.searchParams.delete(key)
   const address = url.href
+  const jump = (k: string) => {
+    const node = document.querySelector<HTMLElement>('[data-research="' + k + '"]')
+    if (!node) return false
+    const destination = new URL(location.pathname, location.origin)
+    destination.searchParams.set('lang', lang)
+    destination.searchParams.set('study', k)
+    destination.hash = url.hash
+    try {
+      history.replaceState(null, '', destination)
+    } catch {
+      return false
+    }
+    focus(k)
+    node.tabIndex = -1
+    node.focus({ preventScroll: true })
+    node.scrollIntoView({ block: 'start' })
+    return true
+  }
   const target = study ? activeURL : address
   useEffect(() => {
     // WebKit limits history mutations. Recalculate and share immediately,
@@ -582,34 +573,7 @@ function Gallery() {
             )}
           </p>
         </div>
-        <nav
-          className="ex-index"
-          aria-label={t('流体・構造解析の例', 'Flow and structural examples')}
-        >
-          <span>CFD / FEM</span>
-          {sections.map(([k, name]) => (
-            <a
-              key={k}
-              href={'?lang=' + lang + '&study=' + k + url.hash}
-              data-study={k}
-              onClick={(e) => {
-                if (e.button !== 0 || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
-                const node = document.querySelector<HTMLElement>('[data-research="' + k + '"]')
-                if (!node) return
-                try {
-                  history.replaceState(null, '', e.currentTarget.href)
-                } catch {
-                  return
-                }
-                e.preventDefault()
-                focus(k)
-                node.scrollIntoView({ block: 'start' })
-              }}
-            >
-              {name}
-            </a>
-          ))}
-        </nav>
+        <StudyIndex {...{ t, lang, study, groups, jump }} hash={url.hash} />
         <div className="ex-grid">
           <nav className="ex-selector" aria-label={t('設計例', 'Aircraft examples')}>
             {cases.map((entry, i) => (
@@ -662,6 +626,7 @@ function Gallery() {
             lang={lang}
           />
         </div>
+        <StudySwitch {...{ t, groups, jump }} />
         <section className="ex-crm" data-research="crm" aria-labelledby="ex-crm-title">
           <figure>
             <img

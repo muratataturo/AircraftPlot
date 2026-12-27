@@ -1,0 +1,28 @@
+S10 data notice
+
+Bar Revivo and Daniella Raveh (Technion), Experimental Data for the 10 Degree
+Swept Pazy Wing (S10), 19 March 2026.
+https://doi.org/10.5281/zenodo.19114860
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Please cite the associated paper when using these experiments for validation.
+B. C. Revivo and D. E. Raveh, Flutter, Post-Flutter, and Limit-Cycle
+Oscillations of Very Flexible Swept Wings, AIAA Journal 64(6), 3329–3340 (2026).
+https://doi.org/10.2514/1.J066240
+
+Nastran_FE_models_S10.zip is the authors' unmodified file. It contains the
+two LE and TE decks. No external Nastran program runs here.
+
+measurements.json is a derivative of Analyzed_data.zip and the 35 no-wire
+static trials in raw_data.zip. Changes include pressure conversion to Pa,
+full-record statistics, finite sample and track counts, rounded numerical
+figure coordinates and GVT arrays, and normalized Welch spectra from the
+mean of trailing-edge strain channels 3–8. Experimental quantities are
+kept separate from simulation results. The full recordings stay at Zenodo.
+
+The meshes, processed data, and data-derived plots and fields in this
+example carry the same CC BY 4.0 attribution. The new simulations, design
+variants, comparisons, and any errors in them are the work of this software
+project. Neither the authors nor Technion endorse these results. Software
+licenses are listed separately in the project.
