@@ -257,7 +257,7 @@ def transient_check(row, folder, add):
     key = row["id"]
     if not re.fullmatch("[A-Za-z0-9_-]+", key):
         raise ValueError("Unexpected catalog key")
-    d = survey.design(key)
+    d = survey.design(key, archived=True)
     data = survey.mission.battery(d)
     pair = survey.paired.generate(d, 24, scale=8)
     history = read(folder / "transient.json")
@@ -404,7 +404,7 @@ def margin_results(add, directory):
         if key != expected["id"]:
             raise ValueError("Margin search order changed")
         case = directory / key
-        verified = audit(key, lib.design(key), case, float(expected["targetC"]) - 1)
+        verified = audit(key, lib.design(key, archived=True), case, float(expected["targetC"]) - 1)
         for k, value in verified.items():
             if str(value) != item[k]:
                 raise ValueError("Publication differs from the audited result")

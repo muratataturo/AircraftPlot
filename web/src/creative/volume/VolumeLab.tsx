@@ -764,11 +764,13 @@ export default function VolumeLab({
               version={version}
             />
             <div className="vl-results" ref={scroll}>
-              {!local && review(draft.id) && (
-                <div className="vl-message is-alert" data-model-review={review(draft.id)}>
-                  {caution(draft.id, t)}
-                </div>
-              )}
+              {!local &&
+                review(draft.id) &&
+                (draft.snapshot || review(draft.id) !== 'historical-rotor') && (
+                  <div className="vl-message is-alert" data-model-review={review(draft.id)}>
+                    {caution(draft.id, t)}
+                  </div>
+                )}
               {busy && (
                 <section className="vl-progress" role="status">
                   <div>

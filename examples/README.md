@@ -1,5 +1,7 @@
 # Creative Mode · Examples
 
+[ホバリングと電池設計](rotor/) · [13機の公表値と比較](https://muratataturo.github.io/IAEA/examples/?study=rotor&lang=ja) · [熱から変形を解く](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&rotor=battery&design=w80798339&lang=ja) · [Hover study in English](rotor/#english)
+
 [主翼のフラッター設計](volume/flutter/) · [電池位置と過渡応答](volume/prisms/#pulse) · [Wing dynamics in English](volume/flutter/#english)
 
 [IAEA で試す](https://muratataturo.github.io/IAEA/examples/?lang=ja) · [AircraftPlot で試す](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) · [English gallery](https://muratataturo.github.io/AircraftPlot/examples/?lang=en) · [5機のJSON、3Dモデル、600案のCSVをまとめて保存](https://muratataturo.github.io/IAEA/examples/creative-examples.zip)

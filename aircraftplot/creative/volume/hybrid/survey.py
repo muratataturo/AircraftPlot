@@ -95,9 +95,9 @@ def note(row, section, reason):
     row["stop"] = " | ".join(filter(None, [row.get("stop"), section + " " + str(reason)[:150]]))
 
 
-def entry(index, key, *, resolution=24, scale=8, save_heat=None):
-    record = catalog()[key]
-    d = design(key)
+def entry(index, key, *, resolution=24, scale=8, save_heat=None, archived=False):
+    record = (catalog(archived=True) if archived else catalog())[key]
+    d = design(key, archived=archived)
     conditions, flight_case = flight(d)
     row = {
         "index": index,
@@ -176,10 +176,10 @@ def sha(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def survey(dest, *, resolution=24, scale=8, source=None, ids=None, save_heat=False, resume=False):
+def survey(dest, *, resolution=24, scale=8, source=None, ids=None, save_heat=False, resume=False, archived=False):
     # Keep a data-only checkpoint per row. A stopped run can resume after the
     # catalog, compiled solvers and study options have been verified.
-    db = catalog()
+    db = catalog(archived=True) if archived else catalog()
     if ids and source:
         raise ValueError("Use either source or IDs")
     keys = list(ids) if ids else [k for k, r in db.items() if not source or r["origin"] == source]
@@ -194,7 +194,7 @@ def survey(dest, *, resolution=24, scale=8, source=None, ids=None, save_heat=Fal
         "source": source or ("selection" if ids else "all"),
         "catalogSHA256": sha256(
             json.dumps(
-                [(k, design(k)) for k in keys],
+                [(k, design(k, archived=archived)) for k in keys],
                 allow_nan=False,
                 sort_keys=True,
                 separators=(",", ":"),
@@ -229,6 +229,7 @@ def survey(dest, *, resolution=24, scale=8, source=None, ids=None, save_heat=Fal
                     k,
                     resolution=resolution,
                     scale=scale,
+                    archived=archived,
                     save_heat=dest / "thermal" if save_heat else None,
                 )
                 temp = p.with_suffix(".partial")
@@ -262,6 +263,7 @@ def main():
     p.add_argument("dest", type=Path, help="New directory, or an existing checkpoint with --resume")
     p.add_argument("--source", choices=sorted({v["origin"] for v in catalog().values()}))
     p.add_argument("--ids", nargs="+")
+    p.add_argument("--archived", action="store_true", help="Replay v1.8 catalog inputs")
     p.add_argument(
         "--save-heat", action="store_true", help="Keep 3D time series for feasible packs"
     )

@@ -1,4 +1,5 @@
 import { ArrowUpRight, Download } from 'lucide-react'
+import { replayParams } from '../revision'
 import { viscousStudies } from './viscous'
 import { app } from '../../creativeHost'
 import type { T } from '../types'
@@ -152,7 +153,7 @@ export function GridSurvey({
   ] = r
   const text = (n: Optional, digits = 4) =>
     n == null ? '—' : Number(n.toPrecision(digits)).toString()
-  const base = './?' + new URLSearchParams({ creative: id, lang })
+  const base = './?' + new URLSearchParams({ creative: id, lang, ...replayParams(id) })
   const related = viscousStudies.filter((s) => !s.geometry && s.design === id)
   const current = related.find(
     (s) =>

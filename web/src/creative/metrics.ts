@@ -1,3 +1,4 @@
+import { surveyEntry } from './revision'
 import { evaluate } from '../generated/kernel'
 import {
   type Results,
@@ -88,10 +89,12 @@ export function formatted(k: Metric, v?: number | null, keep = false) {
   return { value: number(n, Math.abs(n) < 0.1 ? Math.max(digits, 4) : digits), unit }
 }
 export function scenario(draft: Draft, r?: Entry) {
+  if (draft.snapshot) r = surveyEntry(draft.id) ?? r
   const a = r && facts(r)
   return {
     schema: 'aero-design/1',
     id: draft.id,
+    snapshot: draft.snapshot,
     name: draft.name,
     paint: draft.paint,
     inspiration: draft.inspiration,
@@ -99,6 +102,10 @@ export function scenario(draft: Draft, r?: Entry) {
     volume: draft.volume,
     reference: r?.check,
     source: r?.link,
+    propellerSource: r?.propSource,
+    referenceWh: r?.energyWh,
+    publishedHoverMin: r?.hoverMin,
+    upperMass: r?.upperMass,
     origin: r?.origin,
     coverage: r?.grade,
     omitted: r?.omitted ?? '',

@@ -38,7 +38,7 @@ COLUMNS = (
 
 def solve(row):
     key = row["id"]
-    d = row["design"] if "design" in row else MOD.design(key)
+    d = row["design"] if "design" in row else MOD.design(key, archived=True)
     mesh = PAIRED.generate(d, 24).tetra
     if "design" in row:
         n, e, _ = MOD.dimensions(mesh)

@@ -2882,3 +2882,25 @@ body:has(.cr-full) {
     width: 14px;
   }
 }
+
+.cr-rotor {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  background: var(--tint);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.cr-rotor b,
+.cr-rotor a {
+  color: var(--hover);
+  font-weight: 650;
+}
+.cr-rotor a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

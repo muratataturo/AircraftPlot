@@ -51,14 +51,15 @@ def state(r, d, out):
     return "level"
 
 
-def report(key, d=None):
-    r = catalog()[key]
+def report(key, d=None, *, archived=False):
+    r = (catalog(archived=True) if archived else catalog())[key]
     if d is None:
-        d = design(key)
+        d = design(key, archived=archived)
     o = analyze(d)
     return {
         "schema": "aero-design/1",
         "id": key,
+        **({"snapshot": "v1.8"} if archived else {}),
         "name": r["name"],
         "paint": {
             "box": "teal",
@@ -106,7 +107,7 @@ def restore_identity(record, data):
         record["volume"] = validate_volume(data["volume"])
 
 
-def batch_rows(source=None, cases=None):
+def batch_rows(source=None, cases=None, *, archived=False):
     if cases is None:
         cases = (
             (k, None)
@@ -114,7 +115,7 @@ def batch_rows(source=None, cases=None):
             if r["origin"] != "new" and (not source or source == r["origin"])
         )
     for k, d in cases:
-        item = report(k, d)
+        item = report(k, d, archived=archived)
         row = {k: v for k, v in item.items() if not isinstance(v, dict)}
         for group, prefix in (
             ("observations", "source_"),
@@ -126,8 +127,8 @@ def batch_rows(source=None, cases=None):
         yield {k: spreadsheet(v) for k, v in row.items()}
 
 
-def batch(file, source=None, cases=None):
-    rows = list(batch_rows(source, cases))
+def batch(file, source=None, cases=None, *, archived=False):
+    rows = list(batch_rows(source, cases, archived=archived))
     keys = dict.fromkeys(k for r in rows for k in r)
     writer = csv.DictWriter(file, fieldnames=keys)
     writer.writeheader()
@@ -142,6 +143,7 @@ def main(argv=None):
         "key", nargs="?", default="box", help="record ID, e.g. box, faa-a20n or new-sail"
     )
     parser.add_argument("--source", choices=SOURCES)
+    parser.add_argument("--archived", action="store_true", help="Replay the v1.8 survey inputs")
     parser.add_argument(
         "--papers",
         metavar="TEXT",
@@ -174,12 +176,13 @@ def main(argv=None):
     if plot:
         parser.add_argument("--mesh", type=Path, metavar="OBJ_OR_PNG")
     args = parser.parse_args(argv)
+    archived = args.archived
     try:
         if args.explore and not args.batch:
             parser.error("--explore requires --batch output.csv")
         if args.batch and not args.explore:
             with args.batch.open("w", encoding="utf-8-sig", newline="") as f:
-                batch(f, args.source)
+                batch(f, args.source, archived=archived)
             return
         if args.papers is not None:
             phrase = search_key(args.papers)
@@ -199,7 +202,7 @@ def main(argv=None):
             return
         if args.find is not None:
             query = search_key(args.find)
-            for k, r in catalog().items():
+            for k, r in (catalog(archived=True) if archived else catalog()).items():
                 if args.source and r["origin"] != args.source:
                     continue
                 s = " ".join(
@@ -216,26 +219,29 @@ def main(argv=None):
                 raise ValueError("Unrecognized design schema")
             d = validate(data["design"])
             key = data.get("id")
+            if data.get("snapshot") == "v1.8":
+                archived = True
             if not isinstance(key, str) or key not in catalog():
                 key = "new-" + d["layout"]
         else:
-            d = design(key)
+            d = design(key, archived=archived)
         for expr in args.set:
             field, value = expr.split("=", 1)
             if field not in d:
                 raise ValueError("Unknown field " + field)
             d[field] = value if isinstance(d[field], str) else float(value)
         d = validate(d)
-        if catalog()[key]["layout"] != d["layout"]:
+        record = (catalog(archived=True) if archived else catalog())[key]
+        if record["layout"] != d["layout"]:
             key = "new-" + d["layout"]
         if args.explore:
             choices = list(explore(d, args.explore, args.seed))
             if not choices:
                 parser.error("No points inside the input limits")
             with args.batch.open("w", encoding="utf-8-sig", newline="") as f:
-                batch(f, cases=((key, p) for p in choices))
+                batch(f, cases=((key, p) for p in choices), archived=archived)
             return
-        item = report(key, d)
+        item = report(key, d, archived=archived)
         if args.balance is not None:
             item["balance"] = {
                 "fixedKg": args.balance,

@@ -35,7 +35,8 @@ The Crossref importer makes 35 cached title queries, each selecting up to 200 jo
 
 Inspect each change before adopting an updated dataset. The normalizer filters numeric formats and values, checks simple consistency rules and converts selected fields to SI. Real sources contain missing, partially converted, incompatible and sometimes erroneous figures. Conversion does not resolve all contradictions. Source level coverage is independent of the assumed values in a design. Test the snapshot, rebuild both clients and reconcile the expected counts and study references.
 
+- The current catalog overlays 13 manufacturer configurations from `creative/data/multirotors.json` on the historical world table. See [definitions and references](../../examples/rotor/). Use `catalog(archived=True)` and `design(key, archived=True)` for v1.8 numerical snapshots.
 - The 12,242 aircraft records comprise 11,286 Wikipedia, 468 FAST, 388 FAA, 63 HAW and 37 OpenAP entries. Variants, unbuilt projects and cross-source duplicates are included.
-- 3,904 records contain span, wing area, mass and an explicit cruise speed or Mach number. 5,072 have a wing or effective disk and a mass, 2,611 have geometry only in the coverage classification and 655 have partial coverage.
+- 3,904 records contain span, wing area, mass and an explicit cruise speed or Mach number. 5,085 have a wing or effective disk and a mass, 2,612 have geometry only in the coverage classification and 641 have partial coverage.
 - There are 18 source-linked research exercises and 28 original templates. These are separate from the 1,304 selected publication records. Research examples can share a paper.
 - The IAEA checkout is the canonical copy. Run `python scripts/sync_creative.py ../AircraftPlot` to refresh a sibling checkout, then run it with `--check` to compare. The host renderers, legacy apps and their data are independent.

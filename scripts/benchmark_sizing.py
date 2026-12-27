@@ -20,7 +20,7 @@ SRC = DATA / BASE / "survey"
 
 def evaluate(folder, row):
     key = row["id"]
-    d = lib.design(key)
+    d = lib.design(key, archived=True)
     pair = sizing.paired.generate(d, 24, scale=8)
     if pair.report["tetraSHA256"] != row["tetraSHA256"]:
         raise ValueError("Different catalog or grid")

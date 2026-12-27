@@ -48,7 +48,11 @@ def test_snapshot_completeness_and_finite_results():
         if r["origin"] != "new":
             assert c.reference(r).startswith("https://")
         if r["origin"] == "world":
-            assert c.reference(r).endswith(str(r["rev"]))
+            if "propSource" in r:
+                assert "dji.com/" in c.reference(r)
+                assert c.reference(c.catalog(archived=True)[k]).endswith(str(r["rev"]))
+            else:
+                assert c.reference(r).endswith(str(r["rev"]))
         result = c.analyze(d)
         assert all(math.isfinite(v) for v in result.values() if v is not None), k
         if result["fly"]:

@@ -177,7 +177,7 @@ def reference_check(report, payload, info):
 
 
 def publish(lib, src, out, dist, archive, margin, solved):
-    catalog = lib.catalog()
+    catalog = lib.catalog(archived=True)
     result = {}
     lookup = defaultdict(list)
     raw = (src / "expansion.csv").read_bytes()
@@ -211,7 +211,7 @@ def publish(lib, src, out, dist, archive, margin, solved):
         label = item["name"]
         if item.get("variant") and item["variant"] not in label:
             label += " · " + item["variant"]
-        d = lib.design(key)
+        d = lib.design(key, archived=True)
         result[key] = {
             **info,
             "label": [item.get("ja") or label, label],

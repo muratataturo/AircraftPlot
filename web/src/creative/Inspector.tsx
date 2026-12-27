@@ -121,6 +121,46 @@ function Omissions({ codes, t }: { codes: string; t: T }) {
     </div>
   )
 }
+const rotorLink = (id: string, t: T) =>
+  './examples/?study=rotor&design=' + encodeURIComponent(id) + '&lang=' + t('ja', 'en')
+
+function RotorNotice({ record, d, t }: { record: Entry; d: Design; t: T }) {
+  const current = record.propSource && d.layout === 'multi'
+  if (!current && !record.snapshot) return null
+  const power = (evaluate(d).hoverKw ?? 0) * 1000
+  return (
+    <div className="cr-rotor" data-rotor-ref={record.id}>
+      {current && power > 0 && record.energyWh ? (
+        <>
+          <b>
+            {t('静止ホバリング', 'Stationary hover')} · {number(power, 1)} W
+          </b>
+          <span>
+            {number(record.energyWh, 2)} Wh ÷ {t('入力電力', 'input power')} →{' '}
+            {number((60 * record.energyWh) / power, 1)} {t('分', 'min')}
+          </span>
+          <span>
+            {t(
+              '定格容量を全て使う仮定です。機体は概略形状です。',
+              'Assumes all nameplate energy is available. Geometry is schematic.',
+            )}
+          </span>
+          {record.upperMass && (
+            <span>
+              {t('計算には質量上限の249 gを使用。', 'The reference uses the 249 g upper bound.')}
+            </span>
+          )}
+        </>
+      ) : (
+        <b>{t('旧版の仮想形状 · 数値手順の確認用', 'Archived assumptions · numerical exercise')}</b>
+      )}
+      <a href={rotorLink(record.id, t)} data-rotor-comparison>
+        {t('公表値と電池候補を比較', 'Reference times and battery options')} ↗
+      </a>
+    </div>
+  )
+}
+
 export function Citation({
   r,
   t,
@@ -178,7 +218,32 @@ export function Citation({
           <ArrowUpRight />
         </a>
       )}
-      {locator && <small>{locator}</small>}
+      {locator && !r.propSource && <small>{locator}</small>}
+      {r.propSource && (
+        <>
+          <a className="cr-ref" target="_blank" rel="noreferrer" href={r.propSource}>
+            {t('プロペラの仕様', 'Propeller specifications')} <ArrowUpRight />
+          </a>
+          <p>
+            {number(r.energyWh, 2)} Wh · {t('ホバリング公表値', 'Published hover time')}{' '}
+            {r.hoverMin ? number(r.hoverMin, 1) + ' min' : t('掲載なし', 'unavailable')}
+          </p>
+          <p>
+            {t(
+              '投影面積は4軸分。同軸の上下2基で1円板です。脚、ガード、ブレード形状は簡略化しています。',
+              'Four projected areas. A coaxial pair shares one disk. Gear, guards and blades are schematic.',
+            )}
+          </p>
+          <a
+            className="cr-ref"
+            href={'https://en.wikipedia.org/w/index.php?oldid=' + r.rev}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Wikipedia · rev. {r.rev} <ArrowUpRight />
+          </a>
+        </>
+      )}
       {r.plant && <p>{r.plant}</p>}
       {r.omitted && <Omissions codes={r.omitted} t={t} />}
       {r.origin === 'openap' && (
@@ -224,9 +289,18 @@ export function Citation({
             (k) =>
               f[k] != null && (
                 <div key={k}>
-                  <dt>{fieldName(k, t, k === 'diameter' ? r.layout : undefined)}</dt>
+                  <dt>
+                    {fieldName(k, t, k === 'diameter' || k === 'rotors' ? r.layout : undefined)}
+                  </dt>
                   <dd>
-                    {k === 'cert' ? f[k] : number(f[k], fields[k][3])} {fields[k][2]}
+                    {r.upperMass && k === 'gross' ? '< ' : ''}
+                    {k === 'cert'
+                      ? f[k]
+                      : number(
+                          f[k],
+                          r.propSource && (k === 'gross' || k === 'diameter') ? 4 : fields[k][3],
+                        )}{' '}
+                    {fields[k][2]}
                   </dd>
                 </div>
               ),
@@ -434,6 +508,7 @@ export function Inspector(
             </div>
           </>
         )}
+        {(tab === 'shape' || tab === 'flight') && <RotorNotice record={record} d={d} t={t} />}
         {tab === 'shape' && (
           <>
             <div className="cr-sliders">
@@ -443,6 +518,7 @@ export function Inspector(
               {gas && slide('volume')}
               {(rotor || gas) && slide('diameter')}
               {['multi', 'lift', 'tilt'].includes(k) && slide('rotors')}
+              {k === 'multi' && slide('engines')}
               {wing && slide('sweep')}
               {wing && slide('taper')}
               {wing && slide('dihedral')}

@@ -41,7 +41,8 @@ def _plain(x):
 
 def _case(row):
     i, k, d, n, *period = row
-    r = catalog()[k]
+    archived = len(period) > 1 and period[1]
+    r = (catalog(archived=True) if archived else catalog())[k]
     base = {
         "index": i,
         "id": k,
@@ -92,14 +93,14 @@ def _case(row):
     return {k: _plain(v) for k, v in result.items()}
 
 
-def cases(source, resolution):
+def cases(source, resolution, *, archived=False):
     if source == "table6":
         for i, d in enumerate(explore(design("box"), "table6")):
             yield i, "box", d, resolution
     else:
         for i, (k, r) in enumerate(catalog().items()):
             if source == "all" or source == r["origin"]:
-                yield i, k, design(k), resolution
+                yield i, k, design(k, archived=archived), resolution
 
 
 def main(argv=None):
@@ -107,6 +108,7 @@ def main(argv=None):
     parser.add_argument("output", type=Path)
     parser.add_argument("--source", choices=["all", "table6", "new", *SOURCES], default="all")
     parser.add_argument("--grid", type=int, default=24)
+    parser.add_argument("--archived", action="store_true", help="Replay the v1.8 survey inputs")
     parser.add_argument(
         "--lengths",
         type=float,
@@ -128,7 +130,8 @@ def main(argv=None):
     from itertools import islice
 
     end = args.start + args.limit if args.limit else None
-    items = [(*row, args.lengths) for row in islice(cases(args.source, args.grid), args.start, end)]
+    rows = cases(args.source, args.grid, archived=args.archived)
+    items = [(*row, args.lengths, args.archived) for row in islice(rows, args.start, end)]
     if not items:
         parser.error("No cases in this range")
     pool = ProcessPoolExecutor(args.workers, initializer=_init) if args.workers > 1 else None

@@ -85,6 +85,11 @@ export type Facts = Partial<
   >
 >
 export type Entry = Facts & {
+  snapshot?: 'v1.8'
+  propSource?: string
+  energyWh?: number
+  hoverMin?: number
+  upperMass?: boolean
   id: string
   origin: Origin
   grade: Grade
@@ -114,6 +119,7 @@ export type Entry = Facts & {
   search: string
 }
 export type Draft = {
+  snapshot?: 'v1.8'
   volume?: import('./volume/inputs').Volume
   engineering?: import('./engineering/types').Study
   inspiration?: string
@@ -165,7 +171,9 @@ export const defaultId = 'box'
 export const shapeName = (key: Layout, t: T) => t(profiles[key].ja, profiles[key].en)
 export const originName = (r: Entry) =>
   r.origin === 'world'
-    ? 'Wikipedia'
+    ? r.propSource
+      ? 'DJI'
+      : 'Wikipedia'
     : r.origin === 'fast'
       ? 'FAST'
       : r.origin === 'openap'

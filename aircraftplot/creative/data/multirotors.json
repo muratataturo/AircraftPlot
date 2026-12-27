@@ -1,0 +1,299 @@
+{
+  "schema": "rotor-references/1",
+  "propellers": "https://repair.dji.com/help/content?customId=01700006559&documentType=&lang=en&paperDocType=ARTICLE&re=US&spaceId=17",
+  "records": [
+    {
+      "id": "w45706322",
+      "name": "DJI Phantom 4 Pro V2.0",
+      "url": "https://www.dji.com/support/product/phantom-4-pro-v2",
+      "grossKg": 1.375,
+      "diameterMm": 240,
+      "diagonalMm": 350,
+      "sizeMm": null,
+      "propellerState": null,
+      "eachWh": 89.2,
+      "hoverMin": null,
+      "batteries": 1,
+      "coaxial": false,
+      "prop": "9455S",
+      "pitchMm": 139.7,
+      "conditions": null
+    },
+    {
+      "id": "w51917900",
+      "name": "DJI Mavic 3E",
+      "url": "https://enterprise.dji.com/mavic-3-enterprise/specs?set_region=US",
+      "grossKg": 0.915,
+      "diameterMm": 238.8,
+      "diagonalMm": 380.1,
+      "sizeMm": [
+        347.5,
+        283,
+        107.7
+      ],
+      "propellerState": "excluded",
+      "eachWh": 77,
+      "hoverMin": 38,
+      "batteries": 1,
+      "coaxial": false,
+      "prop": "9453F",
+      "pitchMm": 134.6,
+      "conditions": "standard"
+    },
+    {
+      "id": "w78383081",
+      "name": "DJI Air 3S",
+      "url": "https://www.dji.com/air-3s/specs",
+      "grossKg": 0.724,
+      "diameterMm": 221,
+      "diagonalMm": null,
+      "sizeMm": [
+        266.11,
+        325.47,
+        106
+      ],
+      "propellerState": "excluded",
+      "eachWh": 62.5,
+      "hoverMin": 41,
+      "batteries": 1,
+      "coaxial": false,
+      "prop": "8747F",
+      "pitchMm": 119.4,
+      "conditions": "photo"
+    },
+    {
+      "id": "w78383082",
+      "name": "DJI Mini 4 Pro",
+      "url": "https://www.dji.com/mini-4-pro/specs?set_region=US",
+      "grossKg": 0.249,
+      "diameterMm": 152.4,
+      "diagonalMm": null,
+      "sizeMm": [
+        298,
+        373,
+        101
+      ],
+      "propellerState": "included",
+      "eachWh": 18.96,
+      "hoverMin": 30,
+      "batteries": 1,
+      "coaxial": false,
+      "upperMass": true,
+      "prop": "6030F",
+      "pitchMm": 76.2,
+      "conditions": "photo20"
+    },
+    {
+      "id": "w78408442",
+      "name": "DJI AGRAS T40",
+      "url": "https://www.dji.com/support/product/t40",
+      "grossKg": 50,
+      "diameterMm": 1371.6,
+      "diagonalMm": 2184,
+      "sizeMm": [
+        2800,
+        3150,
+        780
+      ],
+      "propellerState": "included",
+      "eachWh": 1566.6,
+      "hoverMin": 18,
+      "batteries": 1,
+      "coaxial": true,
+      "derivedWh": [
+        30,
+        52.22
+      ],
+      "arrangement": "https://www.dji.com/t40?from=homepage&site=brandsite",
+      "comparisons": [
+        [
+          90,
+          7
+        ],
+        [
+          101,
+          6
+        ]
+      ],
+      "prop": "54 in",
+      "pitchMm": null,
+      "conditions": "empty"
+    },
+    {
+      "id": "w78723066",
+      "name": "DJI Inspire 3",
+      "url": "https://www.dji.com/inspire-3/specs?set_region=US",
+      "grossKg": 3.995,
+      "diameterMm": 406.4,
+      "diagonalMm": 695,
+      "sizeMm": null,
+      "propellerState": null,
+      "eachWh": 98.8,
+      "hoverMin": 25,
+      "batteries": 2,
+      "coaxial": false,
+      "prop": "1671",
+      "pitchMm": 180.34,
+      "conditions": "raised"
+    },
+    {
+      "id": "w78894766",
+      "name": "DJI Flip",
+      "url": "https://www.dji.com/flip/specs",
+      "grossKg": 0.249,
+      "diameterMm": 101.6,
+      "diagonalMm": null,
+      "sizeMm": [
+        233,
+        280,
+        79
+      ],
+      "propellerState": "unfolded",
+      "eachWh": 22.3,
+      "hoverMin": 28,
+      "batteries": 1,
+      "coaxial": false,
+      "upperMass": true,
+      "prop": "4022F",
+      "pitchMm": 55.9,
+      "conditions": "photo20"
+    },
+    {
+      "id": "w79963777",
+      "name": "DJI Matrice 300 RTK",
+      "url": "https://www.dji.com/support/product/matrice-300",
+      "grossKg": 6.3,
+      "diameterMm": 533.4,
+      "diagonalMm": 895,
+      "sizeMm": [
+        810,
+        670,
+        430
+      ],
+      "propellerState": "excluded",
+      "eachWh": 274,
+      "hoverMin": null,
+      "batteries": 2,
+      "coaxial": false,
+      "prop": "2110",
+      "pitchMm": 254,
+      "conditions": null
+    },
+    {
+      "id": "w80133523",
+      "name": "DJI Spark",
+      "url": "https://www.dji.com/support/product/spark",
+      "grossKg": 0.3,
+      "diameterMm": 119.4,
+      "diagonalMm": 170,
+      "sizeMm": [
+        143,
+        143,
+        55
+      ],
+      "propellerState": "fixed",
+      "eachWh": 16.87,
+      "hoverMin": 15,
+      "batteries": 1,
+      "coaxial": false,
+      "prop": "4726F",
+      "pitchMm": 76.2,
+      "conditions": "calm",
+      "hoverRpm": 12000
+    },
+    {
+      "id": "w80798339",
+      "name": "DJI Neo",
+      "url": "https://www.dji.com/neo/specs",
+      "grossKg": 0.135,
+      "diameterMm": 50.8,
+      "diagonalMm": null,
+      "sizeMm": [
+        130,
+        157,
+        48.5
+      ],
+      "propellerState": "fixed",
+      "eachWh": 10.5,
+      "hoverMin": 18,
+      "batteries": 1,
+      "coaxial": false,
+      "prop": "2016F",
+      "pitchMm": 40.6,
+      "conditions": "bare20"
+    },
+    {
+      "id": "w80964309",
+      "name": "DJI Avata 2",
+      "url": "https://www.dji.com/avata-2/specs",
+      "grossKg": 0.377,
+      "diameterMm": 76.2,
+      "diagonalMm": null,
+      "sizeMm": [
+        185,
+        212,
+        64
+      ],
+      "propellerState": "fixed",
+      "eachWh": 31.7,
+      "hoverMin": 21,
+      "batteries": 1,
+      "coaxial": false,
+      "prop": "3032S",
+      "pitchMm": 81.3,
+      "conditions": "video"
+    },
+    {
+      "id": "w81594769",
+      "name": "DJI FlyCart 30",
+      "url": "https://www.dji.com/flycart-30/specs",
+      "grossKg": 65,
+      "diameterMm": 1375,
+      "diagonalMm": 2200,
+      "sizeMm": [
+        2800,
+        3085,
+        947
+      ],
+      "propellerState": "included",
+      "eachWh": 1984.4,
+      "hoverMin": 29,
+      "batteries": 2,
+      "coaxial": true,
+      "arrangement": "https://www.dji.com/media-center/announcements/dji-launch-fly-cart-30",
+      "comparisons": [
+        [
+          95,
+          18
+        ]
+      ],
+      "prop": "54 in",
+      "pitchMm": null,
+      "conditions": "dual"
+    },
+    {
+      "id": "w83042711",
+      "name": "DJI Lito X1",
+      "url": "https://www.dji.com/au/lito-x1/specs",
+      "grossKg": 0.249,
+      "diameterMm": 152.4,
+      "diagonalMm": null,
+      "sizeMm": [
+        183,
+        251,
+        79
+      ],
+      "propellerState": "excluded",
+      "eachWh": 19.52,
+      "hoverMin": null,
+      "batteries": 1,
+      "coaxial": false,
+      "prop": "6030F",
+      "pitchMm": 76.2,
+      "conditions": null
+    }
+  ],
+  "batterySource": "https://repair.dji.com/help/content?customId=01700006564&documentType=&lang=en&paperDocType=ARTICLE&re=US&spaceId=17",
+  "momentum": "https://ntrs.nasa.gov/api/citations/19970005490/downloads/19970005490.pdf#page=46",
+  "interference": "https://ntrs.nasa.gov/citations/20160001149"
+}

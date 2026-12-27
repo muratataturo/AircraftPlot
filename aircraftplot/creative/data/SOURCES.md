@@ -8,6 +8,10 @@ The numeric entries and identifiers are adapted from English Wikipedia's [Aircra
 
 Version 1.3 corrects [LZ 13 Hansa](https://en.wikipedia.org/w/index.php?oldid=1388119681) to an airship, retaining the diameter and gas volume from the same revision. The [V-Liner](https://en.wikipedia.org/w/index.php?oldid=1321149642) entry retains the long overall length of the proposed advertising framework. Its filled template is a poor approximation of that open frame. Review markers on these data describe the model fit and available inputs only.
 
+## Multirotor configuration updates · 2026-12-27
+
+The 13 entries in `multirotors.json` are numerical configuration records compiled from the linked DJI product pages, the [propeller table](https://repair.dji.com/help/content?customId=01700006559&documentType=&lang=en&paperDocType=ARTICLE&re=US&spaceId=17) and [battery specifications](https://repair.dji.com/help/content?customId=01700006564&documentType=&lang=en&paperDocType=ARTICLE&re=US&spaceId=17). Each record identifies the product page, selected propeller, battery count, nameplate energy and applicable public hover time. T40 and FlyCart include separate manufacturer links about rotor layout. Mini 4 Pro and Flip use their mass upper bounds. Axes, not individual coaxial rotors, determine projected area. The numerical example preserves article locators in the original world table. See [calculation details](https://github.com/muratataturo/IAEA/tree/master/examples/rotor).
+
 ## Screening for inconsistent fields
 
 An empty field is unknown, excluded or inapplicable. The `omitted` column flags selected checks with pipe-separated field/reason codes. The normalized tables do not retain every rejected value. The original source link allows review. Counts describe field availability and say nothing about measurement accuracy.

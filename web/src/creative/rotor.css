@@ -1,0 +1,366 @@
+.ex-rotor {
+  font-variant-numeric: tabular-nums;
+}
+.ex-rotor > *,
+.ex-rotor .ex-chart-head select {
+  min-width: 0;
+  max-width: 100%;
+}
+.ex-rotor .ex-chart-head select {
+  flex: 1 1 174px;
+}
+.ro-tabs,
+.ro-frames,
+.ro-seek,
+.ro-thermal-key,
+.ro-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ro-tabs {
+  margin: 16px 0;
+}
+.ro-tabs button,
+.ro-frames button,
+.ro-panel button {
+  flex: 1 1 auto;
+  border-radius: 7px;
+  padding: 8px 7px;
+  font-weight: 650;
+  font-size: 12px;
+  border: 1px solid #506d83;
+  color: #d1e7f4;
+  background: transparent;
+  cursor: pointer;
+}
+.ro-tabs button[aria-pressed='true'],
+.ro-frames button[aria-pressed='true'] {
+  border-color: #84eed6;
+  background: #84eed6;
+  color: #16353d;
+}
+.ro-cell {
+  margin: 13px 0;
+}
+.ro-cell button {
+  padding: 5px;
+}
+.ro-cell button[aria-pressed='true'] {
+  background: #24434d;
+  color: #88f2dd;
+}
+.ro-light {
+  margin: 0 0 13px;
+}
+.ro-light button {
+  color: #456079;
+  border-color: #c9d7df;
+}
+.ro-light button[aria-pressed='true'] {
+  border-color: #0e796f;
+  background: #e1faf4;
+  color: #076359;
+}
+.ro-key,
+.ro-thermal-key {
+  color: #c3d6e5;
+  font-size: 12px;
+  gap: 14px;
+}
+.ro-key b {
+  margin-left: auto;
+  font-weight: 400;
+}
+.ro-key span,
+.ro-thermal-key span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ro-thermal-key span::before {
+  content: '';
+  height: 3px;
+  width: 12px;
+  background: currentColor;
+}
+.ro-key span::before {
+  display: block;
+  content: '';
+  width: 8px;
+  height: 8px;
+}
+.ro-key span:first-child::before,
+.ro-track i {
+  background: #ffbf78;
+  border-radius: 50%;
+}
+.ro-key span:nth-child(2)::before {
+  background: #71efd8;
+  transform: rotate(45deg);
+}
+.ro-bars {
+  margin: 11px -6px 0;
+}
+.ro-scale,
+.ro-bars button {
+  font-size: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 2fr) 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  text-align: left;
+  width: 100%;
+  min-height: 30px;
+}
+.ro-scale {
+  font: 11px var(--mono, monospace);
+  color: #a9bfd0;
+}
+.ro-scale span:nth-child(2) {
+  display: flex;
+  justify-content: space-between;
+}
+.ro-scale span:last-child {
+  text-align: right;
+}
+.ro-scale i {
+  font-style: normal;
+}
+.ro-bars button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #d9e9f5;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.ro-bars button:hover {
+  background: #20394c;
+}
+.ro-bars button[aria-pressed='true'] {
+  background: #1b414d;
+  color: #8bf3dc;
+  border-color: #528f8b;
+}
+.ro-bars button > span:first-child {
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  padding-block: 5px;
+}
+.ro-bars strong {
+  text-align: right;
+  font: 12px var(--mono, monospace);
+}
+.ro-track {
+  position: relative;
+  height: 2px;
+  background: #354e62;
+}
+.ro-interval {
+  position: absolute;
+  top: -1px;
+  height: 4px;
+  background: #8b9dab;
+}
+.ro-track i,
+.ro-track b {
+  display: block;
+  width: 9px;
+  height: 9px;
+  position: absolute;
+  top: 1px;
+  transform: translate(-50%, -50%);
+}
+.ro-track b {
+  background: #6debda;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 0 1px #132437;
+  width: 7px;
+  height: 7px;
+}
+.ro-body {
+  overflow-wrap: anywhere;
+}
+.ro-body p + p,
+.ro-body .ex-crm-note {
+  margin-top: 9px;
+}
+.ro-body .ex-crm-links,
+.ro-body .ex-research-files {
+  margin-top: 14px;
+}
+.ro-body .ex-research-files {
+  gap: 8px 14px;
+}
+.ro-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px 0;
+  margin: 12px 0;
+  gap: 10px;
+  border-block: 1px solid #dfebef;
+}
+.ro-numbers dt,
+.ro-spec dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ro-numbers dd {
+  font-size: clamp(14px, 1.32vw, 20px);
+  color: #163648;
+  font-weight: 700;
+  margin: 4px 0 0;
+  letter-spacing: -0.02em;
+}
+.ro-numbers > div:nth-child(2) dd {
+  color: #05796c;
+}
+.ro-callout {
+  font-size: 14px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  margin: 13px 0;
+  color: #1a4d56;
+  background: #eaf6f4;
+}
+.ro-callout p,
+.ro-explain p {
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 5px;
+}
+.ro-explain {
+  font-size: 13px;
+  margin: 12px 0;
+}
+.ro-explain summary {
+  font-weight: 650;
+  cursor: pointer;
+  color: var(--accent);
+}
+.ro-explain table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+  margin-top: 7px;
+}
+.ro-explain td,
+.ro-explain th {
+  border-bottom: 1px solid #dce7ea;
+  padding: 6px 4px;
+  text-align: right;
+}
+.ro-explain td:first-child,
+.ro-explain th:first-child {
+  text-align: left;
+}
+.ro-explain code {
+  display: block;
+  margin: 8px 0;
+  color: #126562;
+}
+.ro-plan,
+.ro-thermal {
+  width: 100%;
+  display: block;
+  max-height: 400px;
+}
+.ro-spec {
+  font-size: 12px;
+  margin-block: 14px;
+}
+.ro-spec > div {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  border-bottom: 1px solid #e2e9ee;
+  padding: 8px 0;
+}
+.ro-spec dt {
+  flex-shrink: 0;
+}
+.ro-spec dd {
+  text-align: right;
+  margin: 0;
+}
+.ro-panel {
+  min-height: 230px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+.ro-thermal {
+  cursor: crosshair;
+  margin-top: 14px;
+}
+.ro-thermal text {
+  fill: #cde1f0;
+  font-size: 12px;
+}
+.ro-seek {
+  font-size: 13px;
+  margin: 12px 0;
+  justify-content: space-between;
+}
+.ro-seek input {
+  flex: 1 1 85px;
+  min-width: 0;
+  accent-color: #72efdc;
+  cursor: pointer;
+}
+.ro-seek b {
+  font-weight: 600;
+  min-width: 41px;
+}
+.ro-seek b:last-child {
+  text-align: right;
+  min-width: 66px;
+}
+.ro-compare {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  border: none;
+  background: none;
+  color: #086b63;
+  font-weight: 650;
+  padding: 5px 0;
+}
+.ro-compare svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 540px) {
+  .ro-bars button {
+    min-height: 35px;
+    font-size: 11px;
+  }
+  .ro-scale,
+  .ro-bars button {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.36fr) 42px;
+    gap: 9px;
+  }
+  .ro-numbers {
+    gap: 5px;
+  }
+  .ro-numbers dt {
+    font-size: 11px;
+  }
+  .ro-numbers dd {
+    font-size: 13px;
+  }
+  .ro-key,
+  .ro-thermal-key {
+    gap: 6px 10px;
+    font-size: 11px;
+  }
+  .ro-tabs button {
+    padding: 8px 6px;
+    font-size: 11px;
+  }
+}

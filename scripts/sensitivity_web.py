@@ -88,7 +88,7 @@ def margin_studies(src, archive, lib, eng, solved, topologies):
         raise ValueError("Expected a margin search for every solved mission")
     for result in options:
         key = key_check(result["id"])
-        design = lib.design(key)
+        design = lib.design(key, archived=True)
         file = "margin/" + key + "-counts.csv"
         data = (src / file).read_bytes()
         write(archive, file, data)
@@ -192,7 +192,7 @@ def publish(lib, src, solved, selected, archive, dist):
     by_key = {v["id"]: v for v in rows((src / "sizing.csv").read_bytes())}
     for key, trial in sized.items():
         item = by_key[key]
-        measured = samples(trial, lib.design(key), item, eng, meshes[key], float(item["targetC"]))
+        measured = samples(trial, lib.design(key, archived=True), item, eng, meshes[key], float(item["targetC"]))
         if measured["peaks"][0] != float(item["peakCellC"]):
             raise ValueError("Different baseline peak")
         standard[key] = {**measured, "evaluations": int(item["evaluations"])}
@@ -203,7 +203,7 @@ def publish(lib, src, solved, selected, archive, dist):
         for key, trial in full.items():
             item = solved[key]
             base[key] = samples(
-                trial, lib.design(key), item, eng, meshes[key], float(item["targetC"])
+                trial, lib.design(key, archived=True), item, eng, meshes[key], float(item["targetC"])
             )
             if base[key]["peaks"][0] != float(item["peakCellC"]):
                 raise ValueError("Different catalog peak")
@@ -227,7 +227,7 @@ def publish(lib, src, solved, selected, archive, dist):
             elif original["worstC"] <= float(solved[key]["targetC"]) - 1:
                 raise ValueError("A feasible solution was missed")
     if dist:
-        catalog = lib.catalog()
+        catalog = lib.catalog(archived=True)
         labels = {
             key: [catalog[key].get("ja") or catalog[key]["name"], catalog[key]["name"]]
             for key in solved

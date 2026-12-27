@@ -53,7 +53,7 @@ def experiment(key, battery, meshes):
     for sample in SAMPLES:
         n = sample[0]
         if n not in meshes:
-            meshes[n] = sizing.paired.generate(lib.design(key), n, scale=8)
+            meshes[n] = sizing.paired.generate(lib.design(key, archived=True), n, scale=8)
         yield run_one(meshes[n], key, battery, sample)
 
 
@@ -65,7 +65,7 @@ def build(dest, selected=None):
         key = item["id"]
         local = dest / (key + ".csv")
         if not local.exists():
-            d = lib.design(key)
+            d = lib.design(key, archived=True)
             s, p = int(item["series"]), int(item["parallel"])
             m = sizing.mission.battery(d, arrangement=(s, p))
             measurements = []

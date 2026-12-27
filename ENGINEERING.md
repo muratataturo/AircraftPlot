@@ -1,5 +1,7 @@
 # Creative Mode · 工学解析
 
+[13機のホバリングと電池](examples/rotor/)では、70 gと10 gの2種類の仮想セルで、電圧・電流・残量・質量・体積を確認した後、過渡熱伝導で候補を選びます。[搭載枠に収まらない例](https://muratataturo.github.io/IAEA/examples/?study=rotor&rotor=battery&design=w80798339&cell=standard&lang=ja)と[温度制約でセル数が増える例](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&rotor=battery&design=w79963777&cell=standard&lang=ja)を見比べられます。
+
 [IAEA で始める](https://muratataturo.github.io/IAEA/?creative=evlift&show=engineering&module=battery&preset=evlift&lang=ja) · [AircraftPlot で始める](https://muratataturo.github.io/AircraftPlot/?creative=solar&show=engineering&module=thermal&preset=solar&lang=ja) · [5機の実験手順](examples/engineering/) · [English guide](#english-guide)
 
 ## まず試す

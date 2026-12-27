@@ -118,7 +118,7 @@ def screen(key, d, counts, limit, targets, baseline=()):
 
 def run(key, parent, limit, baseline=()):
     f = parent / key
-    d = lib.design(key)
+    d = lib.design(key, archived=True)
     counts = sizing.totals(options(d))
     if not f.exists():
         log = []

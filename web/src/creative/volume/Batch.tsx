@@ -12,7 +12,7 @@ import {
 import { IconButton, csv, download as saveFile, query, type Locale } from '../../common'
 import { app } from '../../creativeHost'
 import { variations } from '../../generated/kernel'
-import { matches, queryTerms, fresh, href, type Atlas } from '../catalog'
+import { matches, queryTerms, fresh, archived, href, type Atlas } from '../catalog'
 import { gradeName, originLabel } from '../Library'
 import { Mini } from '../Drawing'
 import { number, safeCell, type T, type Entry, type Draft, type Design } from '../types'
@@ -312,7 +312,8 @@ export default function Batch({ atlas, t, lang, close }: Props) {
     if (data) {
       const payload = table ? (long ? data.table6_5L : data.table6) : long ? data.all_5L : data.all
       for (const [index, row] of payload.entries()) {
-        const record = atlas.entries.get(table ? 'box' : String(row[0]))
+        const id = table ? 'box' : String(row[0])
+        const record = archived(id) ?? atlas.entries.get(id)
         if (!record) continue
         const d = table ? { ...record.base, ...trials[index] } : record.base
         const title = table ? 'DOXWING · ' + (index + 1).toString().padStart(3, '0') : record.name
@@ -804,6 +805,16 @@ export default function Batch({ atlas, t, lang, close }: Props) {
                 {review(selected.record.id) && (
                   <p data-model-review={review(selected.record.id)}>
                     {caution(selected.record.id, t)}{' '}
+                    {selected.record.snapshot && (
+                      <a
+                        data-updated-rotor
+                        href={
+                          './examples/?study=rotor&design=' + selected.record.id + '&lang=' + lang
+                        }
+                      >
+                        {t('更新した設計を比較', 'Compare the revised model')} ↗{' '}
+                      </a>
+                    )}
                     <a href={selected.record.link} target="_blank" rel="noreferrer">
                       {t('出典', 'Source')} ↗
                     </a>

@@ -338,6 +338,8 @@ python -m iaea.creative.volume.hybrid.expansion sample-quad path --history
 
 元の最大応力時刻における最大ミーゼス応力の絶対差は77件の中央値で 0.000541 MPa でした。4ローター案の 705 秒では SDIRK が 20.68079 MPa、BDF が 20.68075 MPa です。離散化も支持条件も同一なので、この照合で外形や構造仮定の妥当性までは判断できません。
 
+[更新後のマルチコプター](https://muratataturo.github.io/IAEA/examples/?study=rotor&design=w78723066&lang=ja)では公表諸元を使います。以下はv1.8の時間刻みの検証を再現する例です。
+
 [最初の5秒で差が大きかった仮形状](https://muratataturo.github.io/IAEA/examples/?study=expansion&design=w78723066&lang=ja) は、欠けた寸法に標準形状を当てた結果、翼幅 10.2 m、総質量 4.1525 kg の組み合わせになりました。実機の性能比較から除外してください。最初の出力では外気温 3.303 ℃ に対し、計算上の最低温度は −0.026 ℃ でした。熱収支が合っていても短い時間の変化を見落とす例です。
 
 | 時刻 | 元の SDIRK | 立ち上がりを細かくした SDIRK | 可変刻み BDF |
@@ -349,7 +351,7 @@ python -m iaea.creative.volume.hybrid.expansion sample-quad path --history
 「時間刻みの影響を見る」から「最初を100分割して再計算」を選べます。各区間の最初の刻みを100分割し、次に50、25、13、7、4、2分割、その後は通常の刻みで進めます。最初の区間の細分化した20ステップはこの例で約0.999916秒です。元の各出力時刻も通り、各区間端で境界条件を更新します。全体で20,000ステップまでです。
 
 ```sh
-python -m iaea.creative.volume.hybrid.sizing graded --id w78723066 --contact-scale 0.5 --startup 100 --limit 1
+python -m iaea.creative.volume.hybrid.sizing graded --archived --id w78723066 --contact-scale 0.5 --startup 100 --limit 1
 python -m iaea.creative.volume.hybrid.expansion graded graded-response --history
 python -m scripts.peak_accuracy margin-packs thermal-response peak-checks.csv
 ```
@@ -423,6 +425,8 @@ The code blocks above use IAEA. Replace the `iaea` import with `aircraftplot` in
 6. **Scale up carefully.** The [catalog survey](#fleet) generated paired grids for 12,288 entries including variants and concepts. Of these, 4,726 passed the design-cruise checks and prism construction. The [viscous results](comparison.csv) cover the explicitly listed cases only. Filter the survey, export a plan and try a single case before enlarging the batch. [Independent BDF checks](survey/time-checks.csv) cover all 77 feasible battery histories.
 
 [Track free thermal deformation](https://muratataturo.github.io/IAEA/examples/?lang=en&study=expansion&design=quad&step=141) from the reduced-contact heat histories of the selected packs. The four-rotor case reaches peak cell temperature at 300 s and peak airframe von Mises stress at 705 s. Each time level is a separate static equilibrium under zero external load. A spatial temperature gradient can generate stress in a freely expanding solid. The [time-series instructions](#expansion) also cover the volume-weighted stress P99 and the maximum displacement. Retrieve individual fields in `thermal-response.zip` and the corresponding thermal inputs in `margin-packs.zip`.
+
+The v1.8 numerical survey preserves the original input hash. Thirteen records now have [updated multirotor configurations](../../rotor/#english). To reproduce the original inputs in the survey, sizing or screening CLI, add `--archived`.
 
 For the [77 thermal histories](survey/peaks.csv), we solved 64,973 thermal steps plus the initial states. The peak stress preceded the hottest cell temperature in 34 cases, coincided in five and followed it in 38. At each sampled stress maximum, [adaptive BDF compared with SDIRK](survey/peak-checks.csv) gave a median absolute stress difference of 0.000541 MPa. In [one missing-dimension example](https://muratataturo.github.io/IAEA/examples/?study=expansion&design=w78723066&lang=en), a 4.1525 kg mass and a 10.2 m default span form an unrealistic combination. Exclude it from performance comparisons. The first five-second interval missed a larger stress at one second. With `--startup 100`, the thermal solver subdivides the first interval of each leg and gradually increases the step size while preserving every original output time.
 

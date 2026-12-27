@@ -68,7 +68,7 @@ def publish(lib, src, solved, archive=None):
     for item in entries:
         key = key_check(item["id"])
         prior = solved[key]
-        design = lib.design(key)
+        design = lib.design(key, archived=True)
         name = "sizing/" + key + ".csv"
         raw = (src / name).read_bytes()
         log = rows(raw)

@@ -2,6 +2,8 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
+[**13機のホバリングを公表値と比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&lang=ja) · [3D熱解析で電池を再選定](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&design=w79963777&rotor=battery&cell=standard&lang=ja) · [入力・出典・再現手順](examples/rotor/)
+
 [**板厚と質量を変えて主翼のフラッター境界を解く**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=flutter) · [振動の増幅と減衰](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=flutter&wing=sweep&branch=2&point=134) · [全機の過渡応答と電池の配置](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=pulse) · [再現方法・Python](examples/volume/flutter/)
 
 [**全幅の粘性流れと非線形FEMを重ねる**](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=prisms&run=sa-bwb24) · [風洞と等揚力で比較](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=lift) · [電池と機体の過渡熱](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=flightheat) · [12条件で電池を再選定](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=sizing&design=quad&sample=10) · [NASA X-57の飛行負荷](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja&study=x57&run=soc20)

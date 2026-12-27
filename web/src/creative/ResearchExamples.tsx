@@ -5,6 +5,7 @@ import { ReliefExample } from './ReliefExample'
 import { EquilibriumExample } from './EquilibriumExample'
 import { CycleExample } from './CycleExample'
 import { VibrationTest } from './VibrationTest'
+import { RotorExample } from './RotorExample'
 import { FlutterExample } from './FlutterExample'
 import { PulseExample } from './PulseExample'
 import { PlacementExample } from './PlacementExample'
@@ -476,6 +477,7 @@ export function ResearchExamples(props: Props) {
       <LevelExamples {...props} />
       <MatchedLiftExample {...props} />
       <CruiseExample {...props} />
+      <RotorExample {...props} />
       <PlacementExample {...props} />
       <PulseExample {...props} />
       <FlutterExample {...props} />

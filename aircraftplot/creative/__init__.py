@@ -25,9 +25,16 @@ OPTIONS = {
 }
 
 
-@lru_cache(maxsize=1)
-def catalog():
-    """Return the catalog keyed by stable source ID. Do not mutate its records."""
+@lru_cache(maxsize=2)
+def catalog(*, archived=False):
+    """Current reference points, or the frozen v1.8 survey. Never mutate entries."""
+    if not archived:
+        from .rotor import REFERENCES, source_entry
+
+        result = catalog(archived=True).copy()
+        for key in REFERENCES:
+            result[key] = source_entry(result[key])
+        return result
     result = {}
     for origin in SOURCES:
         for row in _read(origin):
@@ -116,10 +123,14 @@ def validate(d):
     return d
 
 
-def design(key="box", **changes):
-    """Create a hypothetical point, with only known inputs copied from the source."""
-    r = catalog()[key]
+def design(key="box", *, archived=False, **changes):
+    """Copy known inputs into a hypothetical point, with explicit survey replay."""
+    from .rotor import REFERENCES, assumptions
+
+    r = (catalog(archived=True) if archived else catalog())[key]
     obs = raw(r)
+    if not archived and key in REFERENCES:
+        obs = obs | assumptions(key)
     k = r["layout"]
     p = PROFILES[k]
     span = obs.get("span")
@@ -231,6 +242,8 @@ def design(key="box", **changes):
         d["rotors"] = 1
     d.update(r.get("set", {}))
     for a, (lo, hi) in LIMITS.items():
+        if archived and a == "area":
+            lo = 0.01  # The v1.8 scenario floor predates the 50.8 mm propeller.
         d[a] = round(min(hi, max(lo, d[a])), 7)
     return validate(d | changes)
 

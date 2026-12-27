@@ -407,9 +407,11 @@ def validation_data(root, dist):
 def model_reviews(lib):
     """Cases requiring source review even if a numerical solve converges."""
     result = {}
-    for key, record in lib.catalog().items():
+    for key, record in lib.catalog(archived=True).items():
         omitted = record.get("omitted", "").split("|")
-        if key == "w34245527":
+        if "propSource" in lib.catalog()[key]:
+            result[key] = "historical-rotor"
+        elif key == "w34245527":
             result[key] = "open-frame"
         elif any(
             x.split("/")[0] in {"span", "area", "length", "width", "volume", "diameter"}

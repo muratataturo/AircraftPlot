@@ -15,7 +15,7 @@ from .verify_transient import assemble, reference
 
 def compare(folder, record):
     key = record["id"]
-    d = lib.design(key)
+    d = lib.design(key, archived=True)
     series = int(record["series"])
     parallel = int(record["parallel"])
     battery = sizing.mission.battery(d, arrangement=(series, parallel))

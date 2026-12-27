@@ -15,6 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pscript
 
 from scripts.engineering_web import build_engineering
+from scripts.rotor_web import publish as publish_rotors
 from scripts.sources.literature import EXCLUDE, RULES
 from scripts.volume_web import build_volume
 
@@ -113,6 +114,7 @@ def build(lib):
     publish_examples(lib)
     build_engineering(lib, BASE, DIST, PUBLIC)
     build_volume(lib, BASE, DIST, PUBLIC)
+    publish_rotors(lib, BASE, DIST, PUBLIC)
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))
@@ -141,7 +143,21 @@ export function lifting_line(b: number,s: number,taper: number,twist: number,cl:
 export type Bundle=[string,string,number,number[],number[]]
 export function surfaces(d: Design, detailed?: boolean, seal?: boolean):Bundle[]""",
     )
+    from importlib import import_module
+
+    rotor = import_module(lib.__name__ + ".rotor")
     catalog = lib.catalog()
+    archived = lib.catalog(archived=True)
+    replay = []
+    for key in rotor.REFERENCES:
+        old = archived[key]
+        replay.append({
+            **old, "base": lib.design(key, archived=True), "link": lib.reference(old),
+            "grade": lib.grade(old), "snapshot": "v1.8",
+        })
+    (DIST / "survey-replay.json").write_bytes(encode(replay))
+    (DIST / "rotor.json").write_bytes(encode(rotor.study()))
+    (DIST / "rotor-settings.json").write_bytes(encode(rotor.pack_options()))
     files = {}
     demos = []
     fields = list(lib.design())
@@ -202,5 +218,8 @@ export function surfaces(d: Design, detailed?: boolean, seal?: boolean):Bundle[]
         lib.design("box", span=28),
         lib.design("new-sail", solver="line", speed=16),
     ]:
+        examples.append([d, lib.analyze(d)])
+    for key in rotor.REFERENCES:
+        d = lib.design(key)
         examples.append([d, lib.analyze(d)])
     (DIST / "parity.json").write_bytes(encode(examples))

@@ -224,6 +224,7 @@ def main():
     p.add_argument("dest", type=Path)
     a = p.add_mutually_exclusive_group(required=True)
     a.add_argument("--id")
+    p.add_argument("--archived", action="store_true", help="Replay v1.8 catalog inputs")
     a.add_argument("--input", type=Path)
     p.add_argument("--limit", type=int, help="Maximum distinct counts to evaluate")
     p.add_argument(
@@ -245,7 +246,7 @@ def main():
         if args.input:
             key, d, cfg, _ = load_input(args.input)
         else:
-            key, d, cfg = args.id, design(args.id), None
+            key, d, cfg = args.id, design(args.id, archived=args.archived), None
         bc = transient.Boundary(
             dt=args.dt,
             startup=args.startup,

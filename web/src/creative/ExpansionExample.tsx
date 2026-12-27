@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { replayParams } from './revision'
 import { ArrowRight, Download } from 'lucide-react'
 import type { Locale, Translator } from '../common'
 import { InputNotice, TimeCheck, type Check } from './TimeCheck'
@@ -249,6 +250,7 @@ function Explorer({ lang, t, app }: Props) {
     '../?' +
     new URLSearchParams({
       creative: key,
+      ...replayParams(key),
       show: 'engineering',
       module: 'battery',
       flightheat: '1',

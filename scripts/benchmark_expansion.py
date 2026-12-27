@@ -72,9 +72,9 @@ def case(directory, out, key):
     summary = read(source / "mission/transient.json")
     battery = read(source / "battery.json")
     pack = battery["pack"]
-    mesh = sizing.paired.generate(lib.design(key), 24, scale=8)
+    mesh = sizing.paired.generate(lib.design(key, archived=True), 24, scale=8)
     expected = sizing.mission.battery(
-        lib.design(key), arrangement=(pack["series"], pack["parallel"])
+        lib.design(key, archived=True), arrangement=(pack["series"], pack["parallel"])
     )
     if not (
         key == summary["design"]

@@ -731,7 +731,12 @@ def surfaces(d, detailed=True, seal=False):
                 side = -1 if y < 0 else 1
                 bar("arm", "metal", side, [0.5 * length, 0, 0], [x, y, r * 0.68], r * 0.107)
                 bar("engine", "accent", side, [x, y, 0.51 * r], [x, y, 1.02 * r], r * 0.18)
-                blade(x, y, 1.04 * r, radius, 3, 2, side, 0.09 * j)
+                # One disk per axis. Opposing rotors share its footprint.
+                if d["engines"] == 2 * count:
+                    blade(x, y, 1.04 * r, radius, 2, 2, side, 0.09 * j)
+                    blade(x, y, 0.49 * r, radius, 2, 2, side, 0.25 - 0.09 * j)
+                else:
+                    blade(x, y, 1.04 * r, radius, 3, 2, side, 0.09 * j)
         else:
             positions = 2 if shape == "tandem" else 1
             for j in range(positions):

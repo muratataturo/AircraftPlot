@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { replayParams } from './revision'
 import { ArrowRight, Download } from 'lucide-react'
 import type { Locale, Translator } from '../common'
 import { InputNotice } from './TimeCheck'
@@ -87,6 +88,7 @@ export function SizingExample({ lang, t, app }: { lang: Locale; t: Translator; a
     '../?' +
     new URLSearchParams({
       creative: key,
+      ...replayParams(key),
       show: 'engineering',
       module: 'battery',
       flightheat: '1',

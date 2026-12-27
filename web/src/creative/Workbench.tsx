@@ -33,6 +33,7 @@ import {
   decode,
   encode,
   fresh,
+  archived,
   href,
   parseJSON,
   readView,
@@ -83,7 +84,7 @@ type Tab = 'design' | 'performance' | 'compare'
 type Project = { draft: Draft; pins: Draft[] }
 type History = { past: Project[]; now: Project; next: Project[] }
 function refFor(d: Draft, map: Map<string, Entry>) {
-  const r = map.get(d.id)
+  const r = (d.snapshot && archived(d.id)) || map.get(d.id)
   return r?.layout === d.d.layout ? r : map.get('new-' + d.d.layout)!
 }
 function asKnown(a: Draft, atlas: Atlas) {
@@ -108,7 +109,8 @@ function readStored() {
   return []
 }
 function initial(atlas: Atlas, id: string) {
-  const fallback = fresh(atlas.entries.get(id) ?? atlas.entries.get(start)!)
+  const old = query.get('snapshot') === 'v1.8' ? archived(id) : undefined
+  const fallback = fresh(old ?? atlas.entries.get(id) ?? atlas.entries.get(start)!)
   try {
     if (query.has('inputs') && !query.has('draft') && ['new-jet', 'new-multi'].includes(id)) {
       const imported = (key: string) => {

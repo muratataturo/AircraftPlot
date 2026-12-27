@@ -62,6 +62,7 @@ export const fields: Record<keyof Facts, [string, string, string, number]> = {
   ratedKw: ['出力・1基', 'Power per unit', 'kW', 1],
 }
 export function fieldName(k: keyof Facts, t: T, layout?: Design['layout']) {
+  if (k === 'rotors' && layout === 'multi') return t('投影円板数', 'Projected disks')
   if (k === 'diameter' && layout === 'blimp') return t('船体の直径', 'Hull diameter')
   if (k === 'attach' && layout === 'electric') return t('折り畳み位置', 'Hinge fraction')
   if (k === 'area' && ['box', 'bi'].includes(layout || ''))
@@ -104,7 +105,15 @@ export function Slider({ k, draft, record, t, patch }: Controls & { k: Field }) 
     y = Math.max(v, x1)
   const name = fieldName(k, t, draft.d.layout),
     [, , unit, baseDigits] = fields[k]
-  const digits = baseDigits === 0 ? 0 : k === 'mass' && v >= 100 ? 1 : baseDigits
+  const digits =
+    baseDigits === 0
+      ? 0
+      : k === 'mass' && v >= 100
+        ? 1
+        : (k === 'mass' && v < 10) ||
+            (['length', 'width', 'diameter', 'area', 'span'].includes(k) && v < 1)
+          ? Math.max(baseDigits, 4)
+          : baseDigits
   const precision = Math.max(digits, baseDigits === 0 ? 0 : 4)
   const step = Math.max(
     10 ** -digits,
@@ -121,7 +130,8 @@ export function Slider({ k, draft, record, t, patch }: Controls & { k: Field }) 
     )
   }
   const problem = draftText !== null && !valid(draftText)
-  const from = facts(record)[k]
+  const from =
+    k === 'mass' && record.propSource && !record.upperMass ? record.gross : facts(record)[k]
   const source = typeof from === 'number' && Math.abs(from - v) < 1e-6
   const edited = record.base[k] !== v
   const label = edited

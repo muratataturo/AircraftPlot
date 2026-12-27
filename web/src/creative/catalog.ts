@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import config from '../generated/creative.json'
+import { surveyEntry, revision } from './revision'
 import { checkedVolume } from './volume/inputs'
 import { checkedStudy } from './engineering/study'
 import {
@@ -61,6 +62,10 @@ function searchable(r: Entry) {
       .join(' '),
   )
   return r
+}
+export const archived = (id: string) => {
+  const old = surveyEntry(id)
+  return old && (old.search ? old : searchable(old))
 }
 export const examples = (config.demos as unknown as Entry[]).map(searchable)
 export const studies = examples.filter((r) => r.origin === 'studies')
@@ -154,6 +159,7 @@ export function fresh(r: Entry): Draft {
   return {
     id: r.id,
     name: r.name,
+    snapshot: r.snapshot,
     d: { ...r.base },
     paint:
       (
@@ -178,6 +184,7 @@ export const encode = (a: Draft) =>
     ...(a.inspiration ? [a.inspiration] : []),
     ...(a.engineering ? [a.engineering] : []),
     ...(a.volume ? [a.volume] : []),
+    ...(a.snapshot ? [a.snapshot] : []),
   ])
 export function valid(x: unknown): x is Design {
   if (!(x && typeof x === 'object')) return false
@@ -226,6 +233,7 @@ function unpack(id: unknown, name: unknown, paint: unknown, d: unknown, paper?: 
 }
 export function decode(a: string) {
   const list = JSON.parse(a)
+  const snapshot = Array.isArray(list) && list.at(-1) === 'v1.8' ? list.pop() : undefined
   const volume =
     Array.isArray(list) && list.at(-1)?.schema === 'aero-volume/1'
       ? checkedVolume(list.pop())
@@ -246,6 +254,7 @@ export function decode(a: string) {
     Object.fromEntries(config.fields.map((k, i) => [k, list[i + 3]])),
     list[config.fields.length + 3],
   )
+  draft.snapshot = revision(draft, snapshot)
   if (volume) draft.volume = volume
   return engineering ? { ...draft, engineering } : draft
 }
@@ -253,6 +262,7 @@ export function parseJSON(text: string) {
   const a = JSON.parse(text)
   if (a?.schema !== 'aero-design/1') throw Error('schema')
   const draft = unpack(a.id, a.name, a.paint, a.design, a.inspiration)
+  draft.snapshot = revision(draft, a.snapshot)
   if (a.volume !== undefined) draft.volume = checkedVolume(a.volume)
   return a.engineering === undefined
     ? draft

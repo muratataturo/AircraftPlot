@@ -5,6 +5,11 @@ const reasons: ReadonlyMap<string, string> = new Map(Object.entries(reviews))
 export const review = (id: string) => reasons.get(id)
 export const caution = (id: string, t: T) => {
   switch (review(id)) {
+    case 'historical-rotor':
+      return t(
+        '旧版の仮想形状です。ローター径や機体構成の仮定が公表仕様と異なります。',
+        'This archived model uses earlier assumptions about the rotor diameter or layout that differ from published specifications.',
+      )
     case 'open-frame':
       return t(
         '開放骨組みの広告機です。全長を通常の中実胴体に置き換えたため、空力・強度の比較には不向きです。',

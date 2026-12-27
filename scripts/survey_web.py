@@ -125,8 +125,8 @@ def publish(lib, src, out, dist=None):
     payload = gzip.decompress((src / "survey.csv.gz").read_bytes())
     report = json.loads((src / "report.json").read_bytes())
     rows = parse(payload)
-    items = lib.catalog()
-    designs = [(k, lib.design(k)) for k in items]
+    items = lib.catalog(archived=True)
+    designs = [(k, lib.design(k, archived=True)) for k in items]
     catalog_raw = json.dumps(
         designs, sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode()

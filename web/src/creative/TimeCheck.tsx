@@ -25,6 +25,11 @@ export function InputNotice({ id, input, t }: { id: string; input?: number[]; t:
       )}
       <br />
       {caution(id, t)}{' '}
+      {review(id) === 'historical-rotor' && (
+        <a href={'?study=rotor&design=' + id + '&lang=' + t('ja', 'en')} data-time-rotor>
+          {t('現在の機体案へ', 'Current reference')} ↗{' '}
+        </a>
+      )}
       {t(
         'この例は数値手順の確認用です。実機の性能比較からは除いてください。',
         'Use this for numerical exercises only. Exclude it from aircraft performance comparisons.',

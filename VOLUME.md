@@ -1,5 +1,7 @@
 # 全機3D解析 · Creative Mode
 
+[マルチコプター13機](examples/rotor/)では、更新した諸元から別途メッシュを作り、自由振動、過渡熱伝導、熱変形を求めました。下の全件比較はv1.8の入力に固定しています。旧版で形状の仮定が異なる13機は一括比較から実機の性能を読み取らないでください。
+
 [翼胴一体機の圧力と変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2と四面体FEM](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [10件の実験](examples/volume/) · [NASA CRMの4例](examples/volume/crm/) · [垂直尾翼と横滑り](examples/volume/vertical/) · [RANSと壁面荷重](examples/volume/rans/) · [計算結果ZIP](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [English guide](#english-guide)
 
 Creative Mode で機体を選び、**全機3D** を開きます。実験の目的は、入力を変えて形状・荷重・格子がどのように結果に影響するかを自分で確認することです。公開諸元には重複・推定・仮定があり、生成する形状は概念外形です。実機の強度、飛行性能、製造、運航、認証、安全の判断には使えません。
