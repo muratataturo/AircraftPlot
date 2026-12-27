@@ -42,7 +42,7 @@ function view(bytes: ArrayBuffer, field: PlaneField, kind: SurfaceKind) {
   return { surf, range: [lo, hi] }
 }
 
-const initial: Camera = { yaw: -38, pitch: 33, x: 0, y: 0, zoom: 1 }
+export const initial: Camera = { yaw: -38, pitch: 33, x: 0, y: 0, zoom: 1 }
 
 type Snapshot = { meta: PlaneField; point: WeightPoint; title: string; active: boolean }
 type ViewProps = {
@@ -53,7 +53,7 @@ type ViewProps = {
   change: (k: SurfaceKind, g: number) => void
 }
 type MapData = ReturnType<typeof view>
-function Scene({
+export function Scene({
   t,
   kind,
   gain,
@@ -69,7 +69,7 @@ function Scene({
   sharedFrame,
 }: {
   t: T
-  kind: SurfaceKind
+  kind: SurfaceKind | 'temperature' | 'stress' | 'mass'
   gain: number
   mesh: boolean
   cg: boolean
@@ -77,7 +77,7 @@ function Scene({
   set: (cam: Camera) => void
   unit: string
   label: string
-  point: WeightPoint
+  point: Pick<WeightPoint, 'cgX' | 'cgY' | 'cgZ' | 'cgShiftM'> & { contact?: Point }
   field: MapData
   scale: number[]
   sharedFrame?: readonly Point[]
@@ -113,7 +113,19 @@ function Scene({
         ctx.lineWidth = 2 * ratio
         ctx.stroke()
       }
-      if (point.cgShiftM != null) {
+      if (point.contact) {
+        const b = project(point.contact)
+        ctx.beginPath()
+        ctx.setLineDash([3 * ratio, 3 * ratio])
+        ctx.strokeStyle = '#fff'
+        ctx.lineWidth = 1.6 * ratio
+        ctx.moveTo(a[0], a[1])
+        ctx.lineTo(b[0], b[1])
+        ctx.stroke()
+        ctx.setLineDash([])
+        disc(b[0], b[1], 10, '#0c1a2e', false)
+        disc(b[0], b[1], 8, '#8affeb', false)
+      } else if (point.cgShiftM != null) {
         const b = project([point.cgX + point.cgShiftM, point.cgY, point.cgZ])
         ctx.beginPath()
         ctx.setLineDash([3 * ratio, 3 * ratio])
@@ -131,7 +143,7 @@ function Scene({
       ctx,
       null,
       field.surf,
-      kind,
+      kind === 'mass' ? 'movement' : kind,
       camera,
       gain,
       mesh,
@@ -154,7 +166,8 @@ function Scene({
       <canvas
         ref={canvas}
         tabIndex={0}
-        data-balance-scene={kind}
+        data-balance-scene={point.contact ? undefined : kind}
+        data-position-scene={point.contact ? kind : undefined}
         role="img"
         aria-label={
           label + t('。矢印キーで回転、0 で初期視点。', '. Arrow keys rotate. Press 0 to reset.')
@@ -201,7 +214,12 @@ function Scene({
         </button>
       </div>
       <div className="bal-key">
-        {hover ? hover.value.toPrecision(4) + ' ' + unit : t('ドラッグで回転', 'Drag to rotate')}
+        {hover
+          ? hover.value.toPrecision(4) +
+            ' ' +
+            unit +
+            (point.contact ? ' · x ' + hover.position[0].toFixed(3) + ' m' : '')
+          : t('ドラッグで回転', 'Drag to rotate')}
       </div>
     </div>
   )

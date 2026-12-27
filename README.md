@@ -2,6 +2,8 @@
 
 [**Creative Mode で3Dで自由設計**](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja) · [3Dビューアを開く](https://muratataturo.github.io/AircraftPlot/?lang=ja) · [English studio](https://muratataturo.github.io/AircraftPlot/?lang=en) · [Python release](https://github.com/muratataturo/AircraftPlot/releases/latest)
 
+[**電池の配置と熱応力を比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=x57-24&pos=0&field=stress&gain=20&lang=ja) · [距離と搭載範囲を変えて解く](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=long-24&mode=live&lang=ja) · [配置10条件の再現手順](examples/volume/placement/)
+
 [**重さを支える迎角と外板応力を3格子で比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) · [電動機の変形](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=evlift-32&field=movement&compare=1&lang=ja) · [条件を変えて再計算](examples/volume/balance/)
 
 [**風洞の3D計測と翼の変形を比較**](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=wind&chart=markers&trial=a10-v60&marker=26) · [実測の振動を再生](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=motion) · [フラッターの開始点](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=onset&flutter=4035) · [制約から桁を選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&lang=ja&s10=design&bend=55&hz=4.3&stress=400&decay=1&spar=2.4) · [S10の再現手順](examples/s10/)

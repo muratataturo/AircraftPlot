@@ -1,5 +1,7 @@
 # Creative Mode · Examples
 
+[電池を移して熱応力とピッチモーメントを調べる](https://muratataturo.github.io/IAEA/examples/?study=placement&run=x57-24&pos=0&field=stress&gain=20&lang=ja) · [電動垂直離着陸機の外板](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=evlift-48&field=membrane&lang=ja) · [ブラウザで再計算](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=long-24&mode=live&lang=ja) · [電池配置の計算手順](volume/placement/)
+
 [重量を支える迎角の探索](volume/balance/) · [ボックス翼の3格子を比較](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) · [電動機の変形](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=evlift-32&field=movement&compare=1&lang=ja)
 
 [後退翼S10の設計と風洞試験](s10/) · [翼のたわみを3Dで比較](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=wind&chart=markers&lang=ja) · [振動の始まりと計測信号](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&s10=signals&lang=ja) · [桁の板厚を選ぶ](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=design&lang=ja) · [English guide](s10/#english)

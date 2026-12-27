@@ -8,7 +8,7 @@ import {
   type Grid,
   type Run,
 } from './euler'
-import type { EventData, Inputs, Result } from './inputs'
+import type { EventData, Inputs, Result, TemperatureFrame } from './inputs'
 import { localDefaults, type Surface } from './stl'
 import { validMechanics, type Mechanics } from './structure'
 import type { Motion, Quality } from './motion'
@@ -230,6 +230,39 @@ export async function freshFlow(
   return { grid, inputs, frame }
 }
 
+/** The sparse structural solver renumbers nodes. Tetrahedra retain their
+ * order and local vertices. Recover solver-to-input IDs, require a bijection,
+ * then independently compare coordinates before using a nodal array. */
+export function referenceOrder(solid: Result, raw: ArrayBuffer) {
+  const { Tets: cells, Points: points } = solid.fields
+  if (!cells || !points) throw Error('Tetrahedron data')
+  const n = points.length / 3
+  const original = new Float64Array(raw, 56, n * 3)
+  const ids = new Int32Array(raw, 56 + 24 * n, cells.length)
+  const order = new Int32Array(n).fill(-1)
+  for (let i = 0; i < ids.length; i++) {
+    const j = cells[i]
+    if (j < 0 || j >= n || ids[i] < 0 || ids[i] >= n || (order[j] !== -1 && order[j] !== ids[i]))
+      throw Error('Topology')
+    order[j] = ids[i]
+  }
+  if (
+    order.includes(-1) ||
+    new Set(order).size !== n ||
+    !points.every((x, i) => Math.abs(x - original[3 * order[Math.floor(i / 3)] + (i % 3)]) < 1e-9)
+  )
+    throw Error('TET node map')
+  return order
+}
+
+/** Frozen reference-mesh temperatures for every outer iteration of this trial. */
+export type ThermalLoad = {
+  frame: TemperatureFrame
+  alphaMicro: number
+  conductivity: number
+  retain?: (r: Result) => void
+}
+
 export async function couple(
   first: Run,
   young: number,
@@ -237,6 +270,7 @@ export async function couple(
   signal: AbortSignal,
   report: Reporter,
   structure: Mechanics,
+  thermal?: ThermalLoad,
 ) {
   if (
     !validMechanics(structure) ||
@@ -250,6 +284,7 @@ export async function couple(
   const base = first.grid
   const { stl, tet } = await surfaceFiles(base, signal)
   if (!stl || !tet) throw Error('Matching STL and TET required')
+  const reference = thermal ? await tet.arrayBuffer() : undefined
   let quality: Quality = { minFluidJ: 1, maxFluidJ: 1, harmonicResidual: 0, harmonicSteps: 0 }
   let previous: Stage | undefined
   let r = moved(first, base, young, structure)
@@ -270,7 +305,17 @@ export async function couple(
     const solid = await task<Result>(
       signal,
       () => new Worker(new URL('./volume.worker.ts', import.meta.url), { type: 'module' }),
-      { surface: study, s: study.settings },
+      {
+        surface: study,
+        frame: thermal?.frame,
+        s: thermal
+          ? {
+              ...study.settings,
+              alphaMicro: thermal.alphaMicro,
+              conductivity: thermal.conductivity,
+            }
+          : study.settings,
+      },
       (reply) => {
         const data = reply as EventData
         if (data.kind === 'error')
@@ -286,7 +331,21 @@ export async function couple(
     )
     const { wall, stage } = audit(base, r, solid, quality, index, relax, previous)
     report({ phase: 'solid', index, stage })
-    if (stage.settled) return r
+    if (thermal) {
+      const t = solid.fields.NodeTemp,
+        order = referenceOrder(solid, reference!)
+      if (
+        solid.heatState !== 'prescribed' ||
+        !t ||
+        t.length !== thermal.frame.field.length ||
+        !t.every((x, i) => Math.abs(x - thermal.frame.field[order[i]]) <= 1e-8)
+      )
+        throw Error('Temperature transfer')
+    }
+    if (stage.settled) {
+      thermal?.retain?.(solid)
+      return r
+    }
     if (index === 10) throw Error('Outer limit')
     previous = stage
     report({ phase: 'motion', index })

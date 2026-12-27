@@ -1,5 +1,7 @@
 # 全機3D解析の実験、NASA CRMと翼箱
 
+[電池を移して熱応力とピッチモーメントを調べる](https://muratataturo.github.io/IAEA/examples/?study=placement&run=x57-24&pos=0&field=stress&gain=20&lang=ja) · [電動垂直離着陸機の外板](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=evlift-48&field=membrane&lang=ja) · [ブラウザで再計算](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=long-24&mode=live&lang=ja) · [10条件の結果](placement/) · [Battery position and pitch](placement/#english)
+
 [全機の揚力と重量](balance/) · [ボックス翼の3格子を比較](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) · [電動機の変形](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=evlift-32&field=movement&compare=1&lang=ja) · [Lift and weight](balance/#english)
 
 [翼箱のフラッター](flutter/) · [全機の荷重パルスと電池位置](prisms/#pulse) · [Aeroelastic design study](flutter/#english) · [Time history of stress and displacement](prisms/#reproduce-the-pulse-comparison)

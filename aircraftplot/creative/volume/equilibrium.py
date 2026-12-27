@@ -9,15 +9,69 @@ import argparse
 import csv
 import json
 import math
-from dataclasses import replace
+from array import array
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
 
-from . import Surface, euler, solve, su2
+from . import Surface, TemperatureFrame, euler, solve, su2
 from .aeroelastic import LIMITS, Mesh, metrics
 from .settings import CHOICES, DEFAULTS, ELASTIC_OPTIONS, elastic_options
+
+
+@dataclass(frozen=True)
+class ThermalLoad:
+    """One prescribed transient TET4 temperature field for a quasi-static solve.
+
+    Keep the temperature fixed inside the fluid-structure iteration. The
+    reference mesh, skin and all trial angles share this thermal strain.
+    """
+
+    frame: TemperatureFrame
+    alpha_micro: float = 23
+    conductivity: float = 150
+
+    def freeze(self, tetra):
+        f = self.frame
+        if not (
+            isinstance(f, TemperatureFrame)
+            and isinstance(tetra, bytes)
+            and len(tetra) >= 56
+            and f.tetra_sha256 == sha256(tetra).hexdigest()
+            and isinstance(f.values, array)
+            and f.values.typecode == "d"
+            and len(f.values) == int.from_bytes(tetra[40:44], "little") > 0
+            and all(
+                type(v) in (int, float) and math.isfinite(v)
+                for v in (f.reference_c, f.seconds, self.alpha_micro, self.conductivity)
+            )
+            and f.seconds >= 0
+            and -160 <= f.reference_c <= 600
+            and -50 <= self.alpha_micro <= 200
+            and 0.01 <= self.conductivity <= 2000
+            and all(-273.15 < t < 2500 for t in f.values)
+        ):
+            raise ValueError("Use a finite temperature frame on the same TET4 grid")
+        return replace(self, frame=replace(f, values=f.values[:]))
+
+    def binary(self):
+        return np.asarray(self.frame.values, dtype="<f8").tobytes()
+
+    def describe(self):
+        return {
+            "schema": "aero-static-temperature/1",
+            "tetraSHA256": self.frame.tetra_sha256,
+            "fieldSHA256": sha256(self.binary()).hexdigest(),
+            "nodes": len(self.frame.values),
+            "referenceC": self.frame.reference_c,
+            "seconds": self.frame.seconds,
+            "alphaMicro": self.alpha_micro,
+            "conductivity": self.conductivity,
+            "minC": min(self.frame.values),
+            "maxC": max(self.frame.values),
+        }
 
 
 def _audit(mesh, solution, solid, previous, relaxation):
@@ -96,7 +150,7 @@ def _audit(mesh, solution, solid, previous, relaxation):
     return applied + relaxation * (estimate - applied), row, {"fluid": forces}
 
 
-def _step(base, grid, tetra, young_gpa, flow, structure):
+def _step(base, grid, tetra, young_gpa, flow, structure, thermal=None):
     solution = euler.solve(grid, **flow)
     p = solution.pressure()
     body = Surface.load(
@@ -113,7 +167,16 @@ def _step(base, grid, tetra, young_gpa, flow, structure):
         "youngGpa": young_gpa,
         **structure,
     }
-    solid = solve(body, settings, budget=384)
+    if thermal is None:
+        solid = solve(body, settings, budget=384)
+    else:
+        settings.update(alphaMicro=thermal.alpha_micro, conductivity=thermal.conductivity)
+        solid = solve(body, settings, budget=384, temperature_frame=thermal.frame)
+        info = thermal.describe()
+        if solid.stats["heatState"] != "prescribed" or any(
+            not math.isclose(solid.stats[k], info[k], abs_tol=1e-8) for k in ("minC", "maxC")
+        ):
+            raise ValueError("Temperature handoff failed")
     return solution, solid
 
 
@@ -127,6 +190,7 @@ def run(
     updates=10,
     progress=None,
     structure=None,
+    thermal=None,
     **flow,
 ):
     """Return a coupling audit, retaining final fields only if all gates hold."""
@@ -141,6 +205,13 @@ def run(
     ):
         raise ValueError("Invalid material, relaxation or outer iteration limit")
     structure = elastic_options(structure)
+    if thermal is not None:
+        if not isinstance(thermal, ThermalLoad):
+            raise ValueError("Expected a ThermalLoad")
+        if not isinstance(tetra, bytes):
+            with Path(tetra).open("rb") as stream:
+                tetra = stream.read(10 * 1024**2 + 1)
+        thermal = thermal.freeze(tetra)
     base = euler.Grid.read(grid)
     mesh = Mesh(base.xyz, base.cells, base.faces, base.far)
     g = replace(base, reference_xyz=base.xyz)
@@ -151,7 +222,7 @@ def run(
     if dest:
         dest.mkdir(parents=True, exist_ok=False)
     for i in range(updates + 1):
-        sol, solid = _step(base, g, tetra, young_gpa, flow, structure)
+        sol, solid = _step(base, g, tetra, young_gpa, flow, structure, thermal)
         motion, info, previous = _audit(mesh, sol, solid, previous, relaxation)
         row = {"iteration": i, **info, **quality}
         rows.append(row)
@@ -175,6 +246,8 @@ def run(
             "settled": row["settled"],
             "steps": rows,
         }
+        if thermal is not None:
+            audit["temperature"] = thermal.describe()
         if dest:
             su2.dump(dest / "coupling.json", audit)
             with (dest / "coupling.csv").open("w", newline="", encoding="utf-8") as f:
@@ -185,6 +258,9 @@ def run(
             if dest and row["settled"]:
                 out = dest / "final"
                 sol.write(out, tetra=tetra, young_gpa=young_gpa, structure=structure)
+                if thermal is not None:
+                    (out / "temperature.f64").write_bytes(thermal.binary())
+                    su2.dump(out / "temperature.json", thermal.describe())
                 su2.dump(out / "settings.json", solid.inputs)
                 su2.dump(out / "stats.json", solid.stats)
                 if "SkinMises" in solid.fields:

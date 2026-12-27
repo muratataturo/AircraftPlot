@@ -7,6 +7,7 @@ apply to the bonded, neo-Hookean fin85p test matrix at full external load.
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -44,7 +45,7 @@ def strain_energy(stretches, mu, lam):
     return 0.5 * (mu * term.sum(axis=1) + lam * logj**2)
 
 
-def body(x, u, ids, stress, s):
+def body(x, u, ids, stress, s, thermal=None):
     edges = x[ids[:, 1:]] - x[ids[:, :1]]
     vol = np.linalg.det(edges) / 6
     grad = np.linalg.inv(edges)
@@ -54,17 +55,23 @@ def body(x, u, ids, stress, s):
     J = np.linalg.det(F)
     if (vol <= 0).any() or (J <= 0).any():
         raise ValueError("Inverted reference or current mesh")
-    B = F @ F.transpose(0, 2, 1)
-    tau = shear * (B - np.eye(3)) + lam * np.log(J)[:, None, None] * np.eye(3)
+    # Energy is per reference volume. Kirchhoff stress uses the elastic
+    # deformation gradient. The first Piola and Cauchy conversions use total F.
+    elastic = F
+    if thermal is not None:
+        stretch = 1 + thermal[ids].mean(axis=1)
+        elastic = F / stretch[:, None, None]
+    B = elastic @ elastic.transpose(0, 2, 1)
+    tau = shear * (B - np.eye(3)) + lam * np.log(np.linalg.det(elastic))[:, None, None] * np.eye(3)
     err = norm(tau / J[:, None, None] * 1e-6 - stress) / max(norm(stress), 1e-9)
     P = tau @ np.linalg.inv(F).transpose(0, 2, 1)
     inner = np.zeros_like(x)
     np.add.at(inner, ids, (grad @ P.transpose(0, 2, 1)) * vol[:, None, None])
-    energy = vol @ strain_energy(np.linalg.svd(F, compute_uv=False), shear, lam)
+    energy = vol @ strain_energy(np.linalg.svd(elastic, compute_uv=False), shear, lam)
     return inner, vol, float(energy), err
 
 
-def membrane(x, u, skin, s, inner):
+def membrane(x, u, skin, s, inner, thermal=None):
     # The CAD corners repeat for every triangle. Match them to solid ids by
     # physical coordinates, not a solver-side permutation.
     d, idx = cKDTree(x).query(skin.points)
@@ -73,6 +80,10 @@ def membrane(x, u, skin, s, inner):
     face = idx[skin.cells_dict["triangle"]]
     e0 = x[face[:, 1:]] - x[face[:, :1]]
     e = e0 + u[face[:, 1:]] - u[face[:, :1]]
+    stretch = np.ones(len(face))
+    if thermal is not None:
+        stretch += thermal[face].mean(axis=1)
+        e = e / stretch[:, None, None]
     c = e0 @ e0.transpose(0, 2, 1)
     b = e @ e.transpose(0, 2, 1)
     area = 0.5 * np.sqrt(np.linalg.det(c))
@@ -88,13 +99,26 @@ def membrane(x, u, skin, s, inner):
     logj = np.log(area_ratio * h)
     cd = {k: v[0] for k, v in skin.cell_data.items()}
     np.testing.assert_allclose(cd["membrane_area_m2"].ravel(), area, rtol=2e-9)
-    np.testing.assert_allclose(cd["membrane_thickness_stretch"].ravel(), h, rtol=1e-9)
+    np.testing.assert_allclose(cd["membrane_thickness_stretch"].ravel(), h * stretch, rtol=1e-9)
     np.testing.assert_allclose(skin.point_data["bonded_displacement_m"], u[idx], atol=1e-10)
     w = area * s["skinThicknessMm"] * 0.001
     inv = np.linalg.inv(c)
     pressure = lam * logj - mu
+    # Recover the surface Cauchy tensor in global axes. Plane stress
+    # eliminates the normal component by the independent thickness solve.
+    if thermal is not None:
+        e_t = e.transpose(0, 2, 1)
+        stress = mu * (e_t @ inv @ e) + pressure[:, None, None] * (e_t @ np.linalg.inv(b) @ e)
+        stress *= (1.0e-6 / (area_ratio * h * stretch**3))[:, None, None]
+        np.testing.assert_allclose(cd["membrane_cauchy_MPa"], stress, rtol=1e-6, atol=2e-7)
+        dev = stress - np.trace(stress, axis1=1, axis2=2)[:, None, None] * np.eye(3) / 3
+        mises = np.sqrt(1.5 * np.sum(dev * dev, axis=(1, 2)))
+        np.testing.assert_allclose(
+            cd["membrane_von_Mises_MPa"].ravel(), mises, rtol=1e-6, atol=2e-7
+        )
     # Differentiate the surface energy by the current 3D edge vectors.
     deriv = ((mu * inv + pressure[:, None, None] * np.linalg.inv(b)) @ e) * w[:, None, None]
+    deriv /= stretch[:, None, None]
     np.add.at(inner, face[:, 1:], deriv)
     np.add.at(inner, face[:, 0], -deriv.sum(axis=1))
     stretches = np.linalg.svd(np.linalg.solve(np.linalg.cholesky(c), e), compute_uv=False)
@@ -160,6 +184,48 @@ def mass_frame(pd, x, u, tets, vol, face, membrane_mass, external, s):
     return force, norm(force - pd["inertial_N"]) / norm(force)
 
 
+def prescribed(folder, solid, skin, s, stats):
+    """Reorder a saved TET4 temperature snapshot by reference coordinates."""
+    f = read(folder / "temperature.json")
+    raw = (folder / "temperature.f64").read_bytes()
+    t = (folder / "loads.tet").read_bytes()
+    n = len(solid.points)
+    if not (
+        f["schema"] == "aero-static-temperature/1"
+        and f["fieldSHA256"] == sha256(raw).hexdigest()
+        and f["tetraSHA256"] == sha256(t).hexdigest()
+        and f["nodes"] == n == int.from_bytes(t[40:44], "little")
+        and len(raw) == 8 * n
+        and s["alphaMicro"] == f["alphaMicro"]
+        and s["conductivity"] == f["conductivity"]
+        and stats["referenceC"] == f["referenceC"]
+        and stats["thermalSeconds"] == f["seconds"]
+    ):
+        raise ValueError("Different temperature frame")
+    points = np.frombuffer(t, offset=56, dtype="<f8", count=3 * n).reshape(-1, 3)
+    temperatures = np.frombuffer(raw, dtype="<f8")
+    tree = cKDTree(points)
+    err, idx = tree.query(solid.points)
+    skin_err, surface = tree.query(skin.points)
+    if err.max() > 1e-8 or skin_err.max() > 1e-7 or len(np.unique(idx)) != n:
+        raise ValueError("TET4 and VTK coordinates differ")
+    temp = temperatures[idx]
+    np.testing.assert_array_equal(solid.point_data["nodal_temperature_C"].ravel(), temp)
+    np.testing.assert_array_equal(skin.point_data["temperature_C"].ravel(), temperatures[surface])
+    np.testing.assert_allclose(
+        solid.cell_data["temperature_C"][0].ravel(),
+        temp[solid.cells_dict["tetra"]].mean(axis=1),
+        rtol=1e-11,
+        atol=1e-12,
+    )
+    tets = solid.cells_dict["tetra"]
+    edges = solid.points[tets[:, 1:]] - solid.points[tets[:, :1]]
+    differences = temp[tets[:, 1:]] - temp[tets[:, :1]]
+    flux = -s["conductivity"] * np.linalg.solve(edges, differences[..., None])[..., 0]
+    np.testing.assert_allclose(solid.cell_data["heat_flux_W_m2"][0], flux, rtol=1e-8, atol=1e-7)
+    return 1e-6 * s["alphaMicro"] * (temp - f["referenceC"])
+
+
 def verify(folder):
     import meshio
 
@@ -179,8 +245,9 @@ def verify(folder):
     pd = solid.point_data
     u = pd["displacement_m"]
     t = solid.cells_dict["tetra"]
-    inner, vol, w, stress = body(x, u, t, solid.cell_data["cauchy_MPa"][0], s)
-    face, shell_mass, external, sw = membrane(x, u, skin, s, inner)
+    thermal = prescribed(folder, solid, skin, s, a) if a.get("heatState") == "prescribed" else None
+    inner, vol, w, stress = body(x, u, t, solid.cell_data["cauchy_MPa"][0], s, thermal)
+    face, shell_mass, external, sw = membrane(x, u, skin, s, inner, thermal)
     force = norm(external)
     mismatch = norm(external - pd["applied_N"]) / force
     if s["support"] == "inertia":

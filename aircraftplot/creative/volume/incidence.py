@@ -57,3 +57,39 @@ def resultant(scale, length, angle, beta, cl, cd, cmy, mass, ax, ay, az, arm_x, 
     shift = None if abs(z) <= 1e-10 * scale else -pitch / z
     error = max(abs(lift - cl * scale), abs(drag - cd * scale)) / scale
     return [lift, drag, side, pitch, shift, error]
+
+
+def seeded(lo, hi, tol, limit, points, initial):
+    """Try the previous incidence on a changed airframe, always recomputing loads.
+
+    A positive lift slope only determines which endpoint to visit first.
+    If it fails to bracket a root, check the other endpoint before rejecting.
+    """
+    if initial is None:
+        return next_trial(lo, hi, tol, limit, points)
+    count = len(points)
+    if count == 0:
+        return ["sample", initial]
+    last = points[count - 1]
+    if abs(last[1]) <= tol:
+        return ["matched", last[0]]
+    if count == 1:
+        return ["sample", lo if last[1] > 0 else hi]
+    i = 1
+    if (points[0][1] < 0) == (points[1][1] < 0):
+        if count == 2:
+            if count >= limit:
+                return ["limit", last[0]]
+            return ["sample", hi if last[0] == lo else lo]
+        i = 2
+        if (points[0][1] < 0) == (points[i][1] < 0):
+            return ["unbracketed", last[0]]
+    left = points[0]
+    right = points[i]
+    if left[0] > right[0]:
+        left, right = right, left
+    bracket = [left, right]
+    for j in range(i + 1, count):
+        bracket.append(points[j])
+    state = next_trial(left[0], right[0], tol, limit - (i - 1), bracket)
+    return [state[0], state[1] if state[0] == "sample" else last[0]]

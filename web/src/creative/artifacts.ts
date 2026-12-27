@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 export type Artifact = { file: string; bytes: number; sha256: string }
-type Folder = 's10' | 'wake' | 'balance'
+type Folder = 's10' | 'wake' | 'balance' | 'placement'
 
 export async function readArtifact(folder: Folder, spec: Artifact, signal: AbortSignal) {
   if (!/^[a-z0-9][a-z0-9_.-]*$/i.test(spec.file)) throw Error('file')

@@ -57,6 +57,7 @@ export function topics(t: Translator) {
         ['power', t('抗力から電池を選ぶ', 'Drag to battery sizing')],
         ['rotor', t('ホバリングと電池', 'Hover and pack sizing')],
         ['sizing', t('温度条件と最軽量案', 'Thermal sizing')],
+        ['placement', t('電池位置と飛行姿勢', 'Battery position and pitch')],
         ['flightheat', t('電池と3D過渡熱', 'Battery heat history')],
         ['expansion', t('熱変形と応力の時間変化', 'Thermal stress history')],
         ['x57', t('X-57の電池比較', 'X-57 battery study')],

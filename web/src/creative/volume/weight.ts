@@ -1,4 +1,4 @@
-import { next_trial, resultant, type SearchState } from '../../generated/incidence.js'
+import { seeded, resultant, type SearchState } from '../../generated/incidence.js'
 import {
   digest,
   pressurePa,
@@ -8,7 +8,7 @@ import {
   type Grid,
   type Run,
 } from './euler'
-import { couple, freshFlow, type Stage, type Phase } from './elasticLoop'
+import { couple, freshFlow, type Stage, type Phase, type ThermalLoad } from './elasticLoop'
 import { shareSetup, type Setup } from './structure'
 
 export type Bracket = { lower: number; upper: number; tolerancePct: number; trials: number }
@@ -59,6 +59,19 @@ type Target = ReturnType<typeof goal> & {
   originM: number[]
   gridSHA256: string
   tetraSHA256: string
+  initialAngle?: number
+  temperature?: {
+    schema: 'aero-static-temperature/1'
+    tetraSHA256: string
+    fieldSHA256: string
+    nodes: number
+    referenceC: number
+    seconds: number
+    alphaMicro: number
+    conductivity: number
+    minC: number
+    maxC: number
+  }
 }
 export type WeightPoint = ReturnType<typeof record>
 export type Search = {
@@ -161,6 +174,7 @@ export async function seekWeight(
   signal: AbortSignal,
   publish: (current: Search) => void,
   progress: (active: Progress) => void,
+  options: { initial?: number; thermal?: ThermalLoad } = {},
 ): Promise<Selection | undefined> {
   const { structure, young, relaxation } = setup
   const scale = goal(grid, s, structure.inertiaKg)
@@ -191,15 +205,38 @@ export async function seekWeight(
     originM: Array.from(new Float64Array(grid.raw, 40, 3)),
     lengthM: grid.length,
   }
+  const { initial, thermal } = options
+  if (initial != null) {
+    if (!(initial > lower && initial < upper)) throw Error('Initial angle')
+    target.initialAngle = initial
+  }
+  if (thermal) {
+    const { tetraSHA256, referenceC, seconds, field } = thermal.frame
+    if (target.tetraSHA256 !== tetraSHA256 || !field.length || !field.every(Number.isFinite))
+      throw Error('Temperature grid')
+    target.temperature = {
+      schema: 'aero-static-temperature/1',
+      tetraSHA256,
+      referenceC,
+      seconds,
+      nodes: field.length,
+      alphaMicro: thermal.alphaMicro,
+      conductivity: thermal.conductivity,
+      fieldSHA256: await digest(field.slice().buffer),
+      minC: field.reduce((a, x) => Math.min(a, x), Infinity),
+      maxC: field.reduce((a, x) => Math.max(a, x), -Infinity),
+    }
+  }
   const points: WeightPoint[] = []
   let best: Selection | undefined
   while (!signal.aborted) {
-    const [state, angle] = next_trial(
+    const [state, angle] = seeded(
       lower,
       upper,
       target.relativeTolerance,
       trials,
       points.map((p) => [p.angle, p.relative]),
+      initial ?? null,
     )
     const index = points.length
     publish({
@@ -229,6 +266,7 @@ export async function seekWeight(
         progress({ angle, index, phase, step, inner: run?.frame.stats.iteration })
       },
       structure,
+      thermal,
     )
     points.push(record(target, index, angle, steps))
     best = { final, base, steps }

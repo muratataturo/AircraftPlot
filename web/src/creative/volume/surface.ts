@@ -63,8 +63,8 @@ const triSides = [
   [0, 1, 3],
   [0, 2, 1],
 ]
-function fittedSurface(
-  { fields: f, stats: a }: Scene,
+export function fittedSurface(
+  { fields: f, stats: a }: { fields: Omit<Mesh, 'Mask' | 'Occupied'>; stats: Stats },
   plot: Plot,
   grid: boolean,
   cut: boolean,

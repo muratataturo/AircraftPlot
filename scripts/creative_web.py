@@ -16,6 +16,7 @@ import pscript
 
 from scripts.balance_web import publish as publish_balance
 from scripts.engineering_web import build_engineering
+from scripts.placement_web import publish as publish_placement
 from scripts.rotor_web import publish as publish_rotors
 from scripts.s10_web import publish as publish_s10
 from scripts.sources.literature import EXCLUDE, RULES
@@ -121,6 +122,7 @@ def build(lib):
     publish_wake(lib, BASE, DIST, PUBLIC)
     publish_s10(lib, BASE, DIST, PUBLIC)
     publish_balance(lib, BASE, DIST, PUBLIC)
+    publish_placement(lib, BASE, DIST, PUBLIC)
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))
@@ -144,9 +146,10 @@ export function lifting_line(b: number,s: number,taper: number,twist: number,cl:
     incidence = importlib.import_module(lib.__name__ + ".volume.incidence")
     translate(
         incidence,
-        ["next_trial", "resultant"],
+        ["next_trial", "resultant", "seeded"],
         """export type SearchState = 'sample'|'matched'|'unbracketed'|'resolution'|'limit'
 export function next_trial(lo:number,hi:number,tol:number,limit:number,points:number[][]):[SearchState,number]
+export function seeded(lo:number,hi:number,tol:number,limit:number,points:number[][],initial:number|null):[SearchState,number]
 export function resultant(scale:number,length:number,angle:number,beta:number,cl:number,cd:number,cmy:number,mass:number,ax:number,ay:number,az:number,armX:number,armZ:number):[number,number,number,number,number|null,number]""",
     )
 

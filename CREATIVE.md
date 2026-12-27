@@ -4,6 +4,8 @@
 
 ## Examples
 
+[電池を移して熱応力とピッチモーメントを調べる](https://muratataturo.github.io/IAEA/examples/?study=placement&run=x57-24&pos=0&field=stress&gain=20&lang=ja) · [電動垂直離着陸機の外板](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=evlift-48&field=membrane&lang=ja) · [ブラウザで再計算](https://muratataturo.github.io/AircraftPlot/examples/?study=placement&run=long-24&mode=live&lang=ja) · [位置と姿勢の探索](examples/volume/placement/)
+
 [ボックス翼の3格子を比較](https://muratataturo.github.io/IAEA/examples/?study=balance&run=box-32&field=membrane&gain=20&compare=1&lang=ja) · [電動機の変形](https://muratataturo.github.io/AircraftPlot/examples/?study=balance&run=evlift-32&field=movement&compare=1&lang=ja) · [自由支持の全機で迎角を探索する手順](examples/volume/balance/)
 
 [風洞試験と翼の大変形を比較](https://muratataturo.github.io/IAEA/examples/?study=s10&s10=wind&chart=markers&lang=ja)し、[たわみ・応力・振動から桁厚を選ぶ](https://muratataturo.github.io/AircraftPlot/examples/?study=s10&s10=design&bend=55&hz=4.3&stress=400&lang=ja)例を追加しました。「3モード」の減衰条件を切り替えて、最軽量の候補が変わる理由を確認できます。[S10の実験・計算・入力例](examples/s10/)には、迎角・動圧・板厚を指定してPythonで再計算する手順もあります。

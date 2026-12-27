@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from . import Surface, equilibrium, euler, su2
-from .incidence import next_trial, resultant
+from .incidence import resultant, seeded
 from .settings import CHOICES, DEFAULTS, ELASTIC_OPTIONS, elastic_options
 
 GRAVITY = 9.80665
@@ -61,6 +61,7 @@ def record(case, audit, index, angle):
     """Validate both convergence levels and the physical mass budget."""
     if not (
         audit["settled"]
+        and audit.get("temperature") == case.get("temperature")
         and audit["inputs"]["angle"] == angle
         and audit["inputs"]["gridSHA256"] == case["gridSHA256"]
         and audit["inputs"]["staticPa"] == case["flow"]["static_pa"]
@@ -154,12 +155,13 @@ def record(case, audit, index, angle):
 
 
 def describe(case, points):
-    state, angle = next_trial(
+    state, angle = seeded(
         case["lower"],
         case["upper"],
         case["relativeTolerance"],
         case["maxTrials"],
         [[p["angle"], p["relative"]] for p in points],
+        case.get("initialAngle"),
     )
     return {
         "schema": SCHEMA,
@@ -200,6 +202,8 @@ def run(
     static_pa=101325,
     sideslip=0,
     method="mirror",
+    thermal=None,
+    initial=None,
     progress=None,
 ):
     """Run the nested search. Output paths are created exclusively."""
@@ -232,6 +236,10 @@ def run(
         tolerance=tolerance,
         trials=trials,
     )
+    if initial is not None:
+        if type(initial) not in (int, float) or not lower < initial < upper:
+            raise ValueError("Start strictly inside the incidence interval")
+        case["initialAngle"] = initial
     patch = elastic_options(structure)
     if patch.get("support", "inertia") != "inertia" or patch.get("inertiaKg", mass_kg) != mass_kg:
         raise ValueError("Match the full inertia-relief mass, including skin and payload")
@@ -255,6 +263,11 @@ def run(
         tetra=tetra,
         expected_tetra=solid_hash,
     )
+    if thermal is not None:
+        if not isinstance(thermal, equilibrium.ThermalLoad):
+            raise ValueError("Expected a ThermalLoad")
+        thermal = thermal.freeze(tetra)
+        case["temperature"] = thermal.describe()
     case.update(
         flow=flow,
         structure=mechanics,
@@ -285,6 +298,7 @@ def run(
                 relaxation=relaxation,
                 updates=updates,
                 structure=mechanics,
+                thermal=thermal,
                 angle=alpha,
                 **flow,
             )
