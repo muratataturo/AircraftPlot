@@ -1,5 +1,7 @@
 # Creative Mode · 工学解析
 
+[電動4軸機の設計例](examples/wake/)では、3D後流から浮上に必要な電力を求め、電池の直並列候補を過渡熱解析で選別します。[Matrice 300 RTKの例](https://muratataturo.github.io/IAEA/examples/?study=wake&wake=structure&design=w79963777&cell=standard&lang=ja)では、機体への下向きの力を含めると基準の8セルから9セルに変わります。機体に与える荷重と温度を切り分けて変形を比較できます。
+
 [13機のホバリングと電池](examples/rotor/)では、70 gと10 gの2種類の仮想セルで、電圧・電流・残量・質量・体積を確認した後、過渡熱伝導で候補を選びます。[搭載枠に収まらない例](https://muratataturo.github.io/IAEA/examples/?study=rotor&rotor=battery&design=w80798339&cell=standard&lang=ja)と[温度制約でセル数が増える例](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&rotor=battery&design=w79963777&cell=standard&lang=ja)を見比べられます。
 
 [IAEA で始める](https://muratataturo.github.io/IAEA/?creative=evlift&show=engineering&module=battery&preset=evlift&lang=ja) · [AircraftPlot で始める](https://muratataturo.github.io/AircraftPlot/?creative=solar&show=engineering&module=thermal&preset=solar&lang=ja) · [5機の実験手順](examples/engineering/) · [English guide](#english-guide)

@@ -546,6 +546,19 @@ export function RotorExample({ t, lang, app }: Props) {
             {t('基準機を編集', 'Edit base design')}
             <ArrowRight />
           </a>
+          <a
+            href={
+              '?study=wake&wake=structure&design=' +
+              a.id +
+              '&cell=' +
+              choice.format +
+              '&lang=' +
+              lang
+            }
+            data-rotor-wake
+          >
+            {t('後流込みの電池とFEM', 'Battery + FEM with wake')} <ArrowRight />
+          </a>
           <a href={a.url} data-rotor-source>
             {t('メーカー仕様', 'Specifications')} ↗
           </a>

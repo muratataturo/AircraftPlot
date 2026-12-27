@@ -71,9 +71,9 @@ def facets(design, blades=False):
     return data
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _binary(name="kernel"):
-    if name not in ("kernel", "modes"):
+    if name not in ("kernel", "modes", "nodal"):
         raise ValueError("Unknown solid kernel")
     try:
         import wasmtime

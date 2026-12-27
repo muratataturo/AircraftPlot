@@ -33,6 +33,8 @@ import {
 } from './types'
 import { fields, fieldName, Slider } from './fields'
 import { gradeName } from './Library'
+import { encode } from './catalog'
+import { compatible } from './wake/model'
 
 export function Benchmarks({ r, t, d }: { r: Entry; t: T; d: Design }) {
   if (!r.check) return null
@@ -509,6 +511,25 @@ export function Inspector(
           </>
         )}
         {(tab === 'shape' || tab === 'flight') && <RotorNotice record={record} d={d} t={t} />}
+        {(tab === 'shape' || tab === 'flight') && !draft.snapshot && compatible(d) && (
+          <div className="cr-rotor">
+            <a
+              data-open-wake
+              href={
+                './examples/?' +
+                new URLSearchParams({
+                  study: 'wake',
+                  wake: 'live',
+                  lang: t('ja', 'en'),
+                  design: draft.id,
+                  draft: encode({ id: draft.id, name: draft.name, d: draft.d, paint: draft.paint }),
+                })
+              }
+            >
+              {t('今の形状で後流・電池・FEMを解く', 'Solve wake, battery and FEM for this shape')} ↗
+            </a>
+          </div>
+        )}
         {tab === 'shape' && (
           <>
             <div className="cr-sliders">

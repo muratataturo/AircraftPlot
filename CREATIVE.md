@@ -4,6 +4,8 @@
 
 ## Examples
 
+[4軸機を編集](https://muratataturo.github.io/IAEA/?creative=w79963777&lang=ja)し、ローターの直径や機体の質量を変えて[後流と電池・構造を解く](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=live&cell=standard&n=8&lang=ja)ことができます。3D流線はドラッグと矢印キーで回転します。[計算の例と26件の入力](examples/wake/)に、電池が収まらない例と弾塑性の実験も用意しました。
+
 [13機のホバリング比較](examples/rotor/)では、[IAEA](https://muratataturo.github.io/IAEA/examples/?study=rotor&lang=ja) と [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&lang=ja) のどちらからでも公表時間・推定誤差・ローター配置を確認できます。設計画面の「資料」は機種別のメーカー資料とプロペラ表にリンクします。元の12,288件の3D一括計算は旧版入力のままです。変更した13件の一括計算には注意書きと現在の機体へのリンクがあります。
 
 [IAEA](https://muratataturo.github.io/IAEA/examples/?lang=ja) と [AircraftPlot](https://muratataturo.github.io/AircraftPlot/examples/?lang=ja) のどちらでも、ボックス翼、翼胴一体機、eVTOL、太陽電池機、水素機を試せます。スライダーで条件を変えてから Creative Mode で開くと、元の案と比較できます。[初期案のJSONと資料](examples/)も用意しています。

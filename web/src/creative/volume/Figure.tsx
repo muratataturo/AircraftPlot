@@ -64,7 +64,9 @@ export function Figure({
   localFlow,
   onPlot,
   maxMovement,
+  startPlot,
 }: {
+  startPlot?: Plot
   maxMovement?: number
   onPlot?: (plot: Plot) => void
   demo?: Demo
@@ -82,11 +84,13 @@ export function Figure({
   const [error, setError] = useState(false)
   const [attempt, retry] = useState(0)
   const tab = (k: Plot) =>
-    k === 'stress' && fields.SkinMises
-      ? t('内部応力', 'Core stress')
-      : k === 'speed' && external
-        ? t('マッハ数断面', 'Mach slice')
-        : t(...label[k])
+    k === 'temperature' && fields.NodeTemp && !fields.HeatSource
+      ? t('時刻の温度', 'Temperature at snapshot')
+      : k === 'stress' && fields.SkinMises
+        ? t('内部応力', 'Core stress')
+        : k === 'speed' && external
+          ? t('マッハ数断面', 'Mach slice')
+          : t(...label[k])
   const available: Plot[] = []
   if (fields.Temperature) available.push('temperature')
   if (fields.Plastic) available.push('plastic')
@@ -98,7 +102,7 @@ export function Figure({
   if (fields.Flow || external) available.push('speed', 'section')
   if (!available.length) available.push('mesh')
   const [focus, select] = useState<Plot>(() => {
-    const query = new URLSearchParams(window.location.search).get('plot')
+    const query = startPlot ?? new URLSearchParams(window.location.search).get('plot')
     const requested = query === 'mach' && external ? 'speed' : (query as Plot)
     if (fields.SurfaceCp && !fields.Disp && !available.includes(requested)) {
       // The incoming FEM fields are selectable after the pressure preview.

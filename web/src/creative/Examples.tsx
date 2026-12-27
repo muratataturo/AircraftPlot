@@ -475,6 +475,7 @@ function Gallery() {
     ['lift', t('同じ揚力で風洞と比較', 'Matched-lift comparison')],
     ['power', t('抗力から電池を選ぶ', 'Drag to battery sizing')],
     ['rotor', t('ホバリングと電池', 'Hover and battery sizing')],
+    ['wake', t('後流と機体荷重', 'Rotor wakes and loads')],
     ['modes', t('電池配置と固有振動', 'Battery placement and vibration')],
     ['pulse', t('荷重と振動の時間変化', 'Dynamic response')],
     ['flutter', t('主翼のフラッター', 'Wing flutter')],

@@ -1,5 +1,7 @@
 # Creative Mode · Examples
 
+[ローター後流と機体荷重](wake/) · [3D流線](https://muratataturo.github.io/IAEA/examples/?study=wake&air=1&slice=three&lang=ja) · [論文の風速分布](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=profiles&lang=ja) · [ブラウザでCFD・電池・熱・FEMを実行](https://muratataturo.github.io/IAEA/examples/?study=wake&wake=live&design=w79963777&cell=standard&n=8&lang=ja) · [26件の入力](wake/inputs/)
+
 [ホバリングと電池設計](rotor/) · [13機の公表値と比較](https://muratataturo.github.io/IAEA/examples/?study=rotor&lang=ja) · [熱から変形を解く](https://muratataturo.github.io/AircraftPlot/examples/?study=rotor&rotor=battery&design=w80798339&lang=ja) · [Hover study in English](rotor/#english)
 
 [主翼のフラッター設計](volume/flutter/) · [電池位置と過渡応答](volume/prisms/#pulse) · [Wing dynamics in English](volume/flutter/#english)

@@ -429,14 +429,14 @@
   flex-wrap: wrap;
   gap: 3px;
 }
-.cr-root .vl-figure button[aria-pressed='true'],
-.cr-root .vl-figure button:hover,
-.cr-root .vl-figure button[aria-pressed='true']:hover {
+:is(.cr-root, .wk-output) .vl-figure button[aria-pressed='true'],
+:is(.cr-root, .wk-output) .vl-figure button:hover,
+:is(.cr-root, .wk-output) .vl-figure button[aria-pressed='true']:hover {
   color: #e2fffb;
   background: #235055;
   border-color: #407477;
 }
-.cr-root .vl-figure .vl-fig-tools button {
+:is(.cr-root, .wk-output) .vl-figure .vl-fig-tools button {
   width: 28px;
   height: 28px;
   min-height: 28px;
@@ -444,7 +444,7 @@
   color: #dce5ee;
   border: 1px solid #405365;
 }
-.cr-root .vl-figure button:focus-visible,
+:is(.cr-root, .wk-output) .vl-figure button:focus-visible,
 .vl-view canvas:focus-visible,
 .vl-figure input:focus-visible {
   outline-color: #7ceed9;

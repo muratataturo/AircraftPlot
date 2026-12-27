@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aircraftplot"
-version = "1.10.0"
+version = "1.11.0"
 description = "Parametric aircraft geometry, 3D plots, CFD, nonlinear FEM and battery thermal analysis"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -17,6 +17,7 @@ dependencies = ["numpy>=1.26"]
 plot = ["matplotlib>=3.8", "pillow>=10"]
 volume = ["wasmtime>=35"]
 rans = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12"]
+wake = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12"]
 euler = ["wasmtime>=35", "numpy>=1.26", "scipy>=1.12"]
 wingbox = ["numpy>=1.26", "scipy>=1.12", "pyfe3d==0.12.3"]
 flutter = ["numpy>=1.26", "scipy>=1.12", "pyfe3d==0.12.3", "PanelAero==2025.8"]

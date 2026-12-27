@@ -1,5 +1,6 @@
 import { largeStrain, hasPlastic } from './inputs'
 import binary from '../../generated/volume.wasm?url'
+import imported from '../../generated/nodal.wasm?url'
 import meta from '../../generated/volume.json'
 import { facets } from './facets'
 import { evaluate } from '../../generated/kernel'
@@ -20,6 +21,7 @@ import {
   type Trace,
   type SolidStep,
   type Mesh,
+  type NodalLoad,
   type TemperatureFrame,
   type EventData,
 } from './inputs'
@@ -36,6 +38,7 @@ const worker = self as unknown as {
       surface?: Surface
       increment?: number
       frame?: TemperatureFrame
+      nodal?: NodalLoad
     }>,
   ) => void
   postMessage: (m: EventData, t?: Transferable[]) => void
@@ -57,12 +60,12 @@ function settled(rows: Stats[]) {
 const pick = (obj: Stats, keys: string[]) => Object.fromEntries(keys.map((k) => [k, obj[k]]))
 const publicInfo = (v: Stats) =>
   Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('ptr')))
-worker.onmessage = async ({ data: { d, s, surface, increment, frame } }) => {
+worker.onmessage = async ({ data: { d, s, surface, increment, frame, nodal } }) => {
   let current: Stats | undefined
   try {
     checkedVolume(volume(s))
     if (webLimit(s)) throw -13
-    const resp = await fetch(binary)
+    const resp = await fetch(nodal ? imported : binary)
     if (!resp.ok) throw Error('wasm')
     const bytes = await resp.arrayBuffer()
     const loaded = await WebAssembly.instantiate(bytes, {})
@@ -87,7 +90,7 @@ worker.onmessage = async ({ data: { d, s, surface, increment, frame } }) => {
     new Float64Array(wasm.memory.buffer, addr, tri.length).set(tri)
     const external = s.mode === 'coupled' ? surface?.pressure : undefined
     const free = !!(
-      frame &&
+      (frame || nodal) &&
       surface?.tetra &&
       !surface.pressure &&
       s.mode === 'solid' &&
@@ -96,6 +99,19 @@ worker.onmessage = async ({ data: { d, s, surface, increment, frame } }) => {
     )
     const fitted = (external || free) && s.pressureGrid === 'tet4'
     const heating = s.thermalLoad !== 'off'
+    if (
+      nodal &&
+      (!free ||
+        !fitted ||
+        heating ||
+        !surface?.tetra ||
+        !nodal.tetraSHA256 ||
+        nodal.tetraSHA256 !== surface.tetraSha256 ||
+        !(nodal.field instanceof Float64Array) ||
+        nodal.field.length !== 3 * meshCounts(surface.tetra).n ||
+        !nodal.field.every((v) => Number.isFinite(v) && Math.abs(v) <= 1e12))
+    )
+      throw -24
     if (
       frame &&
       (!fitted ||
@@ -286,6 +302,12 @@ worker.onmessage = async ({ data: { d, s, surface, increment, frame } }) => {
         s.steps,
         s.tolerance,
       )
+      if (nodal) {
+        const ptr = wasm.reserve(nodal.field.byteLength)
+        if (!ptr) throw -2
+        new Float64Array(wasm.memory.buffer, ptr, nodal.field.length).set(nodal.field)
+        call('tet_forces', ptr, nodal.field.length / 3)
+      }
       if (heating) {
         call(
           'tet_heat',

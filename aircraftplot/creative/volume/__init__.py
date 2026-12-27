@@ -12,7 +12,7 @@ from hashlib import sha256
 from math import ceil, cos, isfinite, radians, sin
 
 from .. import analyze, validate
-from .engine import Kernel, SolverError, facets
+from .engine import Kernel, SolverError, facets, little
 from .settings import (
     BAND_COLUMNS,
     CHOICES,
@@ -30,6 +30,7 @@ from .surface import Surface, wall_motion
 
 __all__ = [
     "SCHEMA",
+    "NodalLoad",
     "Result",
     "SolverError",
     "Surface",
@@ -48,6 +49,14 @@ class TemperatureFrame:
     tetra_sha256: str
     seconds: float
     reference_c: float
+    values: array
+
+
+@dataclass(frozen=True)
+class NodalLoad:
+    """Forces in newtons as x, y, z triples in the original .tet order."""
+
+    tetra_sha256: str
     values: array
 
 
@@ -210,6 +219,7 @@ def simulate(
     progress=None,
     on_equilibrium=None,
     temperature_frame=None,
+    nodal_load=None,
 ):
     """Run a study. Progress includes trial updates. on_equilibrium receives
     a separate solid Result for each accepted quasi-static load increment only.
@@ -222,7 +232,7 @@ def simulate(
     s = settings(values, engineering)
     if type(budget) is not int or not 16 <= budget <= 768:
         raise ValueError("Memory budget must be 16..768 MiB")
-    m = Kernel(budget)
+    m = Kernel(budget, binary="nodal" if nodal_load is not None else "kernel")
     heat = s["mode"] == "heat"
     solid = s["mode"] in ("solid", "coupled") or (heat and s["heatApply"] == "stress")
     external = surface.pressure if surface is not None and s["mode"] == "coupled" else None
@@ -250,18 +260,38 @@ def simulate(
     trace = {"flow": [], "heat": [], "solid": []}
     if progress:
         progress("mesh", info.copy())
-    thermal_only = bool(
+    bare_solid = bool(
         surface is not None
         and surface.tetra
         and not surface.pressure
         and s["mode"] == "solid"
         and s["pressureGrid"] == "tet4"
     )
-    if surface is not None and surface.tetra and not surface.pressure and (
-        not thermal_only or temperature_frame is None or s["gLoad"] != 0 or s["skinThicknessMm"]
+    if nodal_load is not None and (
+        not bare_solid
+        or not isinstance(nodal_load, NodalLoad)
+        or nodal_load.tetra_sha256 != sha256(surface.tetra).hexdigest()
+        or not isinstance(nodal_load.values, array)
+        or nodal_load.values.typecode != "d"
+        or len(nodal_load.values) != 3 * int.from_bytes(surface.tetra[40:44], "little")
+        or not all(isfinite(v) and abs(v) <= 1e12 for v in nodal_load.values)
     ):
-        raise ValueError("For a bare TET4 solid use a temperature frame and zero g-load")
-    fitted = thermal_only or bool(external and s["pressureGrid"] == "tet4")
+        raise ValueError("Supply a finite nodal load from the same TET4 grid")
+    if (
+        surface is not None
+        and surface.tetra
+        and not surface.pressure
+        and (
+            not bare_solid
+            or (temperature_frame is None and nodal_load is None)
+            or s["gLoad"] != 0
+            or s["skinThicknessMm"]
+        )
+    ):
+        raise ValueError(
+            "For a bare TET4 solid use a temperature frame or nodal loads and zero g-load"
+        )
+    fitted = bare_solid or bool(external and s["pressureGrid"] == "tet4")
     if s["mode"] == "coupled" and s["pressureGrid"] == "tet4" and not (fitted and surface.tetra):
         raise ValueError("Supply a matching .tet file and pressure field to use TET4")
     combined = s["thermalLoad"] != "off"
@@ -343,6 +373,8 @@ def simulate(
                 int(s["payloadLayout"] == "pair"),
             )
         m.call("fem_init", *solid_parameters(d, s, surface))
+        if nodal_load is not None:
+            m.call("tet_forces", m.doubles(nodal_load.values), len(nodal_load.values) // 3)
         if temperature_frame is not None:
             m.call(
                 "tet_snapshot",
@@ -475,6 +507,8 @@ def simulate(
         flowState=("settled" if settled(trace["flow"]) else "snapshot") if fluid else "off",
         solidState="converged" if solid else "off",
     )
+    if nodal_load is not None:
+        stats.update(nodalLoadSHA256=sha256(little(nodal_load.values[:])).hexdigest())
     if temperature_frame is not None:
         stats.update(
             heatState="prescribed",

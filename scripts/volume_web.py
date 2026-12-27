@@ -433,6 +433,8 @@ def prepare(lib, root, dist):
     shutil.copyfile(module.BASE / "roe.wasm", dist / "roe.wasm")
     shutil.copyfile(module.BASE / "paired.wasm", dist / "paired.wasm")
     shutil.copyfile(module.BASE / "modes.wasm", dist / "modes.wasm")
+    shutil.copyfile(module.BASE / "actuator.wasm", dist / "actuator.wasm")
+    shutil.copyfile(module.BASE / "nodal.wasm", dist / "nodal.wasm")
     guide = {
         "schema": cfg.SCHEMA,
         "values": module.NAMES,

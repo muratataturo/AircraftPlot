@@ -61,20 +61,36 @@ export function defaults({ s, pack }: Source): Options {
   }
 }
 
+export async function heatGrid(d: Design, resolution: number, signal: AbortSignal) {
+  const { grid, report } = await pairedGrid({ d, resolution, scale: 8 }, signal)
+  signal.throwIfAborted()
+  if (!grid.stl || !grid.tet) throw -1
+  const mesh = await grid.tet.arrayBuffer()
+  return {
+    d,
+    resolution,
+    mesh,
+    stl: grid.stl,
+    area: grid.area,
+    hash: report.tetraSHA256,
+    grid: grid.hash,
+  }
+}
+export type HeatGrid = Awaited<ReturnType<typeof heatGrid>>
+
 export async function run(
   source: Source,
   bc: Options,
   signal: AbortSignal,
   progress: (value: number) => void,
   keepStep?: number,
+  prepared?: HeatGrid,
 ): Promise<Output> {
   const spec = cycleInput(source, bc)
   const { d } = source
-  const { grid, report } = await pairedGrid({ d, resolution: bc.resolution, scale: 8 }, signal)
-  signal.throwIfAborted()
-  if (!grid.stl || !grid.tet) throw -1
-  const stl = grid.stl
-  const mesh = await grid.tet.arrayBuffer()
+  const paired = prepared ?? (await heatGrid(d, bc.resolution, signal))
+  if (paired.d !== d || paired.resolution !== bc.resolution) throw Error('geometry')
+  const { mesh, stl, hash, grid, area } = paired
   const request = { mesh, ...spec, keepStep }
   return new Promise<Output>((resolve, reject) => {
     signal.throwIfAborted()
@@ -99,10 +115,10 @@ export async function run(
       else
         resolve({
           ...data.result,
-          hash: report.tetraSHA256,
-          grid: grid.hash,
+          hash,
+          grid,
           stl,
-          area: grid.area,
+          area,
           request,
         })
     }

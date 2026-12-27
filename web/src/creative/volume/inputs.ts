@@ -155,6 +155,10 @@ export type Summary = {
   solidState: 'off' | 'converged'
   flowState: 'off' | 'snapshot' | 'settled' | 'external'
 }
+export type NodalLoad = {
+  tetraSHA256: string
+  field: Float64Array
+}
 export type TemperatureFrame = {
   tetraSHA256: string
   referenceC: number

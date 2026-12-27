@@ -534,7 +534,7 @@ int fem_init(double young, double nu, double position, double band, double magni
     if (!(load_norm > 1e-16))
       return NO_LOAD;
   } else if (kind == 6) {
-    // No applied traction. A temperature frame must follow before Newton.
+    // A nodal force set or a temperature frame must follow before Newton.
     load_norm = 0;
   } else {
     code = kind == 5 ? transfer_pressure(magnitude) : distribute(magnitude, asymmetry, kind);
@@ -543,6 +543,38 @@ int fem_init(double young, double nu, double position, double band, double magni
   }
   return symbolic();
 }
+#ifdef NODAL_LOADS
+// Nodal forces supplied in the original .tet order (N). Never combine
+// them implicitly with a surface load, a g multiplier or a second import.
+// The input digest and the complete node count are checked by the hosts.
+EXPORT(tet_forces)
+int tet_forces(const double *forces, int count) {
+  if (!tetra || !node_id || !disp || !load || !forces || count != nn ||
+      !no_traction || load_norm != 0 || attempt || phase != 1)
+    return BAD_INPUT;
+  double sum[3] = {0}, norm = 0;
+  for (int i = 0; i < nn; ++i)
+    for (int j = 0; j < 3; ++j) {
+      double f = forces[3 * i + j];
+      if (!(fabs(f) <= 1e12))
+        return BAD_INPUT;
+      sum[j] += f;
+      if (node_id[i] < nfree)
+        norm += sqr(f);
+    }
+  if (!(norm > 1e-32))
+    return NO_LOAD;
+  for (int i = 0; i < nn; ++i)
+    for (int j = 0; j < 3; ++j)
+      load[3 * node_id[i] + j] = forces[3 * i + j];
+  info.fx = sum[0];
+  info.fy = sum[1];
+  info.fz = sum[2];
+  load_norm = sqrt(norm);
+  no_traction = 0;
+  return OK;
+}
+#endif
 // Each host call performs at most one Newton update. An unconverged partial
 // step is never returned as a completed equilibrium configuration.
 EXPORT(fem_next) int fem_next(void) {

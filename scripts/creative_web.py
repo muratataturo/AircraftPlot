@@ -18,6 +18,7 @@ from scripts.engineering_web import build_engineering
 from scripts.rotor_web import publish as publish_rotors
 from scripts.sources.literature import EXCLUDE, RULES
 from scripts.volume_web import build_volume
+from scripts.wake_web import publish as publish_wake
 
 BASE = Path(__file__).resolve().parents[1]
 DIST = BASE / "web/src/generated"
@@ -115,6 +116,7 @@ def build(lib):
     build_engineering(lib, BASE, DIST, PUBLIC)
     build_volume(lib, BASE, DIST, PUBLIC)
     publish_rotors(lib, BASE, DIST, PUBLIC)
+    publish_wake(lib, BASE, DIST, PUBLIC)
     licenses = PUBLIC / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     entry = next(p for p in meta.files("pscript") if str(p).endswith("/LICENSE"))
@@ -151,10 +153,15 @@ export function surfaces(d: Design, detailed?: boolean, seal?: boolean):Bundle[]
     replay = []
     for key in rotor.REFERENCES:
         old = archived[key]
-        replay.append({
-            **old, "base": lib.design(key, archived=True), "link": lib.reference(old),
-            "grade": lib.grade(old), "snapshot": "v1.8",
-        })
+        replay.append(
+            {
+                **old,
+                "base": lib.design(key, archived=True),
+                "link": lib.reference(old),
+                "grade": lib.grade(old),
+                "snapshot": "v1.8",
+            }
+        )
     (DIST / "survey-replay.json").write_bytes(encode(replay))
     (DIST / "rotor.json").write_bytes(encode(rotor.study()))
     (DIST / "rotor-settings.json").write_bytes(encode(rotor.pack_options()))

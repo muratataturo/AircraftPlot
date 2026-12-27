@@ -8,7 +8,14 @@ import { components, dimensions, intersect, planeTable, planeVtk, type Polygon }
 import { ElementHistory } from './ElementHistory'
 import './solidPlane.css'
 
-type Props = { id: string; scene: Result; result: Result; choose?: (index: number) => void; t: T }
+type Props = {
+  id: string
+  scene: Result
+  result: Result
+  initialFraction?: number
+  choose?: (index: number) => void
+  t: T
+}
 const axis = 'xyz'
 const fmt = (n: number) => Number(n.toPrecision(6)).toString()
 const width = 1360,
@@ -19,10 +26,10 @@ const coord = [
   [0, 1],
 ]
 
-function View({ id, scene, result, choose, t }: Props) {
+function View({ id, scene, result, choose, t, initialFraction = 0.75 }: Props) {
   const { fields: f, stats: a } = scene
   const [k, axisAt] = useState(1)
-  const [fraction, place] = useState(0.75)
+  const [fraction, place] = useState(initialFraction)
   const [entry, enter] = useState<string>()
   const [exact, prescribe] = useState<number>()
   const [metric, measure] = useState('mises_MPa')
@@ -416,10 +423,15 @@ function View({ id, scene, result, choose, t }: Props) {
                   'Each hex reports peak von Mises stress and plastic strain and mean stress components over eight integration points.',
                 )}{' '}
             {f.NodeTemp &&
-              t(
-                '温度は交差領域の面積平均です。定常温度と熱流束は最大熱負荷時の値です。',
-                'Cut temperatures are area means. Temperature and heat flux show the steady field at full power.',
-              )}
+              (f.HeatSource
+                ? t(
+                    '温度は交差領域の面積平均です。定常温度と熱流束は最大熱負荷時の値です。',
+                    'Cut temperatures are area means. Temperature and heat flux show the steady field at full power.',
+                  )
+                : t(
+                    '温度は交差領域の面積平均です。温度と熱流束は指定時刻の値です。',
+                    'Temperatures are area means over the cut. Temperature and heat flux represent the selected time.',
+                  ))}
             {!f.Stress &&
               t(
                 '全応力成分は最終段階で表示できます。',

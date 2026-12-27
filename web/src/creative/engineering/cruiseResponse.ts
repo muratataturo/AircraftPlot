@@ -4,7 +4,7 @@ import { cruise } from '../volume/prismJob'
 import { localDefaults, type Surface } from '../volume/stl'
 import { task } from '../volume/task'
 import { viscousStudies, publishedWall } from '../volume/viscous'
-import type { Result, TemperatureFrame, Inputs, EventData } from '../volume/inputs'
+import type { Result, TemperatureFrame, NodalLoad, Inputs, EventData } from '../volume/inputs'
 import type { Source, Output, Options } from './flightHeat'
 
 const close = (a: number, b: number) => Number.isFinite(a) && Math.abs(a - b) <= 1e-10 * Math.abs(b)
@@ -34,7 +34,15 @@ export async function response(
   youngGpa: number,
   alphaMicro: number,
   frameIndex?: number,
+  mounted?: { nodal: NodalLoad; digest: string; cold: boolean },
+  hover?: { law: 'neo' | 'finiteJ2'; yieldMpa: number; hardeningGpa: number },
 ) {
+  if (hover && (wall !== null || source.d.layout !== 'multi')) throw Error('geometry')
+  if (
+    mounted &&
+    (wall !== null || source.d.layout !== 'multi' || data.hash !== mounted.nodal.tetraSHA256)
+  )
+    throw Error('geometry')
   const { d, pack, legs, s: config } = source
   const c = state(source)
   const snapshot =
@@ -135,10 +143,20 @@ export async function response(
     seconds: row.seconds,
     field: snapshot.field,
   }
+  if (mounted || hover) {
+    s.tolerance = 1e-7
+    s.steps = 3
+    if (hover) {
+      s.law = hover.law
+      s.yieldMpa = hover.yieldMpa
+      s.hardeningGpa = hover.hardeningGpa
+      if (s.law === 'finiteJ2') s.steps = 6
+    }
+  }
   const result = await task<Result>(
     signal,
     () => new Worker(new URL('../volume/volume.worker.ts', import.meta.url), { type: 'module' }),
-    { surface: body, s, d, frame },
+    { surface: body, s, d, frame: mounted?.cold ? undefined : frame, nodal: mounted?.nodal },
     (msg) => {
       const m = msg as EventData
       if (m.kind === 'error') throw Error('solve')
@@ -147,23 +165,29 @@ export async function response(
   )
   const a = result.stats
   if (
-    result.heatState !== 'prescribed' ||
+    result.heatState !== (mounted?.cold ? 'off' : 'prescribed') ||
     result.solidState !== 'converged' ||
     !(
       a.minJ > 0 &&
       a.relative <= s.tolerance &&
       a.fixedNodes === 0 &&
       Math.max(a.frameShiftM, a.frameTwistRad) <= 1e-8 &&
-      Math.abs(a.minC - row.minC) < 1e-8 &&
-      Math.abs(a.maxC - row.maxC) < 1e-8 &&
-      Math.abs(a.meanC - row.meanC) < 1e-8
+      (mounted?.cold ||
+        (Math.abs(a.minC - row.minC) < 1e-8 &&
+          Math.abs(a.maxC - row.maxC) < 1e-8 &&
+          Math.abs(a.meanC - row.meanC) < 1e-8))
     )
   )
     throw Error('solve')
   return {
     result,
     info: {
-      schema: p ? 'aero-cruise-response/1' : 'aero-thermal-response/1',
+      schema: mounted
+        ? 'aero-hover-response/1'
+        : p
+          ? 'aero-cruise-response/1'
+          : 'aero-thermal-response/1',
+      ...(mounted ? { nodalLoadSHA256: mounted.digest, thermal: !mounted.cold } : {}),
       leg,
       seconds: row.seconds,
       timeStep: snapshot.index,

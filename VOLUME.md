@@ -1,5 +1,7 @@
 # 全機3D解析 · Creative Mode
 
+[4軸機の3D CFDと非線形FEM](examples/wake/)では、時間発展する非圧縮流れに円板推力と概略機体の体積抵抗を加え、推力と反力をTET4節点に渡します。[流線と測定点](https://muratataturo.github.io/IAEA/examples/?study=wake&air=1&slice=three&lang=ja)で平均場を調べ、[格子と抵抗の比較](https://muratataturo.github.io/AircraftPlot/examples/?study=wake&wake=grids&lang=ja)から仮定の影響を読めます。回転する羽根と機体境界層は解像していません。
+
 [マルチコプター13機](examples/rotor/)では、更新した諸元から別途メッシュを作り、自由振動、過渡熱伝導、熱変形を求めました。下の全件比較はv1.8の入力に固定しています。旧版で形状の仮定が異なる13機は一括比較から実機の性能を読み取らないでください。
 
 [翼胴一体機の圧力と変形](https://muratataturo.github.io/IAEA/?creative=bwb&lang=ja&show=volume&case=bwb&plot=pressure) · [SU2と四面体FEM](https://muratataturo.github.io/AircraftPlot/?creative=bwb&lang=ja&show=volume&case=su2&plot=stress) · [10件の実験](examples/volume/) · [NASA CRMの4例](examples/volume/crm/) · [垂直尾翼と横滑り](examples/volume/vertical/) · [RANSと壁面荷重](examples/volume/rans/) · [計算結果ZIP](https://muratataturo.github.io/IAEA/examples/volume/volume-examples.zip) · [English guide](#english-guide)

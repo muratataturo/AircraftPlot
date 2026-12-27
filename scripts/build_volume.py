@@ -16,7 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    for kernel in ("kernel", "roe", "paired", "modes"):
+    for kernel in ("kernel", "roe", "paired", "modes", "actuator", "nodal"):
         build(kernel, args.check)
 
 
